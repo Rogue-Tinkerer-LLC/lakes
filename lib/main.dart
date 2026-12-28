@@ -9,6 +9,7 @@ import 'agreement.dart';
 import 'depth_screen.dart';
 import 'gauge.dart';
 import 'lake.dart';
+import 'level.dart';
 import 'level_store.dart';
 import 'licenses.dart';
 import 'location.dart';
@@ -26,6 +27,13 @@ Future<void> main() async {
     loadGaugeLevel(),
     loadAgreement(),
   ).wait;
+  // Storage can be damaged, or written by a version with a wider range.
+  SavedLevel? inRange(SavedLevel? level) =>
+      level != null &&
+          level.feet >= lake.minLevelFt &&
+          level.feet <= lake.maxLevelFt
+      ? level
+      : null;
   runApp(
     MaterialApp(
       title: strings.appName,
@@ -39,9 +47,9 @@ Future<void> main() async {
             lake: lake,
             location: locationUpdates(),
             compass: compassUpdates(),
-            savedLevel: savedLevel,
+            savedLevel: inRange(savedLevel),
             onLevelChanged: saveLevel,
-            savedGaugeLevel: savedGaugeLevel,
+            savedGaugeLevel: inRange(savedGaugeLevel),
             fetchGaugeLevel: () => fetchGaugeLevel(lake),
             onGaugeLevelChanged: saveGaugeLevel,
           );
