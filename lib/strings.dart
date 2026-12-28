@@ -65,6 +65,8 @@ const stateLicense = '$stateCredit\n\n$stateDisclaimer';
 const mapTitle = 'Map';
 const helpTitle = 'Help';
 const aboutTitle = 'About';
+const dedication =
+    'This app is dedicated to Travis Thomsen, my brother in Christ.';
 
 // Links, which open in the phone's browser.
 const sourceCodeUrl = 'https://github.com/Rogue-Tinkerer-LLC/pueblo';

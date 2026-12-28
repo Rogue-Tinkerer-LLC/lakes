@@ -46,6 +46,10 @@ class _AboutPageState extends State<AboutPage> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
                 children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8, bottom: 24),
+                    child: Text(strings.dedication, style: theme.titleLarge),
+                  ),
                   Text(strings.appName, style: theme.headlineMedium),
                   Text(strings.appSubtitle, style: theme.titleMedium),
                   if (version != null) Text(version, style: theme.bodyLarge),

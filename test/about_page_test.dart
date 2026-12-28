@@ -76,6 +76,41 @@ void main() {
     );
   });
 
+  const dedication =
+      'This app is dedicated to Travis Thomsen, my brother in Christ.';
+
+  testWidgets('puts the dedication first, above the name', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await show(tester);
+
+    expect(
+      tester.getBottomLeft(find.text(dedication)).dy,
+      lessThan(tester.getTopLeft(find.text('Lake Pueblo')).dy),
+    );
+    // Read out as one sentence.
+    expect(find.bySemanticsLabel(dedication), findsOneWidget);
+    semantics.dispose();
+  });
+
+  for (final width in [320.0, 360.0, 412.0]) {
+    for (final scale in [1.0, 2.0]) {
+      for (final brightness in Brightness.values) {
+        testWidgets('wraps the dedication at $width, scale $scale, '
+            '${brightness.name}', (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          tester.platformDispatcher.platformBrightnessTestValue = brightness;
+          addTearDown(tester.platformDispatcher.clearAllTestValues);
+          await show(tester, size: Size(width, 740));
+
+          final text = tester.getRect(find.text(dedication));
+          expect(text.left, greaterThanOrEqualTo(0));
+          expect(text.right, lessThanOrEqualTo(width));
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+  }
+
   testWidgets('opens the terms', (tester) async {
     await show(tester);
     await tap(tester, 'Terms of service');
