@@ -75,6 +75,12 @@ class SavedLevel {
   });
 }
 
+/// Reads a typed level, or null when it is not a number from [min] to [max].
+double? parseLevel(String text, double min, double max) {
+  final feet = double.tryParse(text.trim().replaceAll(',', ''));
+  return feet != null && feet >= min && feet <= max ? feet : null;
+}
+
 /// A water level worked out from GPS heights. [spreadFt] is plus or minus.
 typedef LevelEstimate = ({double feet, double spreadFt, int minutes});
 

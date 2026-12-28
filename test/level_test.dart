@@ -58,6 +58,28 @@ void main() {
     expect(loaded.setAt, noon);
   });
 
+  group('parseLevel', () {
+    double? parse(String text) => parseLevel(text, 4751.7, 4898.7);
+
+    test('reads a number, with or without a comma', () {
+      expect(parse(' 4861.7 '), 4861.7);
+      expect(parse('4,861.7'), 4861.7);
+    });
+
+    test('accepts both ends of the range and nothing past them', () {
+      expect(parse('4751.7'), 4751.7);
+      expect(parse('4898.7'), 4898.7);
+      expect(parse('4751.6'), isNull);
+      expect(parse('4898.8'), isNull);
+    });
+
+    test('rejects anything that is not a number', () {
+      expect(parse(''), isNull);
+      expect(parse('full'), isNull);
+      expect(parse('NaN'), isNull);
+    });
+  });
+
   group('depthOver', () {
     test('is whole feet, rounded down', () {
       final depth = depthOver(4850, 4861.7);
