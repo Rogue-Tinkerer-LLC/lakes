@@ -16,14 +16,20 @@ void main() {
           .group(1)!;
 
   test('Android asks for location and the network, and nothing else', () {
-    final permissions = RegExp(
-      '<uses-permission android:name="android.permission.(.*?)"',
-    ).allMatches(manifest).map((match) => match.group(1));
+    // Whole elements, since the name need not come first or share a line.
+    final permissions = RegExp(r'<uses-permission[^>]*>')
+        .allMatches(manifest.replaceAll(RegExp('<!--.*?-->', dotAll: true), ''))
+        .map(
+          (element) =>
+              RegExp(r'android:name\s*=\s*"(.*?)"')
+                  .firstMatch(element.group(0)!)
+                  ?.group(1),
+        );
 
     expect(permissions, {
-      'ACCESS_COARSE_LOCATION',
-      'ACCESS_FINE_LOCATION',
-      'INTERNET',
+      'android.permission.ACCESS_COARSE_LOCATION',
+      'android.permission.ACCESS_FINE_LOCATION',
+      'android.permission.INTERNET',
     });
   });
 
