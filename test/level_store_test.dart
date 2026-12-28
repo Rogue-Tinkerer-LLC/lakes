@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:sonar/level.dart';
@@ -62,5 +63,33 @@ void main() {
 
     expect((await loadGaugeLevel())!.feet, 4862.1);
     expect((await loadGaugeLevel())!.setAt, later);
+  });
+
+  group('an unreadable saved level', () {
+    const at = '"set_at":"2027-06-01T12:00:00.000Z"';
+    for (final (name, stored) in <(String, Object)>[
+      ('has no time', '{"feet":4860}'),
+      ('has no height', '{"source":"usgs",$at}'),
+      ('has text for a height', '{"feet":"4860",$at}'),
+      ('has a number for a time', '{"feet":4860,"set_at":5}'),
+      ('has a time that is not one', '{"feet":4860,"set_at":"noon"}'),
+      ('is not an object', '[4860]'),
+      ('is not JSON', 'garbage'),
+      ('is not a string', 4860),
+    ]) {
+      test('is no level when it $name', () async {
+        for (final key in ['level', 'gauge_level']) {
+          final preferences = SharedPreferencesAsync();
+          if (stored is String) {
+            await preferences.setString(key, stored);
+          } else {
+            await preferences.setInt(key, stored as int);
+          }
+        }
+
+        expect(await loadLevel(), isNull);
+        expect(await loadGaugeLevel(), isNull);
+      });
+    }
   });
 }
