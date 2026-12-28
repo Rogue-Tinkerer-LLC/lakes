@@ -19,7 +19,7 @@ If you are under 18, please use the App only with a parent or guardian who accep
 
 ## 2. What the App is, and what it is not
 
-The App estimates the depth of the water at your phone's position on Pueblo Reservoir, Colorado. The lake is also called Lake Pueblo.
+The App estimates the depth of the water at your phone's position on Pueblo Reservoir, Colorado, and draws a map of estimated depths. The lake is also called Lake Pueblo.
 
 The App does one subtraction:
 
@@ -158,6 +158,16 @@ These are estimates made by adding up the rows above. They are not guarantees.
 
 **The shallow end is the one to believe.** Plan on the smallest depth the App shows, then assume there may be less. Never treat a deep reading as proof that the water is deep.
 
+### 3.9 The map
+
+The map does the same subtraction for every spot it shows, with the same survey and the same water level. **Every error above applies to it.** It is not a nautical chart, and it shows no routes, hazards, buoys, or markers.
+
+- **A shade of blue has no fixed depth.** Only the key under the map says what a shade means, and the key changes as the boat or the view moves. The lightest shade also covers everything shallower and the darkest everything deeper, so the lightest shade can be deep water or water too shallow for your boat.
+- **Nothing on the map marks safe water.** The shoreline and the slanted lines, which mark water under 3 ft, are estimates like every other depth.
+- **Gray is dry land or a place the survey did not cover.** The map does not say which.
+- **Zoomed out, the map is coarser.** Each point, and each depth you tap, is the shallowest spot in a wider area. Small features run together.
+- **The boat can be in the wrong place or point the wrong way.** Sections 3.4 and 3.6 say by how much. The circle around it is the phone's own accuracy figure, and the boat can be outside it.
+
 ## 4. Your responsibility as the operator
 
 You are in charge of your boat and the people on it. The App does not change that. You agree to:
@@ -196,7 +206,7 @@ These terms cover your use of the App as we publish it. If someone else publishe
 - **We collect nothing.** There are no accounts, no ads, no analytics, and no tracking.
 - **The App makes one kind of network request.** It asks the U.S. Geological Survey, or USGS (api.waterdata.usgs.gov), for the lake level. Only if that gives no usable level does it ask the Colorado Division of Water Resources (dwr.state.co.us). Both connections are encrypted. It asks each time you open the App and when you return to it, at most once every 5 minutes while it runs. It never asks before you agree to these terms.
 - **Each server the App asks sees a request.** It can see your phone's IP address, the time, and the standard details any web request carries. The request asks for the same gauge for everyone. It holds no position, no identifier, and nothing you typed. Each agency's own privacy policy covers what it does with this. Nothing goes to us.
-- **Your location is used on the phone only.** The App uses it to look up the lake floor and show your speed and heading. It does not save your position.
+- **Your location is used on the phone only.** The App uses it to look up the lake floor and show your speed, heading, and position. It does not save your position.
 - **The App saves three things on your phone, and sends none of them anywhere:**
   - **The last water level you typed**, and when. The App uses it to work out the depth and to show its age. The App removes it after 7 days. A new level you type replaces it.
   - **The last gauge level**, with its source and the time of the reading. The App uses it for up to 7 days and then ignores it. The next successful lookup replaces it.
