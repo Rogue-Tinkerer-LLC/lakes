@@ -14,11 +14,13 @@ import 'package:lakes/heading.dart';
 import 'package:lakes/help_page.dart';
 import 'package:lakes/info_button.dart';
 import 'package:lakes/level.dart';
+import 'package:lakes/licenses.dart';
 import 'package:lakes/location.dart';
 import 'package:lakes/map_readout.dart';
 import 'package:lakes/strings.dart' as strings;
 import 'package:lakes/theme.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import 'fixtures.dart';
 
@@ -1755,18 +1757,89 @@ void main() {
     expect(find.text(strings.levelTooLow), findsOneWidget);
   });
 
-  for (final (title, page) in [('Help', HelpPage), ('About', AboutPage)]) {
-    testWidgets('the menu opens $title and comes back', (tester) async {
-      await show(tester);
-      await openFromMenu(tester, title);
-      expect(find.byType(page), findsOneWidget);
+  group('the menu', () {
+    setUp(
+      () => PackageInfo.setMockInitialValues(
+        appName: 'Lake Pueblo',
+        packageName: 'com.roguetinkerer.lakes',
+        version: '1.2.3',
+        buildNumber: '45',
+        buildSignature: '',
+      ),
+    );
 
-      await tester.pageBack();
+    testWidgets('lists its pages in order', (tester) async {
+      await show(tester);
+      await tester.tap(find.byTooltip('Open navigation menu'));
       await tester.pumpAndSettle();
-      expect(find.byType(page), findsNothing);
-      expect(find.byType(Drawer), findsNothing);
+
+      expect(
+        tester
+            .widgetList<ListTile>(
+              find.descendant(
+                of: find.byType(Drawer),
+                matching: find.byType(ListTile),
+              ),
+            )
+            .map((tile) => (tile.title! as Text).data),
+        ['About', 'Help', 'Terms of service', 'Privacy policy', 'Licenses'],
+      );
     });
-  }
+
+    for (final (title, page) in [
+      ('About', find.byType(AboutPage)),
+      ('Help', find.byType(HelpPage)),
+      (
+        'Terms of service',
+        find.text('Lake Pueblo Depth Map: Terms of Service'),
+      ),
+      ('Privacy policy', find.text('Lake Pueblo Depth Map: Privacy Policy')),
+      ('Licenses', find.byType(LicensePage)),
+    ]) {
+      testWidgets('opens $title and comes back', (tester) async {
+        await show(tester);
+        await openFromMenu(tester, title);
+        expect(page, findsOneWidget);
+
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(page, findsNothing);
+        expect(find.byType(Drawer), findsNothing);
+        expect(find.byIcon(Icons.anchor).hitTestable(), findsOneWidget);
+      });
+    }
+
+    testWidgets('has the licenses, with our own and the survey\'s', (
+      tester,
+    ) async {
+      registerLicenses();
+      addTearDown(LicenseRegistry.reset);
+      await show(tester);
+      await openFromMenu(tester, 'Licenses');
+
+      expect(find.text('Version 1.2.3 (45)'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ListTile, 'Lake Pueblo'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Sedimentation Survey'), findsOneWidget);
+      for (final text in [
+        strings.usgsCredit,
+        strings.usgsNote,
+        strings.stateCredit,
+        strings.stateDisclaimer,
+      ]) {
+        await tester.scrollUntilVisible(
+          find.text(text),
+          200,
+          scrollable: find.byType(Scrollable).last,
+        );
+      }
+      await tester.scrollUntilVisible(
+        find.textContaining('Version 2.0, January 2004'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+    });
+  });
 
   group('the keyboard stays away', () {
     final title = find.text('Lake Pueblo');

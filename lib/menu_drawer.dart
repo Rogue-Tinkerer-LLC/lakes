@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'app_version.dart';
 import 'help_page.dart';
+import 'legal_page.dart';
 import 'strings.dart' as strings;
 
 /// The menu that slides out from the top left corner.
@@ -16,20 +18,60 @@ class MenuDrawer extends StatelessWidget {
     navigator.push(MaterialPageRoute<void>(builder: page));
   }
 
+  void _openLicenses(BuildContext context) {
+    final version = appVersion();
+    _open(
+      context,
+      (_) => FutureBuilder(
+        future: version,
+        builder: (_, snapshot) => LicensePage(
+          applicationName: strings.appName,
+          applicationVersion: snapshot.data,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Drawer(
     child: SafeArea(
       child: ListView(
         children: [
           ListTile(
+            leading: const Icon(Icons.info_outline),
+            title: const Text(strings.aboutTitle),
+            onTap: () => _open(context, about),
+          ),
+          ListTile(
             leading: const Icon(Icons.help_outline),
             title: const Text(strings.helpTitle),
             onTap: () => _open(context, (_) => const HelpPage()),
           ),
+          const Divider(),
           ListTile(
-            leading: const Icon(Icons.info_outline),
-            title: const Text(strings.aboutTitle),
-            onTap: () => _open(context, about),
+            leading: const Icon(Icons.description_outlined),
+            title: const Text(strings.termsTitle),
+            onTap: () => _open(
+              context,
+              (_) =>
+                  const LegalPage(title: strings.termsTitle, asset: termsAsset),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.lock_outline),
+            title: const Text(strings.privacyTitle),
+            onTap: () => _open(
+              context,
+              (_) => const LegalPage(
+                title: strings.privacyTitle,
+                asset: privacyAsset,
+              ),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.code),
+            title: const Text(strings.licensesTitle),
+            onTap: () => _openLicenses(context),
           ),
         ],
       ),

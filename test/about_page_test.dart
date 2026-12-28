@@ -1,7 +1,5 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lakes/about_page.dart';
-import 'package:lakes/licenses.dart';
 import 'package:lakes/strings.dart' as strings;
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -111,53 +109,19 @@ void main() {
     }
   }
 
-  testWidgets('opens the terms', (tester) async {
-    await show(tester);
-    await tap(tester, 'Terms of service');
+  testWidgets('leaves the legal pages to the menu', (tester) async {
+    // Tall enough that the list builds every row at once.
+    await show(tester, size: const Size(360, 3000));
 
-    expect(
-      find.text('Lake Pueblo Depth Map: Terms of Service'),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('opens the privacy policy', (tester) async {
-    await show(tester);
-    await tap(tester, 'Privacy policy');
-
-    expect(find.text('Lake Pueblo Depth Map: Privacy Policy'), findsOneWidget);
-  });
-
-  testWidgets('opens the licenses, with our own and the survey\'s', (
-    tester,
-  ) async {
-    registerLicenses();
-    addTearDown(LicenseRegistry.reset);
-    await show(tester);
-    await tap(tester, 'Licenses');
-
-    expect(find.byType(LicensePage), findsOneWidget);
-    expect(find.text('Version 1.2.3 (45)'), findsOneWidget);
-    await tester.tap(find.widgetWithText(ListTile, 'Lake Pueblo'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Sedimentation Survey'), findsOneWidget);
-    for (final text in [
-      strings.usgsCredit,
-      strings.usgsNote,
-      strings.stateCredit,
-      strings.stateDisclaimer,
+    expect(find.text(strings.stateDisclaimer), findsOneWidget);
+    for (final title in [
+      strings.termsTitle,
+      strings.privacyTitle,
+      strings.licensesTitle,
     ]) {
-      await tester.scrollUntilVisible(
-        find.text(text),
-        200,
-        scrollable: find.byType(Scrollable).last,
-      );
+      expect(find.text(title), findsNothing);
     }
-    await tester.scrollUntilVisible(
-      find.textContaining('Version 2.0, January 2004'),
-      200,
-      scrollable: find.byType(Scrollable).last,
-    );
+    expect(find.byType(Divider), findsOneWidget);
   });
 
   testWidgets('says that USGS readings are provisional', (tester) async {

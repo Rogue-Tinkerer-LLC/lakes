@@ -20,9 +20,6 @@ const notAffiliated =
 
 String credit(String publisher, int year, String license) =>
     'Survey data: $publisher, $year. $license.';
-const termsTitle = 'Terms of service';
-const privacyTitle = 'Privacy policy';
-const licensesTitle = 'Licenses';
 const surveyLicense =
     'Lake floor data: Bureau of Reclamation, "Pueblo Reservoir (Colorado) '
     'Sedimentation Survey Geospatial Data 2023". CC0 1.0, a public domain '
@@ -61,8 +58,11 @@ const stateDisclaimer =
 const stateLicense = '$stateCredit\n\n$stateDisclaimer';
 
 // The menu.
-const helpTitle = 'Help';
 const aboutTitle = 'About';
+const helpTitle = 'Help';
+const termsTitle = 'Terms of service';
+const privacyTitle = 'Privacy policy';
+const licensesTitle = 'Licenses';
 const dedication =
     'This app is dedicated to Travis Thomsen, my brother in Christ.';
 
