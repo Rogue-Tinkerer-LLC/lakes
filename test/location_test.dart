@@ -121,6 +121,17 @@ void main() {
       expect(await read(position(age: ahead)), hasLength(1));
     });
 
+    test('drops a position timed over maxFixAge ahead of the clock', () async {
+      const justOver = Duration(seconds: -16);
+
+      expect(await read(position(age: justOver)), isEmpty);
+      expect(await read(position(age: const Duration(hours: -1))), isEmpty);
+    });
+
+    test('keeps a position timed exactly maxFixAge ahead', () async {
+      expect(await read(position(age: -maxFixAge)), hasLength(1));
+    });
+
     test('drops a position iOS marks as invalid', () async {
       expect(await read(position(accuracy: -1)), isEmpty);
     });

@@ -113,7 +113,7 @@ Stream<Fix> fixesFromApple(
     .where(
       (position) =>
           position.accuracy >= 0 &&
-          now().difference(position.timestamp) <= maxFixAge,
+          now().difference(position.timestamp).abs() <= maxFixAge,
     )
     .map(fixFromApple);
 
