@@ -32,7 +32,8 @@ const surveyLicense =
     'is" and is not responsible for any mistake made in preparing it.';
 
 const gaugeCredit =
-    'Water level data: Colorado Division of Water Resources, station PUERESCO.';
+    'Water level data: Colorado Division of Water Resources, station PUERESCO, '
+    'from U.S. Geological Survey gauge 07099350.';
 const gaugeUrl = 'https://dwr.state.co.us/Tools/Stations/PUERESCO';
 
 /// The state's terms ask for these exact words.

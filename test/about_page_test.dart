@@ -154,7 +154,7 @@ void main() {
     await tap(
       tester,
       'Water level data: Colorado Division of Water Resources, station '
-      'PUERESCO.',
+      'PUERESCO, from U.S. Geological Survey gauge 07099350.',
     );
     await tap(tester, 'Source code');
 
