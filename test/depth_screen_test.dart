@@ -347,6 +347,32 @@ void main() {
       expect(compass.hasListener, isFalse);
     });
 
+    for (final state in [AppLifecycleState.hidden, AppLifecycleState.paused]) {
+      testWidgets('a screen built while ${state.name} leaves the compass off '
+          'until the app is back', (tester) async {
+        final hide = away.sublist(0, away.indexOf(state) + 1);
+        addTearDown(() {
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          );
+        });
+        await go(tester, hide);
+        await show(tester);
+        expect(compass.hasListener, isFalse);
+
+        await go(tester, back.sublist(back.length - hide.length));
+        expect(compass.hasListener, isTrue);
+      });
+    }
+
+    testWidgets('a screen built in view listens to the compass at once', (
+      tester,
+    ) async {
+      await show(tester);
+
+      expect(compass.hasListener, isTrue);
+    });
+
     testWidgets('a moving boat keeps its heading', (tester) async {
       await show(tester);
       compass.add(45);

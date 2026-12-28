@@ -96,7 +96,12 @@ class _DepthScreenState extends State<DepthScreen> {
     _fieldFocus.addListener(_onFieldFocus);
     _dropOldText();
     _location = widget.location.listen(_onLocation);
-    _startCompass();
+    // The app can be left while it starts. onShow covers the return.
+    final lifecycleState = WidgetsBinding.instance.lifecycleState;
+    if (lifecycleState != AppLifecycleState.hidden &&
+        lifecycleState != AppLifecycleState.paused) {
+      _startCompass();
+    }
     // Keeps ages current and notices when fixes stop coming.
     _tick = Timer.periodic(const Duration(seconds: 1), (_) => _onTick());
     _lifecycle = AppLifecycleListener(
