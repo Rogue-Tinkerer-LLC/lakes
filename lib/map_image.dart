@@ -115,8 +115,14 @@ PaintedCells paintCells(
       for (final shade in MapColors.shadesOf(bands)) _rgba(shade),
   ];
   final shades = Uint32List(dryFrom);
+  final deeper = Uint32List(stippled ? dryFrom : 0);
+  final quarters = Uint8List(stippled ? dryFrom : 0);
   for (var value = 0; bands != null && value < dryFrom; value++) {
-    shades[value] = shadeOf[bands.bandOf(depths[value])];
+    final band = bands.bandOf(depths[value]);
+    shades[value] = shadeOf[band];
+    if (!stippled) continue;
+    deeper[value] = shadeOf[min(band + 1, shadeOf.length - 1)];
+    quarters[value] = bands.quartersOf(depths[value]);
   }
   final hatchedFrom = depths.indexWhere((feet) => feet < hatchedFt);
   final ground = _rgba(frame.colors.ground);
@@ -139,6 +145,8 @@ PaintedCells paintCells(
       if (value < dryFrom) {
         pixel = hatchedFt > 0 && value >= hatchedFrom && onHatch(x, y)
             ? hatch
+            : stippled && onStipple(x, y, quarters[value])
+            ? deeper[value]
             : shades[value];
       } else {
         final atShore =

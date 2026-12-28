@@ -7,8 +7,20 @@ import 'package:flutter/foundation.dart';
 const hatchedFt = _scheme == 'fib' ? 0 : 3;
 
 /// Other bands, only to compare: `--dart-define=MAP_BANDS=fib`, or `fibshallow`
-/// to keep the shallow ones.
+/// to keep the shallow ones, or `fibdither` to also stipple the wide ones.
 const _scheme = String.fromEnvironment('MAP_BANDS');
+const stippled = _scheme == 'fibdither';
+
+/// Where the steps within a band start. One that is less than 4 ft wide has
+/// only one step.
+List<int> stippleSteps(int from, int to) => to - from < 4
+    ? [from]
+    : [for (var i = 0; i < 4; i++) from + i * (to - from) ~/ 4];
+
+/// Whether a pixel has the shade of the next deeper band, where [quarters] of 4
+/// have it.
+bool onStipple(int x, int y, int quarters) =>
+    const [0, 2, 3, 1][(y & 1) * 2 + (x & 1)] < quarters;
 
 /// Where bands start that are 1, 2, 3, 5, 8, and so on feet, counted up from
 /// the [deepest] water. The one at the surface gets what is left.
@@ -152,6 +164,17 @@ class DepthBands {
   /// The band a whole-foot depth is in. An edge belongs to the deeper band, as
   /// depths are rounded down.
   int bandOf(int depthFt) => starts.lastIndexWhere((start) => start <= depthFt);
+
+  /// How many quarters of the way to the next band's shade a depth is. The
+  /// first band is told by its hatch, and the last has no next one.
+  int quartersOf(int depthFt) {
+    final band = bandOf(depthFt);
+    if (!stippled || band == 0 || band == count - 1) return 0;
+    return stippleSteps(
+      starts[band],
+      starts[band + 1],
+    ).lastIndexWhere((start) => start <= depthFt);
+  }
 
   /// The bands for a new view, given that this was the last one. They grow as
   /// soon as a depth is outside of what they were made for, but do not shrink

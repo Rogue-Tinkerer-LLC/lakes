@@ -2,6 +2,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lakes/map_bands.dart';
 
 void main() {
+  test('a wide band has four steps of a whole foot or more', () {
+    expect(stippleSteps(23, 57), [23, 31, 40, 48]);
+    expect(stippleSteps(6, 10), [6, 7, 8, 9]);
+    expect(stippleSteps(104, 107), [104]);
+    for (final quarters in [0, 1, 2, 3]) {
+      final on = [
+        for (final x in [0, 1])
+          for (final y in [0, 1])
+            if (onStipple(x, y, quarters)) (x, y),
+      ];
+      expect(on, hasLength(quarters));
+    }
+  });
+
   test('Fibonacci bands are counted up from the deepest water', () {
     expect(fibonacciStarts(50), [0, 18, 31, 39, 44, 47, 49]);
     expect(fibonacciStarts(1), [0]);
