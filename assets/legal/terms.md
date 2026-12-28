@@ -129,8 +129,8 @@ An error in the water level moves every depth on the lake by the same amount. A 
 | Source of error | Measured or published | Pessimistic figure |
 | --- | --- | --- |
 | The phone's compass | In a 2020 study the typical error was 24° with the phone still and 42° with it moving. The worst outdoor error was 51°. Motors, speakers, and metal make it worse. | **90°** |
-| Compass north | The compass in the App always reads from magnetic north. When you are still, it follows the phone's compass. Above 2 mph, it follows the GPS course, turned to magnetic by a fixed 7.2° from NOAA's magnetic model for December 2026. The real difference drifts slowly and is not exactly the same everywhere on the lake. | Unmeasured |
-| GPS course | Unmeasured. The App uses it only above 2 mph. It is where the boat is going, not where the bow points. | 45° (assumed), more when slow or turning |
+| Compass north | The compass in the App always reads from magnetic north. When you are still, it follows the phone's compass. Once you go above 2 mph, it follows the GPS course until you drop below 1.5 mph. The course is turned to magnetic by a fixed 7.2° from NOAA's magnetic model for December 2026. The real difference drifts slowly and is not exactly the same everywhere on the lake. | Unmeasured |
+| GPS course | Unmeasured. The App starts using it above 2 mph and stops below 1.5 mph. It is where the boat is going, not where the bow points. | 45° (assumed), more when slow or turning |
 | Speed | Median error 0.9 to 1.4 mph (0.41 to 0.63 m/s) across four phone models. Largest error 48 mph. | 5 mph, with rare errors of 50 mph |
 
 Please do not steer by the compass or the speed.
