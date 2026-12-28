@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sonar/help_page.dart';
@@ -6,8 +8,7 @@ import 'package:url_launcher_platform_interface/url_launcher_platform_interface.
 
 import 'fake_launcher.dart';
 
-/// Every Help entry. The info dialogs of the rows are among them, apart from
-/// the water level's.
+/// The Help entries, in order.
 const entries = [
   (strings.helpGaugeTitle, strings.helpGauge),
   (strings.helpLookupTitle, strings.helpLookup),
@@ -52,30 +53,55 @@ void main() {
     await scrollTo(tester, issues);
   });
 
-  test('no Help or info text names a removed feature', () {
-    const removed = [
-      'edge',
-      'calibrat',
-      'GPS level',
-      'phone height',
-      'Settings',
-      'set from GPS',
-      'magnetic',
-      'true north',
-    ];
-    final texts = [
-      for (final (title, text) in entries) ...[title, text],
-      strings.helpLevelTitle,
-      strings.helpReadingsTitle,
-      strings.helpUnknownTitle,
-      strings.helpSupportTitle,
-      strings.levelInfo,
-    ];
+  const removed = [
+    'edge',
+    'calibrat',
+    'GPS level',
+    'phone height',
+    'Settings',
+    'set from GPS',
+    'magnetic',
+    'true north',
+  ];
+
+  void expectNoneRemoved(Iterable<String> texts) {
     for (final text in texts) {
       for (final word in removed) {
         expect(text.toLowerCase(), isNot(contains(word.toLowerCase())));
       }
     }
+  }
+
+  testWidgets('the Help page names no removed feature', (tester) async {
+    await show(tester);
+    // Tall enough that the list builds every entry, listed above or not.
+    tester.view.physicalSize = const Size(360, 100000);
+    await tester.pump();
+
+    // The link comes last, so the whole page was built.
+    expect(find.text(issues), findsOneWidget);
+    expectNoneRemoved(
+      tester
+          .widgetList<RichText>(find.byType(RichText))
+          .map((rich) => rich.text.toPlainText()),
+    );
+  });
+
+  // The dialogs behind the circled i are not on the Help page.
+  test('no info dialog names a removed feature', () {
+    const dialogs = {
+      'levelInfo': strings.levelInfo,
+      'shallowestInfo': strings.shallowestInfo,
+      'accuracyInfo': strings.accuracyInfo,
+      'compassInfo': strings.compassInfo,
+    };
+    // A new one must be added above.
+    final declared = RegExp(r'const (\w+Info) =')
+        .allMatches(File('lib/strings.dart').readAsStringSync())
+        .map((match) => match.group(1));
+
+    expect(declared, unorderedEquals(dialogs.keys));
+    expectNoneRemoved(dialogs.values);
   });
 
   testWidgets('fits a narrow phone with large text', (tester) async {
