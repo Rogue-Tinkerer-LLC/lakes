@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:sonar/about_page.dart';
 import 'package:sonar/licenses.dart';
+import 'package:sonar/strings.dart' as strings;
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 import 'fake_launcher.dart';
@@ -105,24 +106,63 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Sedimentation Survey'), findsOneWidget);
     await tester.scrollUntilVisible(
+      find.textContaining('station PUERESCO'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.scrollUntilVisible(
+      find.text(strings.gaugeDisclaimer),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.scrollUntilVisible(
       find.textContaining('Version 2.0, January 2004'),
       200,
       scrollable: find.byType(Scrollable).last,
     );
   });
 
-  testWidgets('links to the survey and the source code', (tester) async {
+  testWidgets("shows the state's disclaimer word for word", (tester) async {
+    await show(tester);
+    await tester.scrollUntilVisible(
+      find.text(
+        'The data presented here may have been modified, processed, or '
+        'incorporated into other data, products, or analyses, and may differ '
+        'from the original source data obtained from the State of Colorado. '
+        'The State of Colorado has not verified the appropriateness or '
+        "accuracy of the data's use for this purpose. THE STATE OF COLORADO "
+        'MAKES NO REPRESENTATIONS OR WARRANTY AS TO THE COMPLETENESS, '
+        'ACCURACY, TIMELINESS, OR CONTENT OF ANY DATA MADE AVAILABLE UNDER '
+        'THESE TERMS OF SERVICE. THE STATE OF COLORADO EXPRESSLY DISCLAIMS '
+        'ALL WARRANTIES, WHETHER EXPRESS OR IMPLIED, INCLUDING ANY IMPLIED '
+        'WARRANTIES OF MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE. '
+        'The source data is subject to change as corrections, modifications, '
+        "and updates are made. Use of the data is at one's own risk.",
+      ),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+  });
+
+  testWidgets('links to the data and the source code', (tester) async {
     final launcher = FakeLauncher();
     UrlLauncherPlatform.instance = launcher;
     await show(tester);
     await tap(tester, 'Survey data: Bureau of Reclamation, 2023. CC0-1.0.');
+    // Checked before the list scrolls it away.
+    expect(find.text('https://example.com/survey'), findsOneWidget);
+    await tap(
+      tester,
+      'Water level data: Colorado Division of Water Resources, station '
+      'PUERESCO.',
+    );
     await tap(tester, 'Source code');
 
     expect(launcher.launched, [
       'https://example.com/survey',
+      'https://dwr.state.co.us/Tools/Stations/PUERESCO',
       'https://github.com/Rogue-Tinkerer-LLC/pueblo',
     ]);
-    expect(find.text('https://example.com/survey'), findsOneWidget);
   });
 
   testWidgets('fits a narrow phone with large text', (tester) async {
