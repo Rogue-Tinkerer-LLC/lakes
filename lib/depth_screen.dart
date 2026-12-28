@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'format.dart';
 import 'heading.dart';
 import 'height.dart';
+import 'info_button.dart';
 import 'lake.dart';
 import 'level.dart';
 import 'level_estimator.dart';
@@ -226,92 +227,128 @@ class _DepthScreenState extends State<DepthScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(strings.appSubtitle, style: _textStyle),
+              const Text(strings.appSubtitle, style: _smallStyle),
               const SizedBox(height: 16),
               ..._depthLines(fix, floorFt, level),
-              const SizedBox(height: 16),
-              const Text(strings.levelHeading, style: _headingStyle),
-              _Line(_describeLevel(level, estimate)),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _field,
-                style: _textStyle,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                onSubmitted: (_) => _useTyped(),
-                decoration: const InputDecoration(
-                  labelText: strings.levelLabel,
-                  border: OutlineInputBorder(),
+              const Divider(height: 24),
+              LabeledRow(
+                label: strings.levelLabel,
+                info: strings.levelInfo,
+                child: Semantics(
+                  container: true,
+                  label: strings.levelLabel,
+                  child: TextField(
+                    controller: _field,
+                    style: _valueStyle,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    onSubmitted: (_) => _useTyped(),
+                    // The iPhone's number pad has no key that closes it.
+                    onTapOutside: (_) => FocusScope.of(context).unfocus(),
+                    decoration: const InputDecoration(
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
                 ),
               ),
               Wrap(
+                alignment: WrapAlignment.end,
                 spacing: 8,
                 children: [
-                  TextButton(
-                    onPressed: _useTyped,
-                    child: const Text(strings.useLevel, style: _textStyle),
-                  ),
                   TextButton(
                     onPressed: () => _setLevel(null),
-                    child: const Text(strings.clearLevel, style: _textStyle),
+                    child: const Text(strings.clearLevel, style: _valueStyle),
+                  ),
+                  OutlinedButton(
+                    onPressed: _useTyped,
+                    child: const Text(strings.useLevel, style: _valueStyle),
                   ),
                 ],
               ),
-              Wrap(
-                spacing: 8,
-                children: [
-                  OutlinedButton(
-                    onPressed: _setAtWatersEdge,
-                    child: const Text(strings.setAtEdge, style: _textStyle),
-                  ),
-                  OutlinedButton(
-                    onPressed: estimate == null
-                        ? null
-                        : () => _setFromGps(estimate.feet),
-                    child: const Text(strings.setFromGps, style: _textStyle),
-                  ),
-                ],
+              if (_note case final note?) _Notice(note),
+              LabeledRow(
+                label: strings.levelInUseLabel,
+                child: _Value(_describeLevel(level)),
               ),
-              if (_note case final note?) _Line(note),
-              const _Line(strings.edgeInstruction),
+              _SetButton(
+                label: strings.setAtEdge,
+                info: strings.edgeInfo,
+                onPressed: _setAtWatersEdge,
+              ),
+              _SetButton(
+                label: strings.setFromGps,
+                info: strings.setFromGpsInfo,
+                onPressed: estimate == null
+                    ? null
+                    : () => _setFromGps(estimate.feet),
+              ),
               if (estimate == null)
-                _Line(switch (_estimator.timeLeft) {
+                Text(switch (_estimator.timeLeft) {
                   null => strings.gpsNotStarted,
                   final left => strings.gpsNotReady(formatTimeLeft(left)),
-                }),
-              const SizedBox(height: 16),
+                }, style: _smallStyle),
+              const Divider(height: 24),
               if (fix?.speedMps case final speedMps?)
-                _Line(strings.speed(wholeMph(speedMps))),
+                LabeledRow(
+                  label: strings.speedLabel,
+                  child: _Value(strings.speed(wholeMph(speedMps))),
+                ),
               if (heading != null)
-                _Line(
-                  (heading.fromCourse
-                      ? strings.gpsHeading
-                      : strings.compassHeading)(formatHeading(heading.degrees)),
+                LabeledRow(
+                  label: strings.headingLabel,
+                  info: strings.headingInfo,
+                  child: _Value(
+                    (heading.fromCourse
+                        ? strings.gpsHeading
+                        : strings.compassHeading)(
+                      formatHeading(heading.degrees),
+                    ),
+                  ),
                 ),
               if (fix?.accuracyM case final accuracyM?)
-                _Line(strings.gpsAccuracy((accuracyM * feetPerMetre).ceil())),
+                LabeledRow(
+                  label: strings.accuracyLabel,
+                  info: strings.accuracyInfo,
+                  child: _Value(
+                    strings.feet((accuracyM * feetPerMetre).ceil()),
+                  ),
+                ),
               if (fix != null)
-                _Line(
-                  strings.position(
-                    fix.lat.toStringAsFixed(5),
-                    fix.lon.toStringAsFixed(5),
+                LabeledRow(
+                  label: strings.positionLabel,
+                  child: _Value(
+                    strings.position(
+                      fix.lat.toStringAsFixed(5),
+                      fix.lon.toStringAsFixed(5),
+                    ),
                   ),
                 ),
               if (floorFt != null)
-                _Line(strings.floorHere(floorFt.toStringAsFixed(1))),
-              const SizedBox(height: 16),
-              const Text(strings.gpsCheckHeading, style: _headingStyle),
-              _Line(
-                estimate == null
-                    ? strings.noGpsEstimate
-                    : strings.gpsEstimate(
-                        estimate.feet.floor(),
-                        estimate.spreadFt.ceil(),
-                        estimate.minutes,
-                      ),
+                LabeledRow(
+                  label: strings.floorLabel,
+                  info: strings.floorInfo,
+                  child: _Value(strings.floorHere(floorFt.toStringAsFixed(1))),
+                ),
+              LabeledRow(
+                label: strings.gpsLevelLabel,
+                info: strings.gpsLevelInfo,
+                child: _Value(
+                  estimate == null
+                      ? strings.noGpsEstimate
+                      : strings.gpsEstimate(
+                          estimate.feet.floor(),
+                          estimate.spreadFt.ceil(),
+                          estimate.minutes,
+                        ),
+                ),
               ),
-              _Line(_describeRawHeight(fix)),
+              LabeledRow(
+                label: strings.rawHeightLabel,
+                info: strings.rawHeightInfo,
+                child: _Value(_describeRawHeight(fix)),
+              ),
             ],
           ),
         ),
@@ -379,15 +416,19 @@ class _DepthScreenState extends State<DepthScreen> {
     return [
       _BigText(_describeDepth(depth)),
       if (shallowest != null)
-        _Line(strings.shallowest(radiusFt, _describeDepth(shallowest))),
+        LabeledRow(
+          label: strings.shallowestLabel(radiusFt),
+          info: strings.shallowestInfo,
+          child: _Value(_describeDepth(shallowest)),
+        ),
       if (fix.accuracyM case final accuracyM? when accuracyM > maxNearbyRadiusM)
-        _Line(
+        _Notice(
           strings.wideAccuracy((accuracyM * feetPerMetre).ceil(), radiusFt),
         ),
     ];
   }
 
-  String _describeLevel(LevelInUse? level, LevelEstimate? estimate) {
+  String _describeLevel(LevelInUse? level) {
     if (level == null) {
       final saved = _saved;
       if (saved == null) return strings.noLevel;
@@ -402,11 +443,7 @@ class _DepthScreenState extends State<DepthScreen> {
       LevelSource.typed => strings.typedLevel(feet, age),
       LevelSource.detected => strings.detectedLevel(feet, age),
       LevelSource.gps when level.age != null => strings.setGpsLevel(feet, age),
-      LevelSource.gps => strings.gpsLevel(
-        estimate!.feet.floor(),
-        estimate.spreadFt.ceil(),
-        estimate.minutes,
-      ),
+      LevelSource.gps => strings.gpsLevel(feet),
     };
   }
 }
@@ -443,18 +480,57 @@ String _describeDepth(Depth depth) => switch (depth) {
   DepthFeet(:final feet) => strings.feet(feet),
 };
 
-const _headingStyle = TextStyle(fontSize: 20, fontWeight: FontWeight.bold);
-const _textStyle = TextStyle(fontSize: 18);
+const _smallStyle = TextStyle(fontSize: 16);
+const _valueStyle = TextStyle(fontSize: 18);
 
-class _Line extends StatelessWidget {
-  const _Line(this.text);
+class _Value extends StatelessWidget {
+  const _Value(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(text, style: _valueStyle);
+}
+
+/// Something the user must not miss, such as why a button did nothing.
+class _Notice extends StatelessWidget {
+  const _Notice(this.text);
 
   final String text;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 2),
-    child: Text(text, style: _textStyle),
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: Text(
+      text,
+      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+    ),
+  );
+}
+
+/// One of the two buttons that work out the level.
+class _SetButton extends StatelessWidget {
+  const _SetButton({
+    required this.label,
+    required this.info,
+    required this.onPressed,
+  });
+
+  final String label;
+  final String info;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: OutlinedButton(
+          onPressed: onPressed,
+          child: Text(label, style: _valueStyle),
+        ),
+      ),
+      InfoButton(label: label, text: info),
+    ],
   );
 }
 
@@ -482,7 +558,11 @@ class _BigText extends StatelessWidget {
     alignment: Alignment.centerLeft,
     child: Text(
       text,
-      style: const TextStyle(fontSize: 112, fontWeight: FontWeight.bold),
+      style: const TextStyle(
+        fontSize: 112,
+        height: 1.1,
+        fontWeight: FontWeight.bold,
+      ),
     ),
   );
 }

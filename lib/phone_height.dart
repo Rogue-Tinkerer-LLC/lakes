@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'info_button.dart';
 import 'level.dart';
 import 'strings.dart' as strings;
 
@@ -60,19 +61,28 @@ class _PhoneHeightFieldState extends State<PhoneHeightField> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextField(
-          controller: _field,
-          style: style,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          onChanged: _onTyped,
-          // The iPhone's number pad has no key that closes it.
-          onTapOutside: (_) => FocusScope.of(context).unfocus(),
-          decoration: const InputDecoration(
-            labelText: strings.phoneHeightLabel,
-            border: OutlineInputBorder(),
+        LabeledRow(
+          label: strings.phoneHeightLabel,
+          info: strings.phoneHeightInfo,
+          child: Semantics(
+            container: true,
+            label: strings.phoneHeightLabel,
+            child: TextField(
+              controller: _field,
+              style: style,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              onChanged: _onTyped,
+              // The iPhone's number pad has no key that closes it.
+              onTapOutside: (_) => FocusScope.of(context).unfocus(),
+              decoration: const InputDecoration(
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+            ),
           ),
         ),
-        const Text(strings.phoneHeightHelp, style: style),
         if (_outOfRange)
           Text(
             strings.phoneHeightOutOfRange(

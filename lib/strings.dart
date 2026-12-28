@@ -18,23 +18,26 @@ String credit(String publisher, int year, String license) =>
 // The menu.
 const settingsTitle = 'Settings';
 
+// The circled i beside a label.
+String explain(String label) => 'Explain $label';
+const close = 'Close';
+
 // In place of the depth.
-const waitingForGps =
-    'Waiting for GPS. The depth will show once there is a position.';
+const waitingForGps = 'Waiting for GPS.';
 String lostGps(String age) =>
     'No recent GPS position, so there is no depth. The last one was $age.';
-const locationOff = 'Location is off. Turn it on in Settings to see the depth.';
+const locationOff =
+    "Location is off. Turn it on in the phone's settings to see the depth.";
 const permissionDenied =
-    'This app needs your location to look up the depth. Allow it in Settings. '
-    'Your position never leaves the phone.';
+    'This app needs your location to look up the depth. Allow it in the '
+    "phone's settings. Your position never leaves the phone.";
 const approximateOnly =
-    'This app needs your precise location to look up the depth. Allow precise '
-    'location in Settings.';
+    'This app needs your precise location to look up the depth. Allow it in '
+    "the phone's settings.";
 String poorAccuracy(int feet) =>
     'GPS is too rough here to give a depth. It is only accurate to $feet ft.';
 const levelTooLow =
-    'The level in use looks too low, so no depth is shown. The boat is moving '
-    'over ground the app reads as dry or under 2 ft. Check the level.';
+    'No depth: the level in use looks too low. Check the water level.';
 const needsLevel = 'Set the water level below to show the depth.';
 const noReading =
     'The survey does not cover this spot, so there is no depth here.';
@@ -42,47 +45,42 @@ const dryOrVeryShallow = 'Dry or very shallow';
 const underOneFoot = 'Less than 1 ft';
 String feet(int feet) => '$feet ft';
 
-String shallowest(int radius, String depth) =>
-    'Shallowest within $radius ft: $depth';
+String shallowestLabel(int radius) => 'Shallowest within $radius ft';
+const shallowestInfo =
+    'The least depth the survey shows within the GPS accuracy around you, but '
+    'no farther than 98 ft away. The boat may be outside that circle. Plan on '
+    'this number, not the larger one.';
 String wideAccuracy(int accuracy, int radius) =>
     'GPS accuracy is poor: $accuracy ft. The boat could be outside the '
     '$radius ft searched for the shallowest spot.';
 
-// The level in use.
-String typedLevel(String feet, String age) => 'Level $feet ft, typed $age';
-String detectedLevel(String feet, String age) =>
-    "Level $feet ft, set at the water's edge $age";
-String setGpsLevel(String feet, String age) =>
-    'Level $feet ft, rough, set from GPS $age';
-String gpsLevel(int feet, int spread, int minutes) =>
-    'Level about $feet ft from GPS. ${_rough(spread, minutes)}';
-String _rough(int spread, int minutes) =>
-    'Rough: GPS height can be off by tens of feet. Readings steady to '
-    '$spread ft over $minutes min.';
-const noLevel =
-    "Type today's water level, or use one of the two Set buttons. After a few "
-    'minutes in water at least 10 ft deep, GPS will give a rough one.';
-String staleLevel(String feet, String age) =>
-    'The saved level, $feet ft, was set $age. It is too old to use.';
-
 // Setting the level.
-const levelHeading = 'Water level';
 const levelLabel = 'Water level (ft)';
+const levelInfo =
+    "Type today's water level and press Use, or use one of the two Set "
+    'buttons. The level is good for 7 days. Without one, GPS gives a rough '
+    'level after a few minutes in water at least 10 ft deep.';
+const useLevel = 'Use';
+const clearLevel = 'Clear';
 const setAtEdge = "Set at water's edge";
-const edgeInstruction =
-    "To set at water's edge, stand where the water meets the land. Standing "
-    'uphill from the water makes the depth read too deep.';
+const edgeInfo =
+    'Stand where the water meets the land, then press the button. The level '
+    'is set to the height of the ground there. Standing uphill from the water '
+    'makes the depth read too deep.';
 const setFromGps = 'Set from GPS';
+const setFromGpsInfo =
+    'Saves the level worked out from GPS height. It needs 2 minutes of '
+    'readings taken on the water, where it is at least 10 ft deep. $_gpsRough '
+    'Use it only when you have no better level.';
+const _gpsRough =
+    'The result is rough, because GPS height can be off by tens of feet.';
 const gpsNotStarted =
-    'Set from GPS needs 2 minutes of GPS height readings taken on the water, '
-    'where it is at least 10 ft deep.';
+    'Set from GPS needs 2 minutes on water at least 10 ft deep.';
 String gpsNotReady(String timeLeft) =>
-    '$gpsNotStarted About $timeLeft still needed.';
+    'Set from GPS needs about $timeLeft more on the water.';
 String gpsLevelOutOfRange(int feet) =>
     'GPS puts the level at $feet ft, which this lake cannot reach. The level '
     'was not changed.';
-const useLevel = 'Use this level';
-const clearLevel = 'Clear';
 String levelOutOfRange(String min, String max) =>
     'Enter a level from $min to $max ft.';
 const detectNeedsGps = 'No good GPS position yet. Try again in a moment.';
@@ -98,31 +96,66 @@ const overWater =
 String steepBank(int spread) =>
     'The bank is steep here, so this level could be off by $spread ft '
     'or more. Try again on a gentler spot.';
+
+// The level in use.
+const levelInUseLabel = 'Level in use';
+String typedLevel(String feet, String age) => '$feet ft, typed $age';
+String detectedLevel(String feet, String age) =>
+    "$feet ft, set at the water's edge $age";
+String setGpsLevel(String feet, String age) =>
+    '$feet ft, rough, set from GPS $age';
+String gpsLevel(String feet) => 'About $feet ft, rough, from GPS';
+const noLevel = 'None yet';
+String staleLevel(String feet, String age) =>
+    'None. The saved level, $feet ft, was set $age. It is too old to use.';
+
+// Settings.
 const phoneHeightLabel = 'Phone height above water (ft)';
-const phoneHeightHelp =
-    'If this number is too low, the depth reads too deep. '
-    'It does not change a level you already set from GPS.';
+const phoneHeightInfo =
+    'Only used for a level from GPS. If this number is too low, the depth '
+    'reads too deep. It does not change a level you already set from GPS.';
 String phoneHeightOutOfRange(String min, String max, String inUse) =>
     'Enter a height from $min to $max ft. Still using $inUse ft.';
 
 // The rest of the readings.
-String speed(int mph) => 'Speed: $mph mph';
-String gpsHeading(String heading) => 'Heading: $heading (true, GPS course)';
-String compassHeading(String heading) =>
-    'Heading: $heading (magnetic, compass)';
-String gpsAccuracy(int feet) => 'GPS accuracy: $feet ft';
-String position(String lat, String lon) => 'Position: $lat, $lon';
-String floorHere(String feet) => 'Lake floor here: $feet ft elevation';
+const speedLabel = 'Speed';
+String speed(int mph) => '$mph mph';
+const headingLabel = 'Heading';
+const headingInfo =
+    'When the boat is moving, this is the direction it is going, from true '
+    'north. Otherwise it is where the phone points, from magnetic north. Do '
+    'not steer by it.';
+String gpsHeading(String heading) => '$heading true (GPS)';
+String compassHeading(String heading) => '$heading magnetic (compass)';
+const accuracyLabel = 'GPS accuracy';
+const accuracyInfo =
+    'How close the phone thinks its position is. The boat can be farther off '
+    'than this.';
+const positionLabel = 'Position';
+String position(String lat, String lon) => '$lat, $lon';
+const floorLabel = 'Lake floor here';
+const floorInfo =
+    'The elevation of the lake floor at this spot, from the 2023 survey. The '
+    'depth is the water level minus this number.';
+String floorHere(String feet) => '$feet ft';
 
 // For comparing GPS against the published gauge.
-const gpsCheckHeading = 'GPS height check';
+const gpsLevelLabel = 'GPS level';
+const gpsLevelInfo =
+    'The water level worked out from GPS height. $_gpsRough Steady readings '
+    'can still be wrong. Compare it with the published level.';
 String gpsEstimate(int feet, int spread, int minutes) =>
-    'GPS level about $feet ft. ${_rough(spread, minutes)}';
-const noGpsEstimate = 'GPS level: not enough readings on the water yet';
+    'About $feet ft, rough. Steady to $spread ft over $minutes min.';
+const noGpsEstimate = 'Not enough readings on the water yet';
+const rawHeightLabel = 'Raw GPS height';
+const rawHeightInfo =
+    'The height the phone reports, in meters, before the app converts it. '
+    'Android measures it from the ellipsoid and iPhone from sea level. The '
+    'two are about 61 ft apart here.';
 String rawEllipsoidal(String metres, String accuracy) =>
-    'Raw GPS height: $metres m, ellipsoidal, $accuracy';
+    '$metres m, ellipsoidal, $accuracy';
 String rawMeanSeaLevel(String metres, String accuracy) =>
-    'Raw GPS height: $metres m, above mean sea level, $accuracy';
+    '$metres m, above mean sea level, $accuracy';
 String verticalAccuracy(String metres) => 'vertical accuracy $metres m';
 const noVerticalAccuracy = 'vertical accuracy not reported';
-const noRawHeight = 'Raw GPS height: none right now';
+const noRawHeight = 'None right now';

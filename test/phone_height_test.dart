@@ -40,13 +40,16 @@ void main() {
 
     const message = 'Enter a height from 0 to 30 ft. Still using 3.0 ft.';
 
-    testWidgets('says a low entry reads too deep', (tester) async {
+    testWidgets('explains a low entry reads too deep', (tester) async {
       await type(tester, '3');
+      await tester.tap(find.byTooltip('Explain Phone height above water (ft)'));
+      await tester.pumpAndSettle();
 
       expect(
         find.text(
-          'If this number is too low, the depth reads too deep. '
-          'It does not change a level you already set from GPS.',
+          'Only used for a level from GPS. If this number is too low, the '
+          'depth reads too deep. It does not change a level you already set '
+          'from GPS.',
         ),
         findsOneWidget,
       );
