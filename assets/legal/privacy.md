@@ -8,7 +8,7 @@ We collect nothing. There are no accounts, no ads, no analytics, and no tracking
 
 ## Your location
 
-The app asks for your precise location. It uses it on the phone, while the app is open, to look up the lake floor and show your speed, heading, and position. It does not save your position or send it anywhere.
+The app asks for your precise location. It uses it on the phone, while the app is open, to look up the lake floor and show your place on the map, your heading, and your speed. It does not save your position or send it anywhere.
 
 ## The lake level lookup
 

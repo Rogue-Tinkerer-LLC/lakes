@@ -52,14 +52,14 @@ Any of these can, and they add up:
 - **Changes since 2023.** Silt builds up, and a flood or wildfire can bring a lot at once. The App cannot see rocks, trees, stumps, wrecks, debris, docks, cables, or anything else that was missed, moved, or built.
 - **Your position.** It depends on the phone, its case, the satellites, the weather, and nearby cliffs. Over a steep floor, a small error changes the depth a lot. The distance in the "Shallow" row is the phone's own guess at its error, up to 98 ft, and the boat can be farther off. The App still shows a depth until that guess passes 328 ft. It keeps the last position for up to 15 seconds after the GPS goes quiet.
 - **The water level.** An error here moves every depth on the lake, and a level that is too high makes them all read too deep. A level gets old. The gauge or a published reading can be wrong for days, and the App's checks can miss it. You can mistype a level. A wrong phone clock makes its age wrong. Waves, wakes, and wind move the water. The "level looks too low" message misses some low levels and every high one.
-- **The compass and the speed.** Metal, motors, and speakers throw off the phone's compass. Above 2 mph, the compass follows the GPS course until you drop below 1.5 mph. That is where the boat is going, not where the bow points. Its correction to magnetic north is fixed, and the real one drifts. Please do not steer by the compass or the speed.
+- **The arrow and the speed.** Metal, motors, and speakers throw off the phone's compass, which turns the arrow on the map. Above 2 mph, the arrow follows the GPS course until you slow down. That is where the boat is going, not where the bow points. The correction from magnetic to true north is fixed, and the real one drifts. The speed comes from GPS and can be wrong too. Please do not steer by the arrow or the speed.
 - **The phone and the App.** GPS can be jammed, faulty, or faked. Heat, cold, water, glare, or a dead battery can stop or freeze the App. The App, the phone's software, and our copy of the survey can have bugs. Nobody has checked the App against a depth sounder on the lake.
 
 ### 3.2 The map
 
 All of that applies to every spot on the map. It is not a nautical chart, and it shows no routes, hazards, buoys, or markers.
 
-- **Only the key under the map says what a shade of blue means.** Past 10 ft, the shades change as the boat or the view moves.
+- **Only the key under the map says what a shade of blue means.** Past 10 ft, the shades change as the boat or the view moves. Dots inside a shade are steps within it, and they are estimates too.
 - **Nothing on the map marks safe water.** The shoreline and the slanted lines, which mark water under 3 ft, are estimates too.
 - **Gray is dry land or a place the survey did not cover.** They look the same.
 - **Zoomed out, the map is coarser.** Each point, and each depth you tap, is the shallowest spot in a wider area. Small features run together.
@@ -103,7 +103,7 @@ These terms cover your use of the App as we publish it. If someone else publishe
 - **We collect nothing.** There are no accounts, no ads, no analytics, and no tracking.
 - **The App makes one kind of network request.** It asks the U.S. Geological Survey, or USGS (api.waterdata.usgs.gov), for the lake level. Only if that gives no usable level does it ask the Colorado Division of Water Resources (dwr.state.co.us). Both connections are encrypted. It asks each time you open the App and when you return to it, at most once every 5 minutes while it runs. It never asks before you agree to these terms.
 - **Each server the App asks sees a request.** It can see your phone's IP address, the time, and the standard details any web request carries. The request asks for the same gauge for everyone. It holds no position, no identifier, and nothing you typed. Each agency's own privacy policy covers what it does with this. Nothing goes to us.
-- **Your location is used on the phone only.** The App uses it to look up the lake floor and show your speed, heading, and position. It does not save your position.
+- **Your location is used on the phone only.** The App uses it to look up the lake floor and show your place on the map, your heading, and your speed. It does not save your position.
 - **The App saves three things on your phone, and sends none of them anywhere:**
   - **The last water level you typed**, and when. The App uses it to work out the depth and to show its age. The App removes it after 7 days. A new level you type replaces it.
   - **The last gauge level**, with its source and the time of the reading. The App uses it for up to 7 days and then ignores it. The next successful lookup replaces it.

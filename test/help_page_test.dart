@@ -145,6 +145,15 @@ void main() {
     );
   });
 
+  test('the terms name the speed where the course takes over', () {
+    expect(
+      File('assets/legal/terms.md').readAsStringSync(),
+      contains(
+        'Above ${courseMinMph.round()} mph, the arrow follows the GPS course',
+      ),
+    );
+  });
+
   test('Help and the terms say up to where the shades never change', () {
     List<int> startsNear(int feet) => DepthBands.covering(
       near: (from: feet, to: feet + 1),
