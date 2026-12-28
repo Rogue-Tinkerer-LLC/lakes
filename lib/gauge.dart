@@ -67,7 +67,7 @@ Uri stateUrl(DateTime now) {
 }
 
 /// Looks up the water level from the USGS, and from the state when that gives
-/// nothing usable. Null when both fail in any way at all, since there is always
+/// nothing usable, unless the USGS shows the phone's clock is slow. Null when both fail in any way at all, since there is always
 /// another way to get a level.
 Future<SavedLevel?> fetchGaugeLevel(
   Lake lake, {
@@ -81,8 +81,11 @@ Future<SavedLevel?> fetchGaugeLevel(
     final body = await _get(url(now()), newClient);
     if (body == null) continue;
     try {
+      final readings = parse(body);
+      // The state runs behind the USGS, so it could pass where the USGS did not.
+      if (_clockIsSlow(readings, now())) return null;
       final level = chooseGaugeLevel(
-        parse(body),
+        readings,
         source: source,
         now: now(),
         minFt: lake.minLevelFt,
@@ -151,6 +154,12 @@ List<GaugeReading> parseState(String body) => switch (jsonDecode(body)) {
   _ => const [],
 };
 
+bool _clockIsSlow(List<GaugeReading> readings, DateTime now) {
+  final latest = now.add(_maxAhead);
+  return readings.where((reading) => reading.time.isAfter(latest)).length >
+      _maxAheadCount;
+}
+
 /// The water level from the newest readings, or null when they cannot be
 /// trusted.
 ///
@@ -164,9 +173,7 @@ SavedLevel? chooseGaugeLevel(
   required double minFt,
   required double maxFt,
 }) {
-  final latest = now.add(_maxAhead);
-  final ahead = readings.where((reading) => reading.time.isAfter(latest));
-  if (ahead.length > _maxAheadCount) return null;
+  if (_clockIsSlow(readings, now)) return null;
   final earliest = now.subtract(_history);
   final usable = [
     for (final reading in readings)

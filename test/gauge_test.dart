@@ -449,6 +449,36 @@ void main() {
       });
     }
 
+    test('does not ask the state when the clock is slow', () async {
+      // The state runs 30 minutes behind, so fewer of its readings look ahead:
+      // 8, where the USGS has 10.
+      final state = jsonEncode({
+        'ResultList': [
+          for (var i = 2; i < 290; i++)
+            {
+              'measDateTime': now
+                  .subtract(Duration(minutes: 15 * i))
+                  .toIso8601String(),
+              'measValue': 4861.7,
+              'measUnit': 'ft',
+            },
+        ],
+      });
+      final level = await fetchGaugeLevel(
+        lake,
+        now: () => now.subtract(const Duration(hours: 3, minutes: 25)),
+        newClient: () => MockClient((request) async {
+          asked.add(request);
+          return request.url.host == 'api.waterdata.usgs.gov'
+              ? http.Response(usgsBody([]), 200)
+              : http.Response(state, 200);
+        }),
+      );
+
+      expect(level, isNull);
+      expect(hosts(), ['api.waterdata.usgs.gov']);
+    });
+
     for (final (name, answer) in <(String, Future<http.Response> Function())>[
       ('no connection', offline),
       ('a failed handshake', () => throw const HandshakeException()),
