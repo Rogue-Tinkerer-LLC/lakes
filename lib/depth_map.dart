@@ -384,6 +384,11 @@ class _DepthMapState extends State<DepthMap>
         return;
       }
       setState(() {
+        // Asked for before the pictures were cleared, for another view.
+        if (_picture == null && frame.zoom != _wanted.zoom) {
+          image.dispose();
+          return;
+        }
         final picture = (
           image: image,
           frame: frame,

@@ -1251,6 +1251,49 @@ void main() {
       expect(cellsOf(tester).picture!.frame.zoom, MapView.defaultZoom);
     });
 
+    /// Sends a good fix with the whole lake still being painted, and expects
+    /// none of that under the boat.
+    Future<void> expectNoLakeUnderBoat(WidgetTester tester) async {
+      expect(cellsOf(tester).view.zoom, MapView.minZoom);
+      expect(cellsOf(tester).picture, isNull);
+      location.add(
+        GotFix(Fix(time: now, lat: latOf(200), lon: lonOf(150), accuracyM: 5)),
+      );
+      await tester.pump();
+      await tester.pump();
+      for (var i = 0; i < 100; i++) {
+        final CellsPainter(:view, :picture) = cellsOf(tester);
+        expect(view.zoom, MapView.defaultZoom);
+        expect(picture?.frame.zoom, anyOf(isNull, MapView.defaultZoom));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 2)),
+        );
+        await tester.pump(const Duration(milliseconds: 2));
+      }
+      expect(cellsOf(tester).picture, isNotNull);
+    }
+
+    testWidgets('a position just as the whole lake comes', (tester) async {
+      await show(tester);
+      location.add(const NoFix(NoFixReason.waiting));
+      await tester.pump();
+      await tester.pump(firstFixWait);
+      await expectNoLakeUnderBoat(tester);
+    });
+
+    testWidgets('a position just as the page opens', (tester) async {
+      await show(tester);
+      location.add(const NoFix(NoFixReason.locationOff));
+      await settle(tester);
+      await tester.tap(find.byTooltip('Open navigation menu'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.widgetWithText(ListTile, 'Map'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await expectNoLakeUnderBoat(tester);
+    });
+
     for (final reason in NoFixReason.values.skip(1)) {
       testWidgets('the whole lake comes at once for ${reason.name}', (
         tester,
