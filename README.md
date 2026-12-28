@@ -65,7 +65,7 @@ Reclamation's data. See [its README](tools/grid/README.md).
 ## Support
 
 Please ask questions, report problems, and suggest changes on the
-[issues page](https://github.com/Rogue-Tinkerer-LLC/pueblo/issues).
+[issues page](https://github.com/Rogue-Tinkerer-LLC/lakes/issues).
 
 ## License
 

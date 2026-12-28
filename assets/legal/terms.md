@@ -143,4 +143,4 @@ These terms are governed by the laws of the State of Colorado, United States. If
 
 The App is published by Rogue Tinkerer, LLC. Please ask questions about these terms on the project's issues page:
 
-https://github.com/Rogue-Tinkerer-LLC/pueblo/issues
+https://github.com/Rogue-Tinkerer-LLC/lakes/issues

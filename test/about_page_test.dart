@@ -232,7 +232,7 @@ void main() {
     );
 
     expect(launcher.launched, [
-      'https://github.com/Rogue-Tinkerer-LLC/pueblo',
+      'https://github.com/Rogue-Tinkerer-LLC/lakes',
       'https://example.com/survey',
       'https://waterdata.usgs.gov/monitoring-location/USGS-07099350/',
       'https://dwr.state.co.us/Tools/Stations/PUERESCO',

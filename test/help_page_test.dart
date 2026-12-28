@@ -31,7 +31,7 @@ const entries = [
 ];
 
 void main() {
-  const issues = 'https://github.com/Rogue-Tinkerer-LLC/pueblo/issues';
+  const issues = 'https://github.com/Rogue-Tinkerer-LLC/lakes/issues';
 
   Future<void> show(WidgetTester tester) async {
     tester.view.physicalSize = const Size(360, 740);

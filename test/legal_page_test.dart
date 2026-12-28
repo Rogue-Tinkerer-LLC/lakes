@@ -17,7 +17,7 @@ class _NoPrivacy extends CachingAssetBundle {
 }
 
 void main() {
-  const issues = 'https://github.com/Rogue-Tinkerer-LLC/pueblo/issues';
+  const issues = 'https://github.com/Rogue-Tinkerer-LLC/lakes/issues';
 
   group('parseLegal', () {
     test('reads headings, paragraphs, bullets, and links', () {

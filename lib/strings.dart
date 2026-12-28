@@ -67,9 +67,9 @@ const dedication =
     'This app is dedicated to Travis Thomsen, my brother in Christ.';
 
 // Links, which open in the phone's browser.
-const sourceCodeUrl = 'https://github.com/Rogue-Tinkerer-LLC/pueblo';
+const sourceCodeUrl = 'https://github.com/Rogue-Tinkerer-LLC/lakes';
 const sourceCodeLabel = 'Source code';
-const issuesUrl = 'https://github.com/Rogue-Tinkerer-LLC/pueblo/issues';
+const issuesUrl = 'https://github.com/Rogue-Tinkerer-LLC/lakes/issues';
 const issuesLabel = 'Ask a question or report a problem';
 const noBrowser = 'No browser opened. The address is shown on the page.';
 
