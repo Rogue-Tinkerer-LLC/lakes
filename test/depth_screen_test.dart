@@ -1,11 +1,15 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:lakes/about_page.dart';
 import 'package:lakes/depth_map.dart';
 import 'package:lakes/depth_screen.dart';
+import 'package:lakes/gauge.dart';
 import 'package:lakes/heading.dart';
 import 'package:lakes/help_page.dart';
 import 'package:lakes/info_button.dart';
@@ -59,6 +63,7 @@ void main() {
     WidgetTester tester, {
     SavedLevel? savedLevel,
     SavedLevel? savedGaugeLevel,
+    Future<SavedLevel?> Function()? fetch,
     ThemeData? theme,
   }) async {
     tester.view.physicalSize = const Size(360, 740);
@@ -78,10 +83,12 @@ void main() {
           savedLevel: savedLevel,
           onLevelChanged: stored.add,
           savedGaugeLevel: savedGaugeLevel,
-          fetchGaugeLevel: () {
-            lookups.add(Completer());
-            return lookups.last.future;
-          },
+          fetchGaugeLevel:
+              fetch ??
+              () {
+                lookups.add(Completer());
+                return lookups.last.future;
+              },
           onGaugeLevelChanged: storedGauge.add,
           now: () => now,
         ),
@@ -1396,6 +1403,64 @@ void main() {
         expectOnlyTheRow(tester, '4861.7');
         expect(storedGauge, [newer]);
       });
+    });
+
+    testWidgets('keeps a newer reading over an older one of the backup', (
+      tester,
+    ) async {
+      now = noon.add(const Duration(minutes: 6));
+      final held = SavedLevel(4861.8, LevelSource.usgs, noon);
+      // The state answers with readings that end half an hour before.
+      final end = noon.subtract(const Duration(minutes: 30));
+      final body = jsonEncode({
+        'ResultList': [
+          for (var i = 0; i < 200; i++)
+            {
+              'measDateTime': end
+                  .subtract(Duration(minutes: 15 * i))
+                  .toIso8601String(),
+              'measValue': 4860.8,
+              'measUnit': 'ft',
+            },
+        ],
+      });
+      final asked = <String>[];
+      await show(
+        tester,
+        savedGaugeLevel: held,
+        fetch: () => fetchGaugeLevel(
+          lake,
+          now: () => now,
+          newClient: () => MockClient((request) async {
+            asked.add(request.url.host);
+            return request.url.host.contains('usgs')
+                ? http.Response('down', 503)
+                : http.Response(body, 200);
+          }),
+        ),
+      );
+      await fixAt(tester, 0);
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(asked, ['api.waterdata.usgs.gov', 'dwr.state.co.us']);
+      expectOnlyTheRow(tester, '4861.8');
+      expect(readout('21 ft'), findsOneWidget);
+      expect(storedGauge, isEmpty);
+      expect(find.byIcon(Icons.priority_high), findsNothing);
+    });
+
+    testWidgets('takes a reading older than one too far ahead to use', (
+      tester,
+    ) async {
+      final ahead = noon.add(const Duration(days: 8));
+      await show(
+        tester,
+        savedGaugeLevel: SavedLevel(4861.7, LevelSource.usgs, ahead),
+      );
+      await answer(tester, read);
+
+      expectOnlyTheRow(tester, '4861.7');
+      expect(storedGauge, [read]);
     });
 
     testWidgets('is asked again on return after the clock is set back', (

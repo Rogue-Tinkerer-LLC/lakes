@@ -167,13 +167,16 @@ class _DepthScreenState extends State<DepthScreen> {
     final level = await widget.fetchGaugeLevel();
     // A later lookup knows better, whichever of them ends last.
     if (!mounted || _gaugeAsked != started) return;
+    // The backup runs behind, so its reading can be older than the one held.
+    final older =
+        level != null && (_freshGauge?.setAt.isAfter(level.setAt) ?? false);
     setState(() {
       _lookedUp = true;
       _gaugeFailed = level == null;
-      if (level != null) _gauge = level;
+      if (level != null && !older) _gauge = level;
       _askLevel();
     });
-    if (level != null) widget.onGaugeLevelChanged(level);
+    if (level != null && !older) widget.onGaugeLevelChanged(level);
   }
 
   void _startCompass() => _compass ??= widget.compass.listen(
