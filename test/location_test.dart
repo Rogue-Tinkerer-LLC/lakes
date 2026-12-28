@@ -131,6 +131,14 @@ void main() {
 
       expect(await read(position(age: ahead)), hasLength(1));
     });
+
+    test('drops a position iOS marks as invalid', () async {
+      expect(await read(position(accuracy: -1)), isEmpty);
+    });
+
+    test('keeps a position with an accuracy of zero', () async {
+      expect(await read(position(accuracy: 0)), hasLength(1));
+    });
   });
 
   test('parseFakeFix reads a position and an ellipsoidal height', () {

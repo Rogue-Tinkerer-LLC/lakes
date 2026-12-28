@@ -110,12 +110,16 @@ Fix fixFromAndroid(Map<Object?, Object?> gps) {
 }
 
 /// iOS can open a stream with a cached position, and a fix counts as fresh from
-/// when it arrives.
+/// when it arrives. It marks an invalid position with a negative accuracy.
 Stream<Fix> fixesFromApple(
   Stream<Position> positions,
   DateTime Function() now,
 ) => positions
-    .where((position) => now().difference(position.timestamp) <= maxFixAge)
+    .where(
+      (position) =>
+          position.accuracy >= 0 &&
+          now().difference(position.timestamp) <= maxFixAge,
+    )
     .map(fixFromApple);
 
 /// Reads an iPhone fix, whose height is always above mean sea level.
