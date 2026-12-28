@@ -37,6 +37,12 @@ void main() {
     });
   });
 
+  test('formatGpsLevel rounds down and separates thousands', () {
+    expect(formatGpsLevel(4859.99), '~4,859 ft');
+    expect(formatGpsLevel(4061), '~4,061 ft');
+    expect(formatGpsLevel(999.9), '~999 ft');
+  });
+
   test('wholeMph rounds to the nearest mile per hour', () {
     expect(wholeMph(0), 0);
     expect(wholeMph(4.4704), 10);

@@ -332,11 +332,7 @@ class _DepthScreenState extends State<DepthScreen> {
                 child: _Value(
                   estimate == null
                       ? strings.noGpsEstimate
-                      : strings.gpsEstimate(
-                          estimate.feet.floor(),
-                          estimate.spreadFt.ceil(),
-                          estimate.minutes,
-                        ),
+                      : formatGpsLevel(estimate.feet),
                 ),
               ),
             ],

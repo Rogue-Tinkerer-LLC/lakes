@@ -305,11 +305,11 @@ void main() {
 
   testWidgets('shows the GPS level beside a set one', (tester) async {
     await show(tester, savedLevel: typed);
-    expectRow('GPS level', 'Not enough readings on the water yet');
+    expectRow('GPS level', 'None yet');
 
     await sitOnTheLake(tester);
     expectRow('Level in use', '4861.7 ft, typed 2 minutes ago');
-    expectRow('GPS level', 'About 4861 ft, rough. Steady to 4 ft over 2 min.');
+    expectRow('GPS level', '~4,861 ft');
   });
 
   testWidgets('uses and stores a typed level', (tester) async {

@@ -198,8 +198,6 @@ const positionLabel = 'Position';
 // For comparing GPS against the published gauge.
 const gpsLevelLabel = 'GPS level';
 const gpsLevelInfo =
-    'The water level worked out from GPS height. $_gpsRough Steady readings '
-    'can still be wrong. Compare it with the published level.';
-String gpsEstimate(int feet, int spread, int minutes) =>
-    'About $feet ft, rough. Steady to $spread ft over $minutes min.';
-const noGpsEstimate = 'Not enough readings on the water yet';
+    'The water level worked out from GPS height. $_gpsRough Compare '
+    'it with the published level.';
+const noGpsEstimate = 'None yet';
