@@ -258,6 +258,27 @@ void main() {
     expect(painted.bands, were);
   });
 
+  test('the bands end at the deepest water when there is none in view', () {
+    final floor = lakeOf([
+      [value(110), value(60), for (var col = 0; col < 20; col++) null],
+    ]).floor;
+    PaintedCells paintAt(int left, double levelFt, [DepthBands? were]) =>
+        paintCells(floor, null, (
+          zoom: 0,
+          left: left,
+          top: 0,
+          width: 6,
+          height: 1,
+          levelFt: levelFt,
+          colors: MapColors.dark,
+        ), were: were);
+    final afloat = paintAt(0, level).bands!;
+    expect(afloat.deepest, 110);
+    final ashore = paintAt(12, level, afloat).bands!;
+    expect(ashore, afloat);
+    expect(paintAt(12, level - 32, ashore).bands!.deepest, 78);
+  });
+
   test('a hump is still there with the whole lake in view', () {
     final floor = lakeOf([
       for (var row = 0; row < 64; row++)

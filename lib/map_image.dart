@@ -42,8 +42,8 @@ typedef PaintedCells = ({Uint32List pixels, DepthBands? bands});
 /// How many cells across a pixel of the frame is, at least one.
 int blockOf(MapFrame frame) => 1 << max(-frame.zoom, 0);
 
-/// Paints a frame. With no water in view the bands stay as they [were], as they
-/// do when told to with [keepBands].
+/// Paints a frame. With no water in view the bands stay as they [were], but for
+/// where they end. They do not change at all when told so with [keepBands].
 ///
 /// The [overview] is needed only for blocks as large as it holds.
 PaintedCells paintCells(
@@ -117,14 +117,15 @@ PaintedCells paintCells(
 
   var bands = were;
   if (were == null || !keepBands) {
-    final view = range(double.infinity);
-    if (view != null) {
+    final view = range(double.infinity) ?? were?.view;
+    final lowest = lowestValue(floor);
+    if (view != null && lowest < dryFrom) {
       final nearPx = frame.width / (1 << shift) * _nearShare;
       final all = range(nearPx);
       final near = all == null || all.to - all.from <= _mostNearFt
           ? all
           : range(nearPx, trim: _nearTrim);
-      final deepest = depths[lowestValue(floor)];
+      final deepest = depths[lowest];
       bands =
           were?.next(near: near, view: view, deepest: deepest) ??
           DepthBands.covering(near: near ?? view, view: view, deepest: deepest);
