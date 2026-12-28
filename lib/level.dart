@@ -9,7 +9,6 @@ const mphPerMps = feetPerMetre * 3600 / feetPerMile;
 
 // Provisional: every number in this block is a first guess to be tuned on the
 // water.
-const phoneAboveWaterFt = 3.0;
 const maxLevelAge = Duration(days: 7);
 const maxNearbyRadiusM = 30.0;
 const steepBankFt = 2.0;
@@ -75,8 +74,8 @@ class SavedLevel {
   });
 }
 
-/// Reads a typed level, or null when it is not a number from [min] to [max].
-double? parseLevel(String text, double min, double max) {
+/// Reads typed feet, or null when it is not a number from [min] to [max].
+double? parseFeet(String text, double min, double max) {
   final feet = double.tryParse(text.trim().replaceAll(',', ''));
   return feet != null && feet >= min && feet <= max ? feet : null;
 }

@@ -20,12 +20,14 @@ void main() {
   late StreamController<double> compass;
   late DateTime now;
   late List<SavedLevel?> stored;
+  late List<double> storedHeights;
 
   setUp(() {
     location = StreamController();
     compass = StreamController();
     now = noon;
     stored = [];
+    storedHeights = [];
   });
 
   Future<void> show(WidgetTester tester, {SavedLevel? savedLevel}) async {
@@ -40,6 +42,8 @@ void main() {
           compass: compass.stream,
           savedLevel: savedLevel,
           onLevelChanged: stored.add,
+          phoneHeightFt: 3,
+          onPhoneHeightChanged: storedHeights.add,
           now: () => now,
         ),
       ),
@@ -79,6 +83,8 @@ void main() {
     await tester.tap(find.text(text));
   }
 
+  final levelField = find.widgetWithText(TextField, strings.levelLabel);
+  final heightField = find.widgetWithText(TextField, strings.phoneHeightLabel);
   final typed = SavedLevel(4861.7, LevelSource.typed, noon);
 
   testWidgets('always shows the name, warning, and credit', (tester) async {
@@ -202,14 +208,42 @@ void main() {
     expect(find.text(strings.needsLevel), findsOneWidget);
   });
 
-  testWidgets('estimates a level from GPS on the lake', (tester) async {
-    await show(tester);
-    for (var second = 0; second <= 120; second++) {
+  /// Sits on the lake for [seconds], long enough at 120 for a GPS level.
+  /// 1482.9 m is 4865.15 ft, less 0.6 for the datum and 3 for the phone, so
+  /// that level is 4861.55 ft.
+  Future<void> sitOnTheLake(WidgetTester tester, {int seconds = 120}) async {
+    for (var second = 0; second <= seconds; second++) {
       now = noon.add(Duration(seconds: second));
       await fixAt(tester, 0, height: const Height.meanSeaLevel(1482.9));
     }
+  }
 
-    // 1482.9 m is 4865.15 ft, less 0.6 for the datum and 3 for the phone.
+  testWidgets('the phone height shifts the GPS level at once', (tester) async {
+    await show(tester);
+    await sitOnTheLake(tester);
+    await tester.enterText(heightField, '13');
+    await tester.pump();
+
+    expect(find.textContaining('Level about 4852 ft'), findsOneWidget);
+    expect(find.text('11 ft'), findsOneWidget);
+    expect(storedHeights, [13]);
+  });
+
+  testWidgets('the phone height leaves a set level alone', (tester) async {
+    await show(tester, savedLevel: typed);
+    await fixAt(tester, 0);
+    await tester.enterText(heightField, '13');
+    await tester.pump();
+
+    expect(find.text('Level 4861.7 ft, typed just now'), findsOneWidget);
+    expect(find.text('21 ft'), findsOneWidget);
+    expect(stored, isEmpty);
+  });
+
+  testWidgets('estimates a level from GPS on the lake', (tester) async {
+    await show(tester);
+    await sitOnTheLake(tester);
+
     expect(
       find.text('Level about 4862 ft from GPS, rough, plus or minus 4 ft'),
       findsOneWidget,
@@ -220,7 +254,7 @@ void main() {
   testWidgets('uses and stores a typed level', (tester) async {
     await show(tester);
     await fixAt(tester, 0);
-    await tester.enterText(find.byType(TextField), '4,870.5');
+    await tester.enterText(levelField, '4,870.5');
     await tapText(tester, strings.useLevel);
     await tester.pump();
 
@@ -233,7 +267,7 @@ void main() {
 
   testWidgets('turns down a level outside the range', (tester) async {
     await show(tester, savedLevel: typed);
-    await tester.enterText(find.byType(TextField), '486');
+    await tester.enterText(levelField, '486');
     await tapText(tester, strings.useLevel);
     await tester.pump();
 

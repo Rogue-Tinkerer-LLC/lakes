@@ -58,8 +58,8 @@ void main() {
     expect(loaded.setAt, noon);
   });
 
-  group('parseLevel', () {
-    double? parse(String text) => parseLevel(text, 4751.7, 4898.7);
+  group('parseFeet', () {
+    double? parse(String text) => parseFeet(text, 4751.7, 4898.7);
 
     test('reads a number, with or without a comma', () {
       expect(parse(' 4861.7 '), 4861.7);

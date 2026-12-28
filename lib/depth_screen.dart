@@ -9,6 +9,7 @@ import 'lake.dart';
 import 'level.dart';
 import 'level_estimator.dart';
 import 'location.dart';
+import 'phone_height.dart';
 import 'strings.dart' as strings;
 
 // Provisional.
@@ -23,6 +24,8 @@ class DepthScreen extends StatefulWidget {
     required this.compass,
     required this.savedLevel,
     required this.onLevelChanged,
+    required this.phoneHeightFt,
+    required this.onPhoneHeightChanged,
     this.now = DateTime.now,
   });
 
@@ -33,6 +36,10 @@ class DepthScreen extends StatefulWidget {
   /// The level kept from the last run.
   final SavedLevel? savedLevel;
   final ValueChanged<SavedLevel?> onLevelChanged;
+
+  /// The phone's height above the water kept from the last run.
+  final double phoneHeightFt;
+  final ValueChanged<double> onPhoneHeightChanged;
   final DateTime Function() now;
 
   @override
@@ -53,6 +60,7 @@ class _DepthScreenState extends State<DepthScreen> {
   NoFixReason _noFixReason = NoFixReason.waiting;
   DateTime? _tooShallowSince;
   double? _compassDeg;
+  late double _phoneHeightFt = widget.phoneHeightFt;
 
   @override
   void initState() {
@@ -115,7 +123,7 @@ class _DepthScreenState extends State<DepthScreen> {
   }
 
   LevelInUse? get _level =>
-      levelInUse(_saved, _estimator.estimate, widget.now());
+      levelInUse(_saved, _estimator.estimate(_phoneHeightFt), widget.now());
 
   void _setLevel(SavedLevel? level, {String? note}) {
     FocusScope.of(context).unfocus();
@@ -128,9 +136,14 @@ class _DepthScreenState extends State<DepthScreen> {
     widget.onLevelChanged(level);
   }
 
+  void _setPhoneHeight(double feet) {
+    setState(() => _phoneHeightFt = feet);
+    widget.onPhoneHeightChanged(feet);
+  }
+
   void _useTyped() {
     final lake = widget.lake;
-    final feet = parseLevel(_field.text, lake.minLevelFt, lake.maxLevelFt);
+    final feet = parseFeet(_field.text, lake.minLevelFt, lake.maxLevelFt);
     if (feet == null) {
       setState(
         () => _note = strings.levelOutOfRange(
@@ -231,6 +244,11 @@ class _DepthScreenState extends State<DepthScreen> {
                 ],
               ),
               if (_note case final note?) _Line(note),
+              const SizedBox(height: 8),
+              PhoneHeightField(
+                feet: _phoneHeightFt,
+                onChanged: _setPhoneHeight,
+              ),
               const SizedBox(height: 16),
               if (fix?.speedMps case final speedMps?)
                 _Line(strings.speed(wholeMph(speedMps))),

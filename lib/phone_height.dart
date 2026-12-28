@@ -1,0 +1,83 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'level.dart';
+import 'strings.dart' as strings;
+
+// Provisional.
+const defaultPhoneHeightFt = 3.0;
+const minPhoneHeightFt = 0.0;
+const maxPhoneHeightFt = 30.0;
+
+const _key = 'phone_height_ft';
+
+Future<double> loadPhoneHeight() async =>
+    await SharedPreferencesAsync().getDouble(_key) ?? defaultPhoneHeightFt;
+
+Future<void> savePhoneHeight(double feet) =>
+    SharedPreferencesAsync().setDouble(_key, feet);
+
+/// How high the phone is above the water. Takes effect with each keystroke.
+class PhoneHeightField extends StatefulWidget {
+  const PhoneHeightField({
+    super.key,
+    required this.feet,
+    required this.onChanged,
+  });
+
+  final double feet;
+  final ValueChanged<double> onChanged;
+
+  @override
+  State<PhoneHeightField> createState() => _PhoneHeightFieldState();
+}
+
+class _PhoneHeightFieldState extends State<PhoneHeightField> {
+  late final _field = TextEditingController(
+    text: widget.feet.toStringAsFixed(1),
+  );
+  bool _outOfRange = false;
+
+  @override
+  void dispose() {
+    _field.dispose();
+    super.dispose();
+  }
+
+  void _onTyped(String text) {
+    final feet = parseFeet(text, minPhoneHeightFt, maxPhoneHeightFt);
+    setState(() => _outOfRange = feet == null);
+    if (feet != null) widget.onChanged(feet);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const style = TextStyle(fontSize: 18);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: _field,
+          style: style,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          onChanged: _onTyped,
+          // The iPhone's number pad has no key that closes it.
+          onTapOutside: (_) => FocusScope.of(context).unfocus(),
+          decoration: const InputDecoration(
+            labelText: strings.phoneHeightLabel,
+            border: OutlineInputBorder(),
+          ),
+        ),
+        if (_outOfRange)
+          Text(
+            strings.phoneHeightOutOfRange(
+              minPhoneHeightFt.toStringAsFixed(0),
+              maxPhoneHeightFt.toStringAsFixed(0),
+              widget.feet.toStringAsFixed(1),
+            ),
+            style: style,
+          ),
+      ],
+    );
+  }
+}

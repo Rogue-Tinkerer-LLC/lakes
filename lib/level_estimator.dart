@@ -6,7 +6,9 @@ import 'level.dart';
 /// Averages GPS heights over the whole outing into a rough water level.
 ///
 /// The lake surface does not move, so averaging for longer only helps. The
-/// median of per-minute means keeps a bad minute from dragging the result.
+/// median of per-minute means keeps a bad minute from dragging the result. The
+/// phone's own elevation is what is kept, so its height above the water can
+/// change without starting over.
 class LevelEstimator {
   LevelEstimator(this._lake);
 
@@ -51,19 +53,18 @@ class LevelEstimator {
     }
     _minutes.removeWhere((m) => fix.time.difference(m.start) > _memory);
 
-    _sumFt +=
-        _lake.heights.toDatumFt(height, fix.lat, fix.lon) - phoneAboveWaterFt;
+    _sumFt += _lake.heights.toDatumFt(height, fix.lat, fix.lon);
     _count++;
   }
 
-  LevelEstimate? get estimate {
+  LevelEstimate? estimate(double phoneAboveWaterFt) {
     if (_minutes.length < minMinutes) return null;
-    final feet = _median([for (final m in _minutes) m.meanFt]);
+    final phoneFt = _median([for (final m in _minutes) m.meanFt]);
     final deviation = _median([
-      for (final m in _minutes) (m.meanFt - feet).abs(),
+      for (final m in _minutes) (m.meanFt - phoneFt).abs(),
     ]);
     return (
-      feet: feet,
+      feet: phoneFt - phoneAboveWaterFt,
       // 1.4826 scales a median deviation to a standard deviation.
       spreadFt: max(2 * 1.4826 * deviation, minSpreadFt),
       minutes: _minutes.length,

@@ -9,15 +9,17 @@ import 'depth_screen.dart';
 import 'lake.dart';
 import 'level_store.dart';
 import 'location.dart';
+import 'phone_height.dart';
 import 'strings.dart' as strings;
 
 const _lakeFolder = 'assets/lakes/pueblo';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final (lake, savedLevel) = await (
+  final (lake, savedLevel, phoneHeightFt) = await (
     loadLake(rootBundle, _lakeFolder),
     loadLevel(),
+    loadPhoneHeight(),
   ).wait;
   runApp(
     MaterialApp(
@@ -30,6 +32,8 @@ Future<void> main() async {
         compass: compassUpdates(),
         savedLevel: savedLevel,
         onLevelChanged: saveLevel,
+        phoneHeightFt: phoneHeightFt,
+        onPhoneHeightChanged: savePhoneHeight,
       ),
     ),
   );

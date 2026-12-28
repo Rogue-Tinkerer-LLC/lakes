@@ -5,6 +5,8 @@ import 'package:sonar/level_estimator.dart';
 
 import 'fixtures.dart';
 
+const phoneAboveWaterFt = 3.0;
+
 void main() {
   final lake = lakeOf([
     [1000],
@@ -41,17 +43,32 @@ void main() {
       final estimator = LevelEstimator(lake);
 
       feed(estimator, from: 0, to: 120);
-      expect(estimator.estimate, isNull);
+      expect(estimator.estimate(phoneAboveWaterFt), isNull);
 
       feed(estimator, from: 120, to: 121);
-      expect(estimator.estimate!.minutes, 2);
+      expect(estimator.estimate(phoneAboveWaterFt)!.minutes, 2);
     });
 
     test('takes the phone height above the water back off', () {
       final estimator = LevelEstimator(lake);
       feed(estimator, from: 0, to: 121);
 
-      expect(estimator.estimate!.feet, closeTo(4861.7, 0.001));
+      expect(
+        estimator.estimate(phoneAboveWaterFt)!.feet,
+        closeTo(4861.7, 0.001),
+      );
+    });
+
+    test('shifts with the phone height and keeps its minutes', () {
+      final estimator = LevelEstimator(lake);
+      feed(estimator, from: 0, to: 301);
+
+      final low = estimator.estimate(0)!;
+      final high = estimator.estimate(10)!;
+      expect(low.feet, closeTo(4864.7, 0.001));
+      expect(high.feet, closeTo(4854.7, 0.001));
+      expect(high.minutes, 5);
+      expect(high.spreadFt, low.spreadFt);
     });
 
     test('converts each kind of height by its own rule', () {
@@ -65,7 +82,10 @@ void main() {
         ),
       );
 
-      expect(estimator.estimate!.feet, closeTo(4861.7, 0.001));
+      expect(
+        estimator.estimate(phoneAboveWaterFt)!.feet,
+        closeTo(4861.7, 0.001),
+      );
     });
 
     test('is not dragged by one bad minute', () {
@@ -78,14 +98,17 @@ void main() {
             phoneOver(second >= 60 && second < 120 ? 4961.7 : 4861.7),
       );
 
-      expect(estimator.estimate!.feet, closeTo(4861.7, 0.001));
+      expect(
+        estimator.estimate(phoneAboveWaterFt)!.feet,
+        closeTo(4861.7, 0.001),
+      );
     });
 
     test('never claims better than 4 ft', () {
       final estimator = LevelEstimator(lake);
       feed(estimator, from: 0, to: 601);
 
-      expect(estimator.estimate!.spreadFt, 4);
+      expect(estimator.estimate(phoneAboveWaterFt)!.spreadFt, 4);
     });
 
     test('widens the spread when the minutes disagree', () {
@@ -97,15 +120,18 @@ void main() {
         height: (second) => phoneOver(4850 + 5.0 * (second ~/ 60)),
       );
 
-      expect(estimator.estimate!.feet, closeTo(4860, 0.001));
-      expect(estimator.estimate!.spreadFt, closeTo(14.826, 0.001));
+      expect(estimator.estimate(phoneAboveWaterFt)!.feet, closeTo(4860, 0.001));
+      expect(
+        estimator.estimate(phoneAboveWaterFt)!.spreadFt,
+        closeTo(14.826, 0.001),
+      );
     });
 
     test('ignores fixes off the grid', () {
       final estimator = LevelEstimator(lake);
       feed(estimator, from: 0, to: 600, col: 5);
 
-      expect(estimator.estimate, isNull);
+      expect(estimator.estimate(phoneAboveWaterFt), isNull);
     });
 
     test('ignores fixes with no height or a very poor one', () {
@@ -113,7 +139,7 @@ void main() {
       feed(estimator, from: 0, to: 600, height: (_) => null);
       feed(estimator, from: 600, to: 1200, heightAccuracyM: 50);
 
-      expect(estimator.estimate, isNull);
+      expect(estimator.estimate(phoneAboveWaterFt), isNull);
     });
 
     test('ignores a repeated fix', () {
@@ -124,7 +150,7 @@ void main() {
       feed(estimator, from: 60, to: 61);
       feed(estimator, from: 120, to: 121);
 
-      expect(estimator.estimate, isNull);
+      expect(estimator.estimate(phoneAboveWaterFt), isNull);
     });
 
     test('throws out a minute with only a few fixes', () {
@@ -133,7 +159,7 @@ void main() {
       feed(estimator, from: 100, to: 105);
       feed(estimator, from: 200, to: 205);
 
-      expect(estimator.estimate, isNull);
+      expect(estimator.estimate(phoneAboveWaterFt), isNull);
     });
 
     test('forgets minutes over a day old', () {
@@ -142,8 +168,11 @@ void main() {
       feed(estimator, from: 0, to: 601, height: (_) => phoneOver(4840));
       feed(estimator, from: day + 700, to: day + 821);
 
-      expect(estimator.estimate!.minutes, 2);
-      expect(estimator.estimate!.feet, closeTo(4861.7, 0.001));
+      expect(estimator.estimate(phoneAboveWaterFt)!.minutes, 2);
+      expect(
+        estimator.estimate(phoneAboveWaterFt)!.feet,
+        closeTo(4861.7, 0.001),
+      );
     });
   });
 }
