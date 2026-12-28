@@ -4,14 +4,14 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lakes/agreement.dart';
+import 'package:lakes/depth_screen.dart';
+import 'package:lakes/level.dart';
+import 'package:lakes/level_store.dart';
+import 'package:lakes/main.dart' as app;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
-import 'package:sonar/agreement.dart';
-import 'package:sonar/depth_screen.dart';
-import 'package:sonar/level.dart';
-import 'package:sonar/level_store.dart';
-import 'package:sonar/main.dart' as app;
 
 import 'fixtures.dart';
 

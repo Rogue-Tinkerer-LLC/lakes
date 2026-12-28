@@ -2,8 +2,8 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sonar/lake.dart';
-import 'package:sonar/map_view.dart';
+import 'package:lakes/lake.dart';
+import 'package:lakes/map_view.dart';
 
 import 'fixtures.dart';
 

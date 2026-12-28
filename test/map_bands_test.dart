@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sonar/map_bands.dart';
+import 'package:lakes/map_bands.dart';
 
 void main() {
   const deepest = 147;

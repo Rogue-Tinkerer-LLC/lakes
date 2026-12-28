@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lakes/theme.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sonar/theme.dart';
 
 double _contrast(Color a, Color b) {
   final (la, lb) = (a.computeLuminance(), b.computeLuminance());

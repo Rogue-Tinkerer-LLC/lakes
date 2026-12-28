@@ -1,11 +1,11 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sonar/level.dart';
-import 'package:sonar/map_bands.dart';
-import 'package:sonar/map_colors.dart';
-import 'package:sonar/map_floor.dart';
-import 'package:sonar/map_image.dart';
+import 'package:lakes/level.dart';
+import 'package:lakes/map_bands.dart';
+import 'package:lakes/map_colors.dart';
+import 'package:lakes/map_floor.dart';
+import 'package:lakes/map_image.dart';
 
 import 'fixtures.dart';
 

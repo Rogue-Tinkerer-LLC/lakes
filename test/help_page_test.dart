@@ -1,10 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lakes/help_page.dart';
+import 'package:lakes/map_bands.dart';
+import 'package:lakes/strings.dart' as strings;
 import 'package:material_ui/material_ui.dart';
-import 'package:sonar/help_page.dart';
-import 'package:sonar/map_bands.dart';
-import 'package:sonar/strings.dart' as strings;
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 import 'fake_launcher.dart';

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sonar/format.dart';
+import 'package:lakes/format.dart';
 
 void main() {
   test('compassPoint picks the nearest of eight points', () {

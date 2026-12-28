@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sonar/level.dart';
+import 'package:lakes/level.dart';
 
 import 'fixtures.dart';
 

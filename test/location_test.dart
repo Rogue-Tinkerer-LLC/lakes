@@ -3,8 +3,8 @@ import 'dart:math';
 import 'package:flutter_rotation_sensor/flutter_rotation_sensor.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:sonar/level.dart';
-import 'package:sonar/location.dart';
+import 'package:lakes/level.dart';
+import 'package:lakes/location.dart';
 
 import 'fixtures.dart';
 

@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sonar/map_floor.dart';
+import 'package:lakes/map_floor.dart';
 
 import 'fixtures.dart';
 

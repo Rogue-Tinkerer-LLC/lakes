@@ -5,8 +5,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:sonar/gauge.dart';
-import 'package:sonar/level.dart';
+import 'package:lakes/gauge.dart';
+import 'package:lakes/level.dart';
 
 import 'fixtures.dart';
 

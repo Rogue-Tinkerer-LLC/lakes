@@ -1,10 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lakes/about_page.dart';
+import 'package:lakes/licenses.dart';
+import 'package:lakes/strings.dart' as strings;
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:sonar/about_page.dart';
-import 'package:sonar/licenses.dart';
-import 'package:sonar/strings.dart' as strings;
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 import 'fake_launcher.dart';

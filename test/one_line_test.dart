@@ -3,14 +3,14 @@ import 'dart:math';
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lakes/compass.dart';
+import 'package:lakes/depth_map.dart';
+import 'package:lakes/depth_screen.dart';
+import 'package:lakes/info_button.dart';
+import 'package:lakes/level.dart';
+import 'package:lakes/location.dart';
+import 'package:lakes/theme.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sonar/compass.dart';
-import 'package:sonar/depth_map.dart';
-import 'package:sonar/depth_screen.dart';
-import 'package:sonar/info_button.dart';
-import 'package:sonar/level.dart';
-import 'package:sonar/location.dart';
-import 'package:sonar/theme.dart';
 
 import 'fixtures.dart';
 

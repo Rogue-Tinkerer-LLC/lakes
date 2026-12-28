@@ -3,8 +3,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
-import 'package:sonar/lake.dart';
-import 'package:sonar/level.dart';
+import 'package:lakes/lake.dart';
+import 'package:lakes/level.dart';
 
 /// The font on a phone, in place of the far wider one of the tests.
 Future<void> loadRoboto() async {

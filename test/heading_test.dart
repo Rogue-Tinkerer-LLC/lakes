@@ -1,8 +1,8 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sonar/heading.dart';
-import 'package:sonar/level.dart';
+import 'package:lakes/heading.dart';
+import 'package:lakes/level.dart';
 
 /// The phone's right, top, and screen directions, each as east, north, and up.
 typedef Pose = ({List<double> right, List<double> top, List<double> screen});

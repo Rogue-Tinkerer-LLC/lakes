@@ -2,10 +2,10 @@ import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lakes/compass.dart';
+import 'package:lakes/heading.dart';
+import 'package:lakes/theme.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sonar/compass.dart';
-import 'package:sonar/heading.dart';
-import 'package:sonar/theme.dart';
 
 import 'fixtures.dart';
 

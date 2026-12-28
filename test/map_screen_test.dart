@@ -4,22 +4,22 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lakes/agreement.dart';
+import 'package:lakes/compass.dart';
+import 'package:lakes/depth_map.dart';
+import 'package:lakes/depth_screen.dart';
+import 'package:lakes/format.dart';
+import 'package:lakes/lake.dart';
+import 'package:lakes/level.dart';
+import 'package:lakes/location.dart';
+import 'package:lakes/map_bands.dart';
+import 'package:lakes/map_colors.dart';
+import 'package:lakes/map_legend.dart';
+import 'package:lakes/map_page.dart';
+import 'package:lakes/map_view.dart';
+import 'package:lakes/strings.dart' as strings;
+import 'package:lakes/theme.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sonar/agreement.dart';
-import 'package:sonar/compass.dart';
-import 'package:sonar/depth_map.dart';
-import 'package:sonar/depth_screen.dart';
-import 'package:sonar/format.dart';
-import 'package:sonar/lake.dart';
-import 'package:sonar/level.dart';
-import 'package:sonar/location.dart';
-import 'package:sonar/map_bands.dart';
-import 'package:sonar/map_colors.dart';
-import 'package:sonar/map_legend.dart';
-import 'package:sonar/map_page.dart';
-import 'package:sonar/map_view.dart';
-import 'package:sonar/strings.dart' as strings;
-import 'package:sonar/theme.dart';
 
 import 'fixtures.dart';
 

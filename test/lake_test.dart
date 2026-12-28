@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sonar/lake.dart';
+import 'package:lakes/lake.dart';
 
 import 'fixtures.dart';
 
