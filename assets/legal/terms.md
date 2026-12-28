@@ -30,7 +30,7 @@ The lake floor comes from a 2023 Bureau of Reclamation survey that is stored in 
 - **A level you type.** This is usually a published gauge reading. A level you enter replaces the gauge level below, even when the gauge is newer.
 - **The lake gauge.** The App looks this up from the U.S. Geological Survey (USGS), which runs the gauge. If that gives no usable level, it asks the Colorado Division of Water Resources, which passes on the same gauge. It uses neither if your phone's clock is far behind. The App uses the gauge level when you have not entered one.
 
-A level you type is used for up to 7 days. A gauge level is used for up to 7 days from the time of the reading. The lookup can fail, and either agency can change or end it at any time. The App then uses the last gauge level it saved and shows its age. If it has none, you can enter a level. Without a level, the App shows no depth.
+A level you type is used for up to 7 days. A gauge level is used for up to 7 days from the time of the reading. The App goes by your phone's clock. The lookup can fail, and either agency can change or end it at any time. The App then uses the last gauge level it saved and shows its age. If it has none, you can enter a level. Without a level, the App shows no depth.
 
 The App is **not**:
 
