@@ -51,6 +51,8 @@ void main() {
           fetchGaugeLevel: () async => null,
           onGaugeLevelChanged: (_) {},
           now: () => now,
+          // The map has tests of its own.
+          map: MapPlacement.page,
         ),
       ),
     );

@@ -5,12 +5,14 @@ import 'package:material_ui/material_ui.dart';
 
 import 'about_page.dart';
 import 'compass.dart';
+import 'depth_map.dart';
 import 'format.dart';
 import 'heading.dart';
 import 'info_button.dart';
 import 'lake.dart';
 import 'level.dart';
 import 'location.dart';
+import 'map_page.dart';
 import 'menu_drawer.dart';
 import 'strings.dart' as strings;
 
@@ -19,6 +21,16 @@ const worstAccuracyM = 100.0;
 const typingPause = Duration(milliseconds: 600);
 
 const gaugeInterval = Duration(minutes: 5);
+
+/// Where the map is: on the main screen, on its own page, or both.
+enum MapPlacement { main, page, both }
+
+const _map = String.fromEnvironment('MAP');
+const _placement = _map == 'main'
+    ? MapPlacement.main
+    : _map == 'page'
+    ? MapPlacement.page
+    : MapPlacement.both;
 
 class DepthScreen extends StatefulWidget {
   const DepthScreen({
@@ -32,6 +44,7 @@ class DepthScreen extends StatefulWidget {
     required this.fetchGaugeLevel,
     required this.onGaugeLevelChanged,
     this.now = DateTime.now,
+    this.map = _placement,
   });
 
   final Lake lake;
@@ -49,6 +62,7 @@ class DepthScreen extends StatefulWidget {
   final Future<SavedLevel?> Function() fetchGaugeLevel;
   final ValueChanged<SavedLevel> onGaugeLevelChanged;
   final DateTime Function() now;
+  final MapPlacement map;
 
   @override
   State<DepthScreen> createState() => _DepthScreenState();
@@ -88,6 +102,9 @@ class _DepthScreenState extends State<DepthScreen> {
   /// Apart from the rest of the screen, since it changes many times a second.
   final _heading = ValueNotifier<double?>(null);
 
+  /// Counts the changes to this screen, for the map's page to follow.
+  final _changes = ValueNotifier(0);
+
   @override
   void initState() {
     super.initState();
@@ -113,6 +130,12 @@ class _DepthScreenState extends State<DepthScreen> {
   }
 
   @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _changes.value++;
+  }
+
+  @override
   void dispose() {
     _lifecycle.dispose();
     _tick.cancel();
@@ -120,6 +143,7 @@ class _DepthScreenState extends State<DepthScreen> {
     _compass?.cancel();
     _location.cancel();
     _heading.dispose();
+    _changes.dispose();
     _field.dispose();
     _fieldFocus.dispose();
     super.dispose();
@@ -311,20 +335,29 @@ class _DepthScreenState extends State<DepthScreen> {
     _useLevel(SavedLevel(feet, LevelSource.typed, widget.now()));
   }
 
+  Widget _depthMap() => DepthMap(
+    lake: widget.lake,
+    fix: _fix,
+    levelFt: _level?.feet,
+    heading: _heading,
+  );
+
+  /// The page is not under this screen, so it does not rebuild with it.
+  Widget _mapPage(BuildContext _) => ListenableBuilder(
+    listenable: _changes,
+    builder: (_, _) => MapPage(map: _depthMap(), reading: _read()),
+  );
+
   @override
   Widget build(BuildContext context) {
     final fix = _fix;
     final level = _level;
-    final lake = widget.lake;
     final gauge = _freshGauge;
     final saved = _freshSaved;
     final onGauge = saved == null && gauge != null && !_gaugeFailed;
     final hasText = _field.text.isNotEmpty;
     // An entered level in use shows in an emptied field, not the gauge's.
     final hinted = hasText ? gauge : saved ?? gauge;
-    final floorFt = fix == null || _isPoor(fix)
-        ? null
-        : lake.floor.floorFt(fix.lat, fix.lon);
 
     // With large text, or on a phone on its side, the compass would leave the
     // rows too little room, so it scrolls with them.
@@ -353,129 +386,153 @@ class _DepthScreenState extends State<DepthScreen> {
           child: Text(strings.mainTitle),
         ),
       ),
-      drawer: MenuDrawer(about: (_) => AboutPage(lake: widget.lake)),
+      drawer: MenuDrawer(
+        map: widget.map == MapPlacement.main ? null : _mapPage,
+        about: (_) => AboutPage(lake: widget.lake),
+      ),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
             final labelWidth = _labelWidth(context, constraints.maxWidth - 32);
             return SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.symmetric(vertical: 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // A minimum, so that the rows below stay put as this changes.
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      // A depth and its Shallow row. The rare accuracy warning
-                      // moves the rows, rather than leave a gap for it always.
-                      minHeight:
-                          MediaQuery.textScalerOf(context).scale(_bigSize) *
-                              _bigHeight +
-                          stackedRowHeight(
-                            context,
-                            label: strings.shallowestLabel,
-                            value: _keepUnits(_widestShallowest),
-                            valueStyle: _valueStyle,
-                            width: constraints.maxWidth - 32,
-                          ),
+                  Padding(
+                    padding: _sides,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        // A minimum, so that what is below stays put as this
+                        // changes. It holds a depth and its Shallow row. The
+                        // rare accuracy warning moves the rest, rather than
+                        // leave a gap for it always.
+                        minHeight:
+                            MediaQuery.textScalerOf(context).scale(_bigSize) *
+                                _bigHeight +
+                            stackedRowHeight(
+                              context,
+                              label: strings.shallowestLabel,
+                              value: _keepUnits(_widestShallowest),
+                              valueStyle: _valueStyle,
+                              width: constraints.maxWidth - 32,
+                            ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: _depthLines(_read()),
+                      ),
                     ),
+                  ),
+                  Padding(
+                    padding: _sides,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: _depthLines(fix, floorFt, level),
-                    ),
-                  ),
-                  const Divider(height: 24),
-                  LabeledRow(
-                    label: strings.levelLabel,
-                    info: strings.levelInfo,
-                    labelWidth: labelWidth,
-                    note: level == null || (onGauge && !hasText)
-                        ? null
-                        : Text(
-                            _describeLevel(level),
-                            style: _smallStyle,
-                            textAlign: TextAlign.right,
-                          ),
-                    child: Semantics(
-                      container: true,
-                      label: strings.levelLabel,
-                      child: TextField(
-                        controller: _field,
-                        focusNode: _fieldFocus,
-                        style: _valueStyle,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        onChanged: _onTyped,
-                        onSubmitted: (_) => _finishTyping(),
-                        // The iPhone's number pad has no key that closes it.
-                        // Not the scope's unfocus, which remembers the field and
-                        // hands it back when a dialog or page closes.
-                        onTapOutside: (_) => _fieldFocus.unfocus(),
-                        decoration: InputDecoration(
-                          border: const OutlineInputBorder(),
-                          isDense: true,
-                          hintText: hinted == null ? null : _feetText(hinted),
-                          // Not suffixText, which hides itself and moves.
-                          suffixIcon: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                strings.ft,
-                                style: _valueStyle.copyWith(
-                                  color: Theme.of(context)
-                                      .inputDecorationTheme
-                                      .hintStyle
-                                      ?.color,
+                      children: [
+                        const Divider(height: 24),
+                        LabeledRow(
+                          label: strings.levelLabel,
+                          info: strings.levelInfo,
+                          labelWidth: labelWidth,
+                          note: level == null || (onGauge && !hasText)
+                              ? null
+                              : Text(
+                                  _describeLevel(level),
+                                  style: _smallStyle,
+                                  textAlign: TextAlign.right,
+                                ),
+                          child: Semantics(
+                            container: true,
+                            label: strings.levelLabel,
+                            child: TextField(
+                              controller: _field,
+                              focusNode: _fieldFocus,
+                              style: _valueStyle,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              onChanged: _onTyped,
+                              onSubmitted: (_) => _finishTyping(),
+                              // The iPhone's number pad has no key that closes
+                              // it. Not the scope's unfocus, which remembers
+                              // the field and hands it back when a dialog or
+                              // page closes.
+                              onTapOutside: (_) => _fieldFocus.unfocus(),
+                              decoration: InputDecoration(
+                                border: const OutlineInputBorder(),
+                                isDense: true,
+                                hintText: hinted == null
+                                    ? null
+                                    : _feetText(hinted),
+                                // Not suffixText, which hides itself and moves.
+                                suffixIcon: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      strings.ft,
+                                      style: _valueStyle.copyWith(
+                                        color: Theme.of(context)
+                                            .inputDecorationTheme
+                                            .hintStyle
+                                            ?.color,
+                                      ),
+                                    ),
+                                    SizedBox.square(
+                                      dimension: kMinInteractiveDimension,
+                                      child: hasText
+                                          ? IconButton(
+                                              icon: const Icon(
+                                                Icons.cancel_outlined,
+                                              ),
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .error,
+                                              tooltip: strings.clearLevel,
+                                              onPressed: _clearText,
+                                            )
+                                          : null,
+                                    ),
+                                  ],
                                 ),
                               ),
-                              SizedBox.square(
-                                dimension: kMinInteractiveDimension,
-                                child: hasText
-                                    ? IconButton(
-                                        icon: const Icon(Icons.cancel_outlined),
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .error,
-                                        tooltip: strings.clearLevel,
-                                        onPressed: _clearText,
-                                      )
-                                    : null,
-                              ),
-                            ],
+                            ),
                           ),
                         ),
-                      ),
+                        if (_note case final note?) _Notice(note),
+                        const Divider(height: 24),
+                        if (fix?.speedMps case final speedMps?)
+                          _valueRow(
+                            strings.speedLabel,
+                            labelWidth: labelWidth,
+                            strings.speed(wholeMph(speedMps)),
+                          ),
+                        if (fix != null)
+                          LabeledRow(
+                            label: strings.positionLabel,
+                            labelWidth: labelWidth,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              // The largest text can be wider than the screen.
+                              children: [
+                                for (final coordinate in [
+                                  formatLatitude(fix.lat),
+                                  formatLongitude(fix.lon),
+                                ])
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: _Value(coordinate),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        if (!pinCompass) ...[
+                          const SizedBox(height: 24),
+                          compass,
+                        ],
+                      ],
                     ),
                   ),
-                  if (_note case final note?) _Notice(note),
-                  const Divider(height: 24),
-                  if (fix?.speedMps case final speedMps?)
-                    _valueRow(
-                      strings.speedLabel,
-                      labelWidth: labelWidth,
-                      strings.speed(wholeMph(speedMps)),
-                    ),
-                  if (fix != null)
-                    LabeledRow(
-                      label: strings.positionLabel,
-                      labelWidth: labelWidth,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        // The largest text can be wider than the screen.
-                        children: [
-                          for (final coordinate in [
-                            formatLatitude(fix.lat),
-                            formatLongitude(fix.lon),
-                          ])
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: _Value(coordinate),
-                            ),
-                        ],
-                      ),
-                    ),
-                  if (!pinCompass) ...[const SizedBox(height: 24), compass],
                 ],
               ),
             );
@@ -529,68 +586,76 @@ class _DepthScreenState extends State<DepthScreen> {
     return label + widest > width ? null : label;
   }
 
-  List<Widget> _depthLines(Fix? fix, double? floorFt, LevelInUse? level) {
+  /// The depth in words, or why there is none.
+  Reading _read() {
+    Reading message(String text) => (text: text, shallow: null, notice: null);
+    final fix = _fix;
+    final level = _level;
     if (fix == null) {
-      return [
-        _Message(switch (_noFixReason) {
-          NoFixReason.waiting => switch (_fixArrived) {
-            null => strings.waitingForGps,
-            final arrived => strings.lostGps(
-              // Not below zero, when the clock has been set back.
-              formatFixAge(
-                Duration(
-                  seconds: max(0, widget.now().difference(arrived).inSeconds),
-                ),
+      return message(switch (_noFixReason) {
+        NoFixReason.waiting => switch (_fixArrived) {
+          null => strings.waitingForGps,
+          final arrived => strings.lostGps(
+            // Not below zero, when the clock has been set back.
+            formatFixAge(
+              Duration(
+                seconds: max(0, widget.now().difference(arrived).inSeconds),
               ),
             ),
-          },
-          NoFixReason.locationOff => strings.locationOff,
-          NoFixReason.permissionDenied => strings.permissionDenied,
-          NoFixReason.approximateOnly => strings.approximateOnly,
-        }),
-      ];
+          ),
+        },
+        NoFixReason.locationOff => strings.locationOff,
+        NoFixReason.permissionDenied => strings.permissionDenied,
+        NoFixReason.approximateOnly => strings.approximateOnly,
+      });
     }
     if (fix.accuracyM case final accuracyM? when _isPoor(fix)) {
-      return [
-        _Message(strings.poorAccuracy((accuracyM * feetPerMetre).ceil())),
-      ];
+      return message(strings.poorAccuracy((accuracyM * feetPerMetre).ceil()));
     }
+    final floorFt = widget.lake.floor.floorFt(fix.lat, fix.lon);
     // The level can change with no new fix to restart the timer.
     if (levelLooksTooLow(_tooShallowSince, fix.time) &&
         floorFt != null &&
         level != null &&
         level.feet - floorFt < afloatMinDepthFt) {
-      return const [_Message(strings.levelTooLow)];
+      return message(strings.levelTooLow);
     }
     final depth = depthOver(floorFt, level?.feet);
-    if (depth == null) return const [_Message(strings.enterLevel)];
-    if (depth is NoReading) return const [_Message(strings.noReading)];
+    if (depth == null) return message(strings.enterLevel);
+    if (depth is NoReading) return message(strings.noReading);
     final nearby = widget.lake.floor.floorRangeFt(
       fix.lat,
       fix.lon,
       fix.nearbyRadiusM,
     );
     final radiusFt = (fix.nearbyRadiusM * feetPerMetre).round();
-    final shallowest = depthOver(nearby?.max, level?.feet);
-    return [
-      _BigText(_describeDepth(depth)),
-      if (shallowest != null)
-        _valueRow(
-          strings.shallowestLabel,
-          // Too long to share a line with its label, so it has its own.
-          labelWidth: null,
-          info: strings.shallowestInfo,
-          strings.shallowest(
-            shallowest is DryOrVeryShallow
-                ? strings.dry
-                : _describeDepth(shallowest),
-            radiusFt,
-          ),
-        ),
-      if (fix.accuracyM case final accuracyM? when accuracyM > maxNearbyRadiusM)
-        _Notice(
+    return (
+      text: describeDepth(depth),
+      shallow: strings.shallowest(
+        describeDepth(depthOver(nearby!.max, level!.feet)!, dry: strings.dry),
+        radiusFt,
+      ),
+      notice: switch (fix.accuracyM) {
+        final accuracyM? when accuracyM > maxNearbyRadiusM =>
           strings.wideAccuracy((accuracyM * feetPerMetre).ceil(), radiusFt),
-        ),
+        _ => null,
+      },
+    );
+  }
+
+  List<Widget> _depthLines(Reading reading) {
+    final shallow = reading.shallow;
+    if (shallow == null) return [_Message(reading.text)];
+    return [
+      _BigText(reading.text),
+      _valueRow(
+        strings.shallowestLabel,
+        // Too long to share a line with its label, so it has its own.
+        labelWidth: null,
+        info: strings.shallowestInfo,
+        shallow,
+      ),
+      if (reading.notice case final notice?) _Notice(notice),
     ];
   }
 }
@@ -616,16 +681,10 @@ String _fieldText(SavedLevel? level) => level == null ? '' : _feetText(level);
 
 bool _isPoor(Fix fix) => (fix.accuracyM ?? 0) > worstAccuracyM;
 
-String _describeDepth(Depth depth) => switch (depth) {
-  NoReading() => strings.noReading,
-  DryOrVeryShallow() => strings.dryOrVeryShallow,
-  DepthFeet(feet: 0) => strings.underOneFoot,
-  DepthFeet(:final feet) => strings.feet(feet),
-};
-
 /// The longest the Shallow value gets.
 final _widestShallowest = strings.shallowest(strings.underOneFoot, 98);
 
+const _sides = EdgeInsets.symmetric(horizontal: 16);
 const _bigSize = 112.0;
 const _bigHeight = 1.1;
 const _smallStyle = TextStyle(fontSize: 16);

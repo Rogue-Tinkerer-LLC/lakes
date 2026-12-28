@@ -73,6 +73,8 @@ void main() {
           },
           onGaugeLevelChanged: storedGauge.add,
           now: () => now,
+          // The map has tests of its own.
+          map: MapPlacement.page,
         ),
       ),
     );
