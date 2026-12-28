@@ -124,13 +124,13 @@ void main() {
   });
 
   test('the map text names the same limit as the map', () {
-    expect(strings.helpMapMarks, contains('under $dangerousFt ft'));
+    expect(strings.helpMapMarks, contains('under $hatchedFt ft'));
   });
 
   test('the terms name the same limit as the map', () {
     expect(
       File('assets/legal/terms.md').readAsStringSync(),
-      contains('water under $dangerousFt ft'),
+      contains('water under $hatchedFt ft'),
     );
   });
 

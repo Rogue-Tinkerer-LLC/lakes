@@ -72,7 +72,7 @@ class LegendPainter extends CustomPainter {
   /// never have three digits.
   static final _widest = [
     0,
-    dangerousFt,
+    hatchedFt,
     6,
     10,
     ...List.filled(DepthBands.most - 2, 100),
@@ -137,7 +137,7 @@ class LegendPainter extends CustomPainter {
   }
 
   List<_Label> _labels(double width) => _layOut(
-    [0, dangerousFt, ...bands.starts.skip(1), bands.deepest],
+    [0, hatchedFt, ...bands.starts.skip(1), bands.deepest],
     width,
     style.copyWith(color: ink),
     textScaler,

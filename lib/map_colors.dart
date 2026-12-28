@@ -21,7 +21,7 @@ class MapColors {
   static const shallowest = Color(0xFFD6E4FF);
   static const deepest = Color(0xFF0B1F5C);
 
-  /// The lines over dangerously shallow water.
+  /// The lines over the shallowest band.
   static const hatch = Colors.black;
 
   /// What is drawn over the cells is [mark] with an edge of [markEdge], so that

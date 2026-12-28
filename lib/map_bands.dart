@@ -2,10 +2,9 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
-/// Water shallower than this is hatched.
-///
-/// Provisional: a first guess to be tuned on the water.
-const dangerousFt = 3;
+/// Where the shallowest band ends. It has the shade of the next one, and is told
+/// apart by a hatch.
+const hatchedFt = 3;
 
 /// Whole-foot depths, both ends included.
 typedef DepthRange = ({int from, int to});
@@ -75,7 +74,7 @@ class DepthBands {
   }
 
   /// Where the bands that never change start, and then all of the others. The
-  /// first one is hatched up to [dangerousFt].
+  /// first one is hatched up to [hatchedFt].
   static const _shallow = [0, 6, 10];
 
   /// More would leave too little contrast between two of them.

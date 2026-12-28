@@ -116,7 +116,7 @@ PaintedCells paintCells(
   for (var value = 0; bands != null && value < dryFrom; value++) {
     shades[value] = shadeOf[bands.bandOf(depths[value])];
   }
-  final dangerousFrom = depths.indexWhere((feet) => feet < dangerousFt);
+  final hatchedFrom = depths.indexWhere((feet) => feet < hatchedFt);
   final ground = _rgba(frame.colors.ground);
   final shore = _rgba(frame.colors.shore);
   final hatch = _rgba(MapColors.hatch);
@@ -135,7 +135,7 @@ PaintedCells paintCells(
       final value = values[row + col];
       final int pixel;
       if (value < dryFrom) {
-        pixel = value >= dangerousFrom && onHatch(x, y) ? hatch : shades[value];
+        pixel = value >= hatchedFrom && onHatch(x, y) ? hatch : shades[value];
       } else {
         final atShore =
             values[above + col] < dryFrom ||
