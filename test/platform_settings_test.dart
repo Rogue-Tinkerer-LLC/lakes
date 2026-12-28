@@ -75,4 +75,11 @@ void main() {
       matches(RegExp(r'<key>UIRequiresFullScreen</key>\s*<true/>')),
     );
   });
+
+  test('the iPhone app declares no encryption but HTTPS', () {
+    expect(
+      plist,
+      matches(RegExp(r'<key>ITSAppUsesNonExemptEncryption</key>\s*<false/>')),
+    );
+  });
 }
