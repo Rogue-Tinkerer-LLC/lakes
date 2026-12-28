@@ -12,6 +12,7 @@ import 'package:sonar/agreement.dart';
 import 'package:sonar/depth_screen.dart';
 import 'package:sonar/legal_page.dart';
 import 'package:sonar/main.dart' as app;
+import 'package:sonar/strings.dart' as strings;
 
 import 'fixtures.dart';
 
@@ -268,6 +269,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
+    expect(find.text(strings.termsNotLoaded), findsOneWidget);
     await expectNoAgreement(tester);
   });
 
@@ -275,6 +277,7 @@ void main() {
     await gate(tester, Completer<ByteData>().future);
     await tester.pump(const Duration(minutes: 1));
 
+    expect(find.text(strings.termsNotLoaded), findsNothing);
     await expectNoAgreement(tester);
   });
 
@@ -286,6 +289,7 @@ void main() {
     load.complete(ByteData.sublistView(File(termsAsset).readAsBytesSync()));
     await tester.pumpAndSettle();
     expect(enabled(tester), isTrue);
+    expect(find.text(strings.termsNotLoaded), findsNothing);
     await tester.tap(find.text('I agree'));
     await tester.pump();
 

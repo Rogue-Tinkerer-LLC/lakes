@@ -49,7 +49,9 @@ class _LegalTextState extends State<LegalText> {
   Widget build(BuildContext context) => FutureBuilder(
     future: _blocks,
     builder: (context, snapshot) {
-      final blocks = snapshot.data ?? const [];
+      final blocks =
+          snapshot.data ??
+          [if (snapshot.hasError) const LegalParagraph(strings.termsNotLoaded)];
       final header = widget.header;
       final above = header == null ? 0 : 1;
       return SelectionArea(
