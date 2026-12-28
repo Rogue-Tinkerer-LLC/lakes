@@ -40,6 +40,18 @@ void main() {
 
     const message = 'Enter a height from 0 to 30 ft. Still using 3.0 ft.';
 
+    testWidgets('says a low entry reads too deep', (tester) async {
+      await type(tester, '3');
+
+      expect(
+        find.text(
+          'Entering less than the real height makes the depth read too deep. '
+          'Changing this does not change a level already set from GPS.',
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('takes both ends of the range', (tester) async {
       await type(tester, '0');
       expect(changes, [0]);

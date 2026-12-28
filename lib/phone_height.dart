@@ -68,6 +68,7 @@ class _PhoneHeightFieldState extends State<PhoneHeightField> {
             border: OutlineInputBorder(),
           ),
         ),
+        const Text(strings.phoneHeightHelp, style: style),
         if (_outOfRange)
           Text(
             strings.phoneHeightOutOfRange(

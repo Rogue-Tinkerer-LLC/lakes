@@ -96,6 +96,9 @@ String steepBank(int spread) =>
     'The bank is steep here, so this level could be off by $spread ft '
     'or more. Try again on a gentler spot.';
 const phoneHeightLabel = 'Phone height above water (ft)';
+const phoneHeightHelp =
+    'Entering less than the real height makes the depth read too deep. '
+    'Changing this does not change a level already set from GPS.';
 String phoneHeightOutOfRange(String min, String max, String inUse) =>
     'Enter a height from $min to $max ft. Still using $inUse ft.';
 
