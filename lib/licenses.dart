@@ -9,7 +9,8 @@ import 'strings.dart' as strings;
 void registerLicenses() => LicenseRegistry.addLicense(() async* {
   const names = [strings.appName];
   yield const LicenseEntryWithLineBreaks(names, strings.surveyLicense);
-  yield const LicenseEntryWithLineBreaks(names, strings.gaugeLicense);
+  yield const LicenseEntryWithLineBreaks(names, strings.usgsLicense);
+  yield const LicenseEntryWithLineBreaks(names, strings.stateLicense);
   yield LicenseEntryWithLineBreaks(
     names,
     await rootBundle.loadString('LICENSE'),

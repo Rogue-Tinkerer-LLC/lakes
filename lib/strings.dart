@@ -31,13 +31,21 @@ const surveyLicense =
     'and ground above 4900 ft is left out. Reclamation provides the data "as '
     'is" and is not responsible for any mistake made in preparing it.';
 
-const gaugeCredit =
+const usgsCredit =
+    'Water level data: gauge 07099350. Credit: U.S. Geological Survey.';
+const usgsStationUrl =
+    'https://waterdata.usgs.gov/monitoring-location/USGS-07099350/';
+const usgsNote =
+    'Recent USGS readings are provisional. They have not received final '
+    'approval and may be revised. You use them at your own risk.';
+const usgsLicense = '$usgsCredit\n\n$usgsNote';
+const stateCredit =
     'Water level data: Colorado Division of Water Resources, station PUERESCO, '
     'from U.S. Geological Survey gauge 07099350.';
-const gaugeUrl = 'https://dwr.state.co.us/Tools/Stations/PUERESCO';
+const stateStationUrl = 'https://dwr.state.co.us/Tools/Stations/PUERESCO';
 
 /// The state's terms ask for these exact words.
-const gaugeDisclaimer =
+const stateDisclaimer =
     'The data presented here may have been modified, processed, or '
     'incorporated into other data, products, or analyses, and may differ from '
     'the original source data obtained from the State of Colorado. The State '
@@ -50,7 +58,7 @@ const gaugeDisclaimer =
     'MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE. The source data is '
     'subject to change as corrections, modifications, and updates are made. '
     "Use of the data is at one's own risk.";
-const gaugeLicense = '$gaugeCredit\n\n$gaugeDisclaimer';
+const stateLicense = '$stateCredit\n\n$stateDisclaimer';
 
 // The menu.
 const settingsTitle = 'Settings';

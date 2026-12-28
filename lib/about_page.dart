@@ -88,10 +88,15 @@ class _AboutPageState extends State<AboutPage> {
                     url: lake.sourceUrl,
                   ),
                   const LinkTile(
-                    title: strings.gaugeCredit,
-                    url: strings.gaugeUrl,
+                    title: strings.usgsCredit,
+                    url: strings.usgsStationUrl,
                   ),
-                  Text(strings.gaugeDisclaimer, style: theme.bodySmall),
+                  Text(strings.usgsNote, style: theme.bodySmall),
+                  const LinkTile(
+                    title: strings.stateCredit,
+                    url: strings.stateStationUrl,
+                  ),
+                  Text(strings.stateDisclaimer, style: theme.bodySmall),
                   const LinkTile(
                     title: strings.sourceCodeLabel,
                     url: strings.sourceCodeUrl,

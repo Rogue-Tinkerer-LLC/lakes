@@ -105,20 +105,34 @@ void main() {
     await tester.tap(find.widgetWithText(ListTile, 'Lake Pueblo'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Sedimentation Survey'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.textContaining('station PUERESCO'),
-      200,
-      scrollable: find.byType(Scrollable).last,
-    );
-    await tester.scrollUntilVisible(
-      find.text(strings.gaugeDisclaimer),
-      200,
-      scrollable: find.byType(Scrollable).last,
-    );
+    for (final text in [
+      strings.usgsCredit,
+      strings.usgsNote,
+      strings.stateCredit,
+      strings.stateDisclaimer,
+    ]) {
+      await tester.scrollUntilVisible(
+        find.text(text),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+    }
     await tester.scrollUntilVisible(
       find.textContaining('Version 2.0, January 2004'),
       200,
       scrollable: find.byType(Scrollable).last,
+    );
+  });
+
+  testWidgets('says that USGS readings are provisional', (tester) async {
+    await show(tester);
+    await tester.scrollUntilVisible(
+      find.text(
+        'Recent USGS readings are provisional. They have not received final '
+        'approval and may be revised. You use them at your own risk.',
+      ),
+      200,
+      scrollable: find.byType(Scrollable).first,
     );
   });
 
@@ -153,6 +167,10 @@ void main() {
     expect(find.text('https://example.com/survey'), findsOneWidget);
     await tap(
       tester,
+      'Water level data: gauge 07099350. Credit: U.S. Geological Survey.',
+    );
+    await tap(
+      tester,
       'Water level data: Colorado Division of Water Resources, station '
       'PUERESCO, from U.S. Geological Survey gauge 07099350.',
     );
@@ -160,6 +178,7 @@ void main() {
 
     expect(launcher.launched, [
       'https://example.com/survey',
+      'https://waterdata.usgs.gov/monitoring-location/USGS-07099350/',
       'https://dwr.state.co.us/Tools/Stations/PUERESCO',
       'https://github.com/Rogue-Tinkerer-LLC/pueblo',
     ]);
