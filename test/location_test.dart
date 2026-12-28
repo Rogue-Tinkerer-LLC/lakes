@@ -3,7 +3,9 @@ import 'dart:math';
 import 'package:flutter_rotation_sensor/flutter_rotation_sensor.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:sonar/depth_screen.dart';
 import 'package:sonar/height.dart';
+import 'package:sonar/level.dart';
 import 'package:sonar/location.dart';
 
 import 'fixtures.dart';
@@ -98,6 +100,36 @@ void main() {
       final fix = fixFromApple(position(reported: true, heading: -1));
 
       expect(fix.courseDeg, isNull);
+    });
+  });
+
+  group('fixesFromApple', () {
+    Position position({Duration age = Duration.zero, double accuracy = 4}) =>
+        Position.fromMap({
+          'latitude': 38.27,
+          'longitude': -104.78,
+          'accuracy': accuracy,
+          'timestamp': noon.subtract(age).millisecondsSinceEpoch.toDouble(),
+        });
+
+    Future<List<Fix>> read(Position position) =>
+        fixesFromApple(Stream.value(position), () => noon).toList();
+
+    test('drops a position older than maxFixAge', () async {
+      const justOver = Duration(seconds: 15, milliseconds: 1);
+
+      expect(await read(position(age: const Duration(minutes: 10))), isEmpty);
+      expect(await read(position(age: justOver)), isEmpty);
+    });
+
+    test('keeps a position exactly maxFixAge old', () async {
+      expect(await read(position(age: maxFixAge)), hasLength(1));
+    });
+
+    test('keeps a position timed slightly ahead of the clock', () async {
+      const ahead = Duration(seconds: -2);
+
+      expect(await read(position(age: ahead)), hasLength(1));
     });
   });
 

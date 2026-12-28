@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_rotation_sensor/flutter_rotation_sensor.dart';
 import 'package:geolocator/geolocator.dart';
 
+import 'depth_screen.dart' show maxFixAge;
 import 'heading.dart';
 import 'height.dart';
 import 'level.dart';
@@ -82,13 +83,16 @@ Stream<Fix> _fixes() => Platform.isAndroid
     ? const EventChannel('com.roguetinkerer.sonar/gps')
           .receiveBroadcastStream()
           .map((event) => fixFromAndroid(event as Map))
-    : Geolocator.getPositionStream(
-        locationSettings: AppleSettings(
-          accuracy: LocationAccuracy.bestForNavigation,
-          activityType: ActivityType.otherNavigation,
-          allowBackgroundLocationUpdates: false,
+    : fixesFromApple(
+        Geolocator.getPositionStream(
+          locationSettings: AppleSettings(
+            accuracy: LocationAccuracy.bestForNavigation,
+            activityType: ActivityType.otherNavigation,
+            allowBackgroundLocationUpdates: false,
+          ),
         ),
-      ).map(fixFromApple);
+        DateTime.now,
+      );
 
 /// Reads a fix sent by `MainActivity`, whose height is always ellipsoidal.
 Fix fixFromAndroid(Map<Object?, Object?> gps) {
@@ -104,6 +108,15 @@ Fix fixFromAndroid(Map<Object?, Object?> gps) {
     courseDeg: gps['course'] as double?,
   );
 }
+
+/// iOS can open a stream with a cached position, and a fix counts as fresh from
+/// when it arrives.
+Stream<Fix> fixesFromApple(
+  Stream<Position> positions,
+  DateTime Function() now,
+) => positions
+    .where((position) => now().difference(position.timestamp) <= maxFixAge)
+    .map(fixFromApple);
 
 /// Reads an iPhone fix, whose height is always above mean sea level.
 Fix fixFromApple(Position position) => Fix(
