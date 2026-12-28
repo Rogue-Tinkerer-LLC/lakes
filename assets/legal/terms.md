@@ -198,7 +198,7 @@ These terms cover your use of the App as we publish it. If someone else publishe
 - **Each server the App asks sees a request.** It can see your phone's IP address, the time, and the standard details any web request carries. The request asks for the same gauge for everyone. It holds no position, no identifier, and nothing you typed. Each agency's own privacy policy covers what it does with this. Nothing goes to us.
 - **Your location is used on the phone only.** The App uses it to look up the lake floor and show your speed and heading. It does not save your position.
 - **The App saves three things on your phone, and sends none of them anywhere:**
-  - **The last water level you typed**, and when. The App uses it to work out the depth and to show its age. The App removes it after 7 days, or when you empty the water level field.
+  - **The last water level you typed**, and when. The App uses it to work out the depth and to show its age. The App removes it after 7 days. A new level you type replaces it.
   - **The last gauge level**, with its source and the time of the reading. The App uses it for up to 7 days and then ignores it. The next successful lookup replaces it.
   - **Your agreement to these terms**, as the date of the terms and the time you agreed.
 - **Deleting the App removes what it saved.** Your phone's own backup may still hold a copy. That backup is between you and Google or Apple. We never see it.
