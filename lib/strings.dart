@@ -186,9 +186,12 @@ const helpMapShadesTitle = 'Shades of blue';
 const helpMapShades =
     'Darker is deeper. The key below the map says which depths each shade '
     'means. Up to 10 ft, the shades are the same in every view. Past that, '
-    'they change as the boat or the view moves, with the smallest steps for '
-    'the depths near the middle of the map. The last number is the deepest '
-    'water the survey shows at this level.';
+    'they change as the boat or the view moves, with the smallest steps between '
+    'shades for the most common depths near the middle of the map. The last '
+    'number is the deepest water the survey shows at this level. Dots inside a '
+    'shade are steps within it. More dots of the lighter shade mean shallower '
+    'water. '
+    'Zoomed far out, there are no dots.';
 const helpMapMarksTitle = 'Lines, gray, and the star';
 const helpMapMarks =
     'Slanted lines mark depths under 3 ft, the first part of the key. The line '
