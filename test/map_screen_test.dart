@@ -680,14 +680,6 @@ void main() {
               null,
             ),
           );
-          Future<void> goOut() async {
-            // A tap needs some of the map beside the panel.
-            await (way == 'a tap on the map' && scale > 1
-                ? tester.tap(button)
-                : close(tester));
-            await slide(tester);
-          }
-
           await show(tester, size: size, scale: scale);
           await fixAt(tester);
           await openPanel(tester);
@@ -695,7 +687,8 @@ void main() {
           await tester.enterText(field, '48.7');
           await tester.pump();
           expect(why, findsNothing);
-          await goOut();
+          await close(tester);
+          await slide(tester);
 
           // As the keyboard's done key does, with the reason in view.
           expect(tester.widget<TextField>(field).controller!.text, '4860.0');
@@ -708,8 +701,12 @@ void main() {
           expect(find.byType(Drawer), findsNothing);
           expect(cellsOf(tester).view.center.col, closeTo(150.5, 0.01));
 
-          // It has been said.
-          await goOut();
+          // It has been said. With the reason out, a tall text leaves no map
+          // beside the panel to tap.
+          await (way == 'a tap on the map' && scale > 1
+              ? tester.tap(button)
+              : close(tester));
+          await slide(tester);
           expect(field, findsNothing);
           expect(calls, isNot(contains('SystemNavigator.pop')));
           await openPanel(tester);
