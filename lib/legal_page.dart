@@ -22,9 +22,12 @@ class LegalPage extends StatelessWidget {
 
 /// The scrolling text of a bundled document.
 class LegalText extends StatefulWidget {
-  const LegalText({super.key, required this.asset});
+  const LegalText({super.key, required this.asset, this.header});
 
   final String asset;
+
+  /// Scrolls with the text, above it.
+  final Widget? header;
 
   @override
   State<LegalText> createState() => _LegalTextState();
@@ -40,11 +43,14 @@ class _LegalTextState extends State<LegalText> {
     future: _blocks,
     builder: (context, snapshot) {
       final blocks = snapshot.data ?? const [];
+      final header = widget.header;
+      final above = header == null ? 0 : 1;
       return SelectionArea(
         child: ListView.builder(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-          itemCount: blocks.length,
-          itemBuilder: (context, i) => _Block(blocks[i]),
+          itemCount: above + blocks.length,
+          itemBuilder: (context, i) =>
+              i < above ? header! : _Block(blocks[i - above]),
         ),
       );
     },

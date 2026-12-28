@@ -171,6 +171,42 @@ void main() {
     expect(find.text('I agree').hitTestable(), findsOneWidget);
   });
 
+  for (final (message, earlier) in [
+    ('first run', null),
+    ('changed terms', Agreement('2026-01-01', noon)),
+  ]) {
+    for (final size in const [
+      Size(320, 568),
+      Size(568, 320),
+      Size(375, 667),
+      Size(667, 375),
+    ]) {
+      testWidgets('leaves room for the terms: $message, $size', (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        // The largest text an iPhone offers.
+        tester.platformDispatcher.textScaleFactorTestValue = 53 / 17;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: TermsGate(
+              agreement: earlier,
+              start: () => const Placeholder(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(find.byType(LegalText)).height, greaterThan(100));
+        await tester.tap(find.text('I agree'));
+        await tester.pump();
+        expect(find.byType(Placeholder), findsOneWidget);
+      });
+    }
+  }
+
   test('the terms show the date that identifies them', () {
     final lines = File(termsAsset).readAsLinesSync();
 

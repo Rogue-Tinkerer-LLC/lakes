@@ -83,29 +83,28 @@ class _TermsGateState extends State<TermsGate> {
     if (_agreed) return _started;
     return Scaffold(
       appBar: AppBar(title: const Text(strings.termsTitle)),
-      body: const SafeArea(child: LegalText(asset: termsAsset)),
+      // The sentence scrolls with the terms: pinned, large text would leave
+      // them no room.
+      body: SafeArea(
+        child: LegalText(
+          asset: termsAsset,
+          header: Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              widget.agreement == null
+                  ? strings.mustAgree
+                  : strings.mustAgreeAgain,
+              style: const TextStyle(fontSize: 16),
+            ),
+          ),
+        ),
+      ),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                widget.agreement == null
-                    ? strings.mustAgree
-                    : strings.mustAgreeAgain,
-                style: const TextStyle(fontSize: 16),
-              ),
-              const SizedBox(height: 8),
-              FilledButton(
-                onPressed: _agree,
-                child: const Text(
-                  strings.agree,
-                  style: TextStyle(fontSize: 18),
-                ),
-              ),
-            ],
+          child: FilledButton(
+            onPressed: _agree,
+            child: const Text(strings.agree, style: TextStyle(fontSize: 18)),
           ),
         ),
       ),
