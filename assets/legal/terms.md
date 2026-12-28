@@ -28,11 +28,10 @@ The App does one subtraction:
 The lake floor comes from a 2023 Bureau of Reclamation survey that is stored in the App. The position comes from your phone. The water level comes from one of these:
 
 - **A level you type.** This is usually a published gauge reading. A level you enter replaces the gauge level below, even when the gauge is newer.
-- **A level you set at the water's edge.** The App uses the surveyed ground height where the phone is.
 - **The lake gauge.** The App looks this up from the U.S. Geological Survey (USGS), which runs the gauge. If that gives no usable level, it asks the Colorado Division of Water Resources, which passes on the same gauge. The App uses the gauge level when you have not entered one.
 - **An automatic estimate from GPS altitude.** The App uses this when it has none of the others. **It is an estimate, not a measured level.**
 
-A level you type or set is used for up to 7 days. A gauge level is used for up to 7 days from the time of the reading. The lookup can fail, and either agency can change or end it at any time. The App then uses the last gauge level it saved and shows its age. If it has none, you can enter a level, or use the GPS level. The GPS level is rough, and it is the least accurate by a wide margin.
+A level you type is used for up to 7 days. A gauge level is used for up to 7 days from the time of the reading. The lookup can fail, and either agency can change or end it at any time. The App then uses the last gauge level it saved and shows its age. If it has none, you can enter a level, or use the GPS level. The GPS level is rough, and it is the least accurate by a wide margin.
 
 The App is **not**:
 
@@ -82,7 +81,7 @@ The survey has 5 ft cells. The App carries those same cells, unchanged. It works
 | --- | --- | --- |
 | App's copy against the raw sonar | 95% of 250,000 points agree within ~0.9 ft. The floor is more than 1 ft shallower than the App's copy at 1.7% of points. | 3 ft |
 | App's copy against the full survey | All 40,551 cells we checked match the survey within 0.1 ft. | 0.1 ft |
-| Finding the right cell from a GPS position | The App's formula is off by at most ~2 inches (0.155 ft). In our test, 0.9% of positions fell close enough to a cell edge to read the cell next door. Neighboring cells differ by under 0.8 ft 90% of the time and under 2.7 ft 99% of the time. At a cliff they can differ by 48 ft. | **3 ft**, or **48 ft** at a cliff |
+| Finding the right cell from a GPS position | The App's formula is off by at most ~2 inches (0.155 ft). In our test, 0.9% of positions fell close enough to a cell's border to read the cell next door. Neighboring cells differ by under 0.8 ft 90% of the time and under 2.7 ft 99% of the time. At a cliff they can differ by 48 ft. | **3 ft**, or **48 ft** at a cliff |
 | Rounding | The App drops the fraction of a foot, so it shows up to 1 ft less water. | 1 ft, always shallow |
 
 ### 3.4 Your phone's position
@@ -117,7 +116,7 @@ Three limits in the App add to this:
 
 An error in the water level moves every depth on the lake by the same amount. A level that is too high makes everything **read deep**.
 
-**A level from the lake gauge, one you type, or one you set at the water's edge:**
+**A level from the lake gauge, or one you type:**
 
 | Source of error | Measured or published | Pessimistic figure |
 | --- | --- | --- |
@@ -126,9 +125,6 @@ An error in the water level moves every depth on the lake by the same amount. A 
 | A published gauge reading you type is wrong | Of 5,814 daily values from the state, 55 were more than 4 ft away from the weeks around them, and 18 were more than 20 ft away. The worst was 47 ft. Most look like gauge faults. A single reading can be worse, such as the ~91 ft above. | **100 ft** |
 | The gauge's height reference | Confirmed. USGS reports this gauge in NGVD 1929, the same reference as the survey. The state's and USGS's readings differ by 0.00 ft at the median and 0.17 ft at most. | 0.2 ft |
 | A typing mistake | The App accepts any number from 4751.4 to 4898.7 ft. | **~147 ft** |
-| A level set at the water's edge, gentle bank | At the median shoreline slope of 5.3%, a 16 ft (5 m) position error is ~0.9 ft of level. A 33 ft (10 m) error is ~1.8 ft. | 5 ft |
-| A level set at the water's edge, steep bank | On the steepest tenth of the shoreline, a 16 ft (5 m) error is ~5.5 ft of level. With a 66 ft (20 m) error, one spot in a hundred is off by ~32 ft. | **35 ft** |
-| A level set away from the water's edge | Unmeasured, because it depends on where you stand. Standing up the bank sets the level too high and **reads deep**. Setting it afloat makes it too low by the depth under you. The App refuses only when it already has a GPS level, and that level is more than 15 ft above the lake floor under the phone. | The height you are above or below the waterline |
 | Waves, wakes, and wind | Unmeasured. A trough takes water away for a moment. | 3 ft (assumed) |
 
 **A level from GPS altitude:**
@@ -173,7 +169,7 @@ These are estimates made by adding up the rows above. They are not guarantees.
 
 | Situation | How wrong the depth can be |
 | --- | --- |
-| **Ordinary day, good level.** A fresh, correct level from the gauge, or one that you typed or set at the water's edge, open sky, gentle floor. | Up to **~10 ft** |
+| **Ordinary day, good level.** A fresh, correct level from the gauge, or one that you typed, open sky, gentle floor. | Up to **~10 ft** |
 | **Ordinary day, GPS level.** The same, with a level from GPS altitude and the right phone height. | Up to **~45 ft** |
 | **Bad case, good level.** Weak GPS, steep floor, or a level several days old. | **~50 ft** |
 | **Bad case, wrong level or GPS level.** | **More than 100 ft**, which is as much as the deepest water in the lake |
@@ -192,7 +188,6 @@ You are in charge of your boat and the people on it. The App does not change tha
 - use a working depth sounder, or another direct method, wherever the depth matters
 - check the water level yourself before you trust any depth
 - obey buoys, signs, closures, speed limits, and the law, whatever the App shows
-- set the water level only from a safe place, and never lean out of a boat to do it
 - carry the safety gear the law requires, and a way to call for help that is not this phone
 
 Please do not use the App to decide where it is safe to swim, dive, jump, wade, anchor, run at speed, or walk on ice.
@@ -224,7 +219,7 @@ These terms cover your use of the App as we publish it. If someone else publishe
 - **Each server the App asks sees a request.** It can see your phone's IP address, the time, and the standard details any web request carries. The request asks for the same gauge for everyone. It holds no position, no identifier, and nothing you typed. Each agency's own privacy policy covers what it does with this. Nothing goes to us.
 - **Your location is used on the phone only.** The App uses it to look up the lake floor, work out the water level, and show your speed and heading. It does not save your position.
 - **The App saves four things on your phone, and sends none of them anywhere:**
-  - **The last water level you typed or set**, with how you set it and when. The App uses it to work out the depth and to show its age. Empty the water level field to remove it.
+  - **The last water level you typed**, and when. The App uses it to work out the depth and to show its age. The App removes it after 7 days, or when you empty the water level field.
   - **The last gauge level**, with its source and the time of the reading. The App uses it for up to 7 days and then ignores it. The next successful lookup replaces it.
   - **The phone height you entered.** The App uses it to work out the water level from GPS altitude.
   - **Your agreement to these terms**, as the date of the terms and the time you agreed.
