@@ -622,7 +622,14 @@ class MarksPainter extends CustomPainter {
   }) : super(repaint: heading);
 
   static const boatRadius = 6.0;
-  static const headingLength = 52.0;
+
+  /// The boat with a heading, at 0 degrees, around its position.
+  static const arrowhead = [
+    Offset(0, -17),
+    Offset(12, 13),
+    Offset(0, 6),
+    Offset(-12, 13),
+  ];
 
   final Offset? boat;
   final double? accuracyPx;
@@ -632,16 +639,16 @@ class MarksPainter extends CustomPainter {
   final double headingOffsetDeg;
   final Offset? tapped;
 
-  /// Where the heading line ends.
-  Offset? get headingEnd => switch ((boat, heading.value)) {
-    (final boat?, final heading?) =>
-      boat +
-          Offset.fromDirection(
-            (heading + headingOffsetDeg - 90) * pi / 180,
-            headingLength,
-          ),
-    _ => null,
-  };
+  /// The corners of the arrowhead, its tip first. Null without a heading.
+  List<Offset>? get arrow {
+    final (boat, heading) = (this.boat, this.heading.value);
+    if (boat == null || heading == null) return null;
+    final turn = (heading + headingOffsetDeg) * pi / 180;
+    return [
+      for (final corner in arrowhead)
+        boat + Offset.fromDirection(corner.direction + turn, corner.distance),
+    ];
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -663,12 +670,18 @@ class MarksPainter extends CustomPainter {
     if (accuracyPx case final radius?) {
       both((paint) => canvas.drawCircle(boat, radius, paint), 1.5);
     }
-    if (headingEnd case final end?) {
-      both((paint) => canvas.drawLine(boat, end, paint), 3);
+    final shape = Path();
+    if (arrow case final corners?) {
+      shape.addPolygon(corners, true);
+    } else {
+      shape.addOval(Rect.fromCircle(center: boat, radius: boatRadius));
     }
     canvas
-      ..drawCircle(boat, boatRadius + 2.5, Paint()..color = MapColors.markEdge)
-      ..drawCircle(boat, boatRadius, Paint()..color = MapColors.mark);
+      ..drawPath(
+        shape,
+        stroke(MapColors.markEdge, 5)..strokeJoin = StrokeJoin.round,
+      )
+      ..drawPath(shape, Paint()..color = MapColors.mark);
   }
 
   @override

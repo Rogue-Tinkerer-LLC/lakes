@@ -448,14 +448,27 @@ void main() {
         await fixAt(tester, accuracyM: 20);
         final marks = marksOf(tester);
         expect(marks.accuracyPx, closeTo(20 * feetPerMetre / cellFt * 2, 1e-6));
-        expect(marks.headingEnd, isNull);
+        expect(marks.arrow, isNull);
 
         // True east.
         compass.add(90 - 7.24);
         await tester.pump();
+        final MarksPainter(:arrow, :boat) = marksOf(tester);
         expect(
-          marksOf(tester).headingEnd! - marksOf(tester).boat!,
-          offsetMoreOrLessEquals(const Offset(MarksPainter.headingLength, 0)),
+          arrow!.first - boat!,
+          offsetMoreOrLessEquals(const Offset(17, 0)),
+        );
+        // The rest is behind it.
+        for (final corner in arrow.skip(1)) {
+          expect(corner.dx, lessThan(boat.dx));
+        }
+        await tester.pump();
+        final pixel = await pixels(tester);
+        final origin = tester.getTopLeft(cells);
+        expect(pixel(origin + boat + const Offset(12, 0)), MapColors.mark);
+        expect(
+          pixel(origin + boat + const Offset(-12, 0)),
+          isNot(MapColors.mark),
         );
       },
     );
