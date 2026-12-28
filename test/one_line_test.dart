@@ -255,14 +255,50 @@ void main() {
     await send(at(0), 'awaiting the countdown');
   }
 
-  testWidgets('the rows below the depth never move', (tester) async {
+  testWidgets('the rows below the depth hold still', (tester) async {
     final tops = <String, double>{};
     await everyTopState(
       tester,
       (state) => tops[state] = tester.getTopLeft(find.text('Water level')).dy,
     );
 
+    // These two are taller than a depth, and too rare to leave a gap for.
+    tops.remove('a depth with poor accuracy');
+    tops.remove(NoFixReason.permissionDenied.name);
     expect(tops.values.toSet(), hasLength(1), reason: '$tops');
+  });
+
+  testWidgets('the accuracy warning pushes the rows down', (tester) async {
+    now = noon;
+    await show(tester, typed);
+    await fix(tester, speedMps: 0);
+    final level = find.text('Water level');
+    final before = tester.getTopLeft(level).dy;
+
+    location.add(
+      GotFix(Fix(time: now, lat: latOf(0), lon: lonOf(0), accuracyM: 99)),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.textContaining('GPS accuracy is poor'), findsOneWidget);
+    expect(tester.getTopLeft(level).dy, greaterThan(before));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a depth and every row fit a 360 by 800 screen', (tester) async {
+    now = noon;
+    await show(tester, typed);
+    tester.view.physicalSize = const Size(360, 800);
+    compass.add(225);
+    await fix(tester, speedMps: 0);
+
+    final footer = find.text('Estimate only. Not for navigation.');
+    expect(
+      tester.getBottomLeft(find.text('GPS level')).dy,
+      lessThanOrEqualTo(tester.getTopLeft(footer).dy),
+    );
+    expect(tester.getBottomLeft(footer).dy, lessThanOrEqualTo(800));
   });
 
   testWidgets('nothing overflows above the rows with large text', (
