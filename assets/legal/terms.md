@@ -95,7 +95,7 @@ Phone accuracy depends on the phone, the case, the satellites, the weather, and 
 | **Android** | Median error 12 ft (3.6 m) on a high-end phone and 22 ft (6.8 m) on a low-end one, while skiing. Largest error 286 ft (87 m). In a separate test of six older Samsung phones, the worst had a 95% radius of 59 ft (17.9 m). | **66 ft (20 m)**, with rare errors of 450 ft |
 | **iPhone** | Median error 13 ft (4.1 m) on a high-end phone and 21 ft (6.4 m) on a low-end one, in the same skiing study. Largest error 442 ft (135 m). | **66 ft (20 m)**, with rare errors of 450 ft |
 
-The App shows the phone's own "GPS accuracy". That circle is smaller than it sounds. On Android it means a 68% chance that you are inside it. So you are outside it about one time in three. Apple calls it a "radius of uncertainty" and gives no percentage.
+The App shows the phone's own accuracy figure as "Accuracy". That circle is smaller than it sounds. On Android it means a 68% chance that you are inside it. So you are outside it about one time in three. Apple calls it a "radius of uncertainty" and gives no percentage.
 
 A position error matters little over flat floor and a lot over steep floor. This is how far the depth moves when the position is wrong, for the floor below 4861.72 ft:
 
@@ -143,14 +143,14 @@ An error in the water level moves every depth on the lake by the same amount. A 
 
 The phone height only affects a level from GPS. Correcting it later does not change a level you already saved with "Set from GPS". Please set the level again.
 
-The App says how steady its GPS readings were, such as "steady to 4 ft". **That does not measure how far the level is from the truth.** The real error can be many times larger.
+The App does not show how steady its GPS readings were. **Steady readings do not measure how far the level is from the truth.** The real error can be many times larger.
 
 ### 3.6 Heading and speed
 
 | Source of error | Measured or published | Pessimistic figure |
 | --- | --- | --- |
 | Compass heading | In a 2020 study the typical error was 24° with the phone still and 42° with it moving. The worst outdoor error was 51°. Motors, speakers, and metal make it worse. | **90°** |
-| Compass north | The compass heading is from magnetic north. The GPS heading is from true north. The App labels which one it shows, and it switches between them as you speed up or slow down. | ~10° (unsourced) |
+| Compass north | The compass heading is from magnetic north. The GPS heading is from true north. The App marks a compass heading "(magnetic)" and leaves a GPS heading unmarked, and it switches between them as you speed up or slow down. | ~10° (unsourced) |
 | GPS heading | Unmeasured. The App uses it only above 2 mph. It is where the boat is going, not where the bow points. | 45° (assumed), more when slow or turning |
 | Speed | Median error 0.9 to 1.4 mph (0.41 to 0.63 m/s) across four phone models. Largest error 48 mph. | 5 mph, with rare errors of 50 mph |
 
@@ -222,7 +222,7 @@ These terms cover your use of the App as we publish it. If someone else publishe
 - **The App makes no network requests.** The Android version does not ask for the network permission at all. iPhone has no such permission to show you, but the App makes no requests there either.
 - **Your location is used on the phone only.** The App uses it to look up the lake floor, work out the water level, and show your speed and heading. It does not save your position.
 - **The App saves three things on your phone, and sends none of them anywhere:**
-  - **The last water level you typed or set**, with how you set it and when. The App uses it to work out the depth and to show its age. Press "Clear" to remove it.
+  - **The last water level you typed or set**, with how you set it and when. The App uses it to work out the depth and to show its age. Empty the water level field to remove it.
   - **The phone height you entered.** The App uses it to work out the water level from GPS altitude.
   - **Your agreement to these terms**, as the date of the terms and the time you agreed.
 - **GPS altitude readings stay in memory.** They are gone when the App closes.
