@@ -127,6 +127,29 @@ void main() {
       expect(screen.savedGaugeLevel, isNull);
     });
 
+    testWidgets('entered outside the lake is removed from storage', (
+      tester,
+    ) async {
+      await launch(tester, entered: 9999);
+
+      expect(await loadLevel(), isNull);
+    });
+
+    testWidgets('entered inside the lake stays in storage', (tester) async {
+      await launch(tester, entered: 4860);
+
+      expect((await loadLevel())?.feet, 4860);
+    });
+
+    testWidgets('from the gauge outside the lake is left in storage', (
+      tester,
+    ) async {
+      final screen = await launch(tester, gauge: 9999);
+
+      expect(screen.savedGaugeLevel, isNull);
+      expect((await loadGaugeLevel())?.feet, 9999);
+    });
+
     testWidgets('at either end of the range is kept', (tester) async {
       final screen = await launch(tester, entered: min, gauge: max);
 

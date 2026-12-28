@@ -34,6 +34,10 @@ Future<void> main() async {
           level.feet <= lake.maxLevelFt
       ? level
       : null;
+  // The screen never sees it, so it could never expire it.
+  if (savedLevel != null && inRange(savedLevel) == null) {
+    unawaited(saveLevel(null));
+  }
   runApp(
     MaterialApp(
       title: strings.appName,
