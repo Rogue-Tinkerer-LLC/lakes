@@ -36,6 +36,7 @@ class _PhoneHeightFieldState extends State<PhoneHeightField> {
   late final _field = TextEditingController(
     text: widget.feet.toStringAsFixed(1),
   );
+  late double _inUseFt = widget.feet;
   bool _outOfRange = false;
 
   @override
@@ -46,7 +47,10 @@ class _PhoneHeightFieldState extends State<PhoneHeightField> {
 
   void _onTyped(String text) {
     final feet = parseFeet(text, minPhoneHeightFt, maxPhoneHeightFt);
-    setState(() => _outOfRange = feet == null);
+    setState(() {
+      _outOfRange = feet == null;
+      _inUseFt = feet ?? _inUseFt;
+    });
     if (feet != null) widget.onChanged(feet);
   }
 
@@ -74,7 +78,7 @@ class _PhoneHeightFieldState extends State<PhoneHeightField> {
             strings.phoneHeightOutOfRange(
               minPhoneHeightFt.toStringAsFixed(0),
               maxPhoneHeightFt.toStringAsFixed(0),
-              widget.feet.toStringAsFixed(1),
+              _inUseFt.toStringAsFixed(1),
             ),
             style: style,
           ),

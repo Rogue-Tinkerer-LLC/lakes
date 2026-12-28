@@ -16,6 +16,8 @@ void main() {
     [1400, 1500, 1600, 2000, null],
   ]);
 
+  final heightField = find.widgetWithText(TextField, strings.phoneHeightLabel);
+
   late StreamController<LocationUpdate> location;
   late StreamController<double> compass;
   late DateTime now;
@@ -85,8 +87,22 @@ void main() {
     await tester.tap(find.text(text));
   }
 
+  Future<void> openFromMenu(WidgetTester tester, String title) async {
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, title));
+    await tester.pumpAndSettle();
+  }
+
+  /// Sets the phone height in Settings and comes back.
+  Future<void> setPhoneHeight(WidgetTester tester, String feet) async {
+    await openFromMenu(tester, 'Settings');
+    await tester.enterText(heightField, feet);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+  }
+
   final levelField = find.widgetWithText(TextField, strings.levelLabel);
-  final heightField = find.widgetWithText(TextField, strings.phoneHeightLabel);
   final typed = SavedLevel(4861.7, LevelSource.typed, noon);
 
   testWidgets('always shows the name, warning, and credit', (tester) async {
@@ -268,8 +284,7 @@ void main() {
   testWidgets('the phone height shifts the GPS level at once', (tester) async {
     await show(tester);
     await sitOnTheLake(tester);
-    await tester.enterText(heightField, '13');
-    await tester.pump();
+    await setPhoneHeight(tester, '13');
 
     expect(find.textContaining('Level about 4851 ft'), findsOneWidget);
     expect(find.text('11 ft'), findsOneWidget);
@@ -279,8 +294,7 @@ void main() {
   testWidgets('the phone height leaves a set level alone', (tester) async {
     await show(tester, savedLevel: typed);
     await fixAt(tester, 0);
-    await tester.enterText(heightField, '13');
-    await tester.pump();
+    await setPhoneHeight(tester, '13');
 
     expect(find.text('Level 4861.7 ft, typed just now'), findsOneWidget);
     expect(find.text('21 ft'), findsOneWidget);
@@ -518,8 +532,7 @@ void main() {
       expect(stored.single!.source, LevelSource.gps);
       expect(stored.single!.setAt, now);
 
-      await tester.enterText(heightField, '13');
-      await tester.pump();
+      await setPhoneHeight(tester, '13');
       expect(find.widgetWithText(TextField, '4861'), findsOneWidget);
     });
 

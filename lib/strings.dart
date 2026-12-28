@@ -15,6 +15,9 @@ const notAffiliated =
 String credit(String publisher, int year, String license) =>
     'Survey data: $publisher, $year. $license.';
 
+// The menu.
+const settingsTitle = 'Settings';
+
 // In place of the depth.
 const waitingForGps =
     'Waiting for GPS. The depth will show once there is a position.';

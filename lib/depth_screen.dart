@@ -9,7 +9,8 @@ import 'lake.dart';
 import 'level.dart';
 import 'level_estimator.dart';
 import 'location.dart';
-import 'phone_height.dart';
+import 'menu_drawer.dart';
+import 'settings_page.dart';
 import 'strings.dart' as strings;
 
 // Provisional.
@@ -212,13 +213,19 @@ class _DepthScreenState extends State<DepthScreen> {
         : lake.floor.floorFt(fix.lat, fix.lon);
 
     return Scaffold(
+      appBar: AppBar(title: const Text(strings.appName)),
+      drawer: MenuDrawer(
+        settings: (_) => SettingsPage(
+          phoneHeightFt: _phoneHeightFt,
+          onPhoneHeightChanged: _setPhoneHeight,
+        ),
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(strings.appName, style: _titleStyle),
               const Text(strings.appSubtitle, style: _textStyle),
               const SizedBox(height: 16),
               ..._depthLines(fix, floorFt, level),
@@ -273,11 +280,6 @@ class _DepthScreenState extends State<DepthScreen> {
                   null => strings.gpsNotStarted,
                   final left => strings.gpsNotReady(formatTimeLeft(left)),
                 }),
-              const SizedBox(height: 8),
-              PhoneHeightField(
-                feet: _phoneHeightFt,
-                onChanged: _setPhoneHeight,
-              ),
               const SizedBox(height: 16),
               if (fix?.speedMps case final speedMps?)
                 _Line(strings.speed(wholeMph(speedMps))),
@@ -441,7 +443,6 @@ String _describeDepth(Depth depth) => switch (depth) {
   DepthFeet(:final feet) => strings.feet(feet),
 };
 
-const _titleStyle = TextStyle(fontSize: 28, fontWeight: FontWeight.bold);
 const _headingStyle = TextStyle(fontSize: 20, fontWeight: FontWeight.bold);
 const _textStyle = TextStyle(fontSize: 18);
 

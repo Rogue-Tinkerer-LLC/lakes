@@ -70,5 +70,17 @@ void main() {
         expect(find.text(message), findsOneWidget);
       }
     });
+
+    testWidgets('names the last good entry as the one in use', (tester) async {
+      await type(tester, '7');
+      await tester.enterText(find.byType(TextField), '99');
+      await tester.pump();
+
+      expect(changes, [7]);
+      expect(
+        find.text('Enter a height from 0 to 30 ft. Still using 7.0 ft.'),
+        findsOneWidget,
+      );
+    });
   });
 }
