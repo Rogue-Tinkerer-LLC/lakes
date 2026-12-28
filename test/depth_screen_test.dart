@@ -203,9 +203,7 @@ void main() {
     await fixAt(tester, 0);
 
     expect(
-      find.text(
-        'There is no current water level, so there is no depth. Set one below.',
-      ),
+      find.text('Set the water level below to show the depth.'),
       findsOneWidget,
     );
     expect(find.text(strings.noLevel), findsOneWidget);

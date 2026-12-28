@@ -32,8 +32,7 @@ String poorAccuracy(int feet) =>
 const levelTooLow =
     'The level in use looks too low, so no depth is shown. The boat is moving '
     'over ground the app reads as dry or under 2 ft. Check the level.';
-const needsLevel =
-    'There is no current water level, so there is no depth. Set one below.';
+const needsLevel = 'Set the water level below to show the depth.';
 const noReading =
     'The survey does not cover this spot, so there is no depth here.';
 const dryOrVeryShallow = 'Dry or very shallow';
