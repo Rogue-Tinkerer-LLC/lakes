@@ -48,7 +48,10 @@ void main() {
     });
   });
 
-  for (final (title, asset) in [('Terms of service', termsAsset)]) {
+  for (final (title, asset) in [
+    ('Terms of service', termsAsset),
+    ('Privacy policy', privacyAsset),
+  ]) {
     group(title, () {
       final text = File(asset).readAsStringSync();
 

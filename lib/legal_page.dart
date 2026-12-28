@@ -4,6 +4,7 @@ import 'link_tile.dart';
 import 'strings.dart' as strings;
 
 const termsAsset = 'assets/legal/terms.md';
+const privacyAsset = 'assets/legal/privacy.md';
 
 /// A legal document bundled with the app, so it reads with no signal.
 class LegalPage extends StatelessWidget {

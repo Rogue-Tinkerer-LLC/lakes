@@ -79,6 +79,16 @@ void main() {
     );
   });
 
+  testWidgets('opens the privacy policy', (tester) async {
+    await show(tester);
+    await tap(tester, 'Privacy policy');
+
+    expect(
+      find.text('Lake Pueblo (Depth Finder): Privacy Policy'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('opens the licenses', (tester) async {
     await show(tester);
     await tap(tester, 'Licenses');

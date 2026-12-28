@@ -20,6 +20,7 @@ const notAffiliated =
 String credit(String publisher, int year, String license) =>
     'Survey data: $publisher, $year. $license.';
 const termsTitle = 'Terms of service';
+const privacyTitle = 'Privacy policy';
 const licensesTitle = 'Licenses';
 
 // The menu.

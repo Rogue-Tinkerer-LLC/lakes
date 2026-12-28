@@ -18,6 +18,13 @@ class AboutPage extends StatefulWidget {
 class _AboutPageState extends State<AboutPage> {
   late final Future<PackageInfo> _package = PackageInfo.fromPlatform();
 
+  void _openLegal(String title, String asset) => Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) => LegalPage(title: title, asset: asset),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context).textTheme;
@@ -55,15 +62,12 @@ class _AboutPageState extends State<AboutPage> {
                   _PageTile(
                     icon: Icons.description_outlined,
                     title: strings.termsTitle,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (_) => const LegalPage(
-                          title: strings.termsTitle,
-                          asset: termsAsset,
-                        ),
-                      ),
-                    ),
+                    onTap: () => _openLegal(strings.termsTitle, termsAsset),
+                  ),
+                  _PageTile(
+                    icon: Icons.lock_outline,
+                    title: strings.privacyTitle,
+                    onTap: () => _openLegal(strings.privacyTitle, privacyAsset),
                   ),
                   _PageTile(
                     icon: Icons.code,
