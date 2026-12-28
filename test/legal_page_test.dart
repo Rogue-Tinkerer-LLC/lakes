@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sonar/legal_page.dart';
@@ -71,6 +72,66 @@ void main() {
         );
         expect(text, isNot(contains('@')));
         expect(text, isNot(contains('PLACEHOLDER')));
+      });
+
+      testWidgets('shows its bullets, tables, and bold text', (tester) async {
+        // Tall enough that the list builds every line.
+        tester.view.physicalSize = const Size(800, 100000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        // A later test would wait forever on the copy this one cached.
+        addTearDown(rootBundle.clear);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: LegalPage(title: title, asset: asset),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Read from the file itself, so that new wording needs no new test.
+        String plain(String marked) => marked.replaceAll('**', '');
+        final lines = [for (final line in text.split('\n')) line.trim()];
+
+        final bullets = lines.where((line) => line.startsWith('- '));
+        expect(bullets, isNotEmpty);
+        for (final bullet in bullets) {
+          expect(find.text(plain(bullet.substring(2))), findsWidgets);
+        }
+
+        List<String>? headings;
+        for (final line in lines) {
+          if (!line.startsWith('|')) {
+            headings = null;
+            continue;
+          }
+          final cells = [
+            for (final cell in line.split('|').skip(1)) cell.trim(),
+          ]..removeLast();
+          if (headings == null) {
+            headings = cells;
+          } else if (cells.first != '---') {
+            for (final (i, cell) in cells.indexed) {
+              expect(find.text(plain('${headings[i]}: $cell')), findsWidgets);
+            }
+          }
+        }
+
+        final bold = <String>{};
+        for (final rich in tester.widgetList<RichText>(find.byType(RichText))) {
+          expect(rich.text.toPlainText(), isNot(contains('**')));
+          rich.text.visitChildren((span) {
+            if (span is TextSpan && span.style?.fontWeight == FontWeight.bold) {
+              bold.add(span.text ?? '');
+            }
+            return true;
+          });
+        }
+        final marked = RegExp(r'\*\*(.+?)\*\*')
+            .allMatches(text)
+            .map((match) => match.group(1)!)
+            .toSet();
+        expect(marked, isNotEmpty);
+        expect(bold, containsAll(marked));
       });
 
       testWidgets('reads to the end and links to the issues page', (
