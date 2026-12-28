@@ -94,6 +94,25 @@ void main() {
     });
   }
 
+  testWidgets('a new heading during a turn does not make it jump', (
+    tester,
+  ) async {
+    await show(tester, 0);
+    await show(tester, 90);
+    await tester.pump(const Duration(milliseconds: 100));
+    final from = dial(tester)!;
+    final short = turnBetween(from, 300);
+
+    await show(tester, 300);
+    await tester.pump(const Duration(milliseconds: 16));
+
+    // How far along the short way it is, from where it was to the new heading.
+    final gone = (dial(tester)! - from) / short;
+    expect(gone, greaterThan(0));
+    expect(gone, lessThan(1));
+    expect(dial(tester), isNot(90));
+  });
+
   testWidgets('a rebuild does not hold up a turn', (tester) async {
     await show(tester, 0);
     await show(tester, 90);
@@ -120,22 +139,16 @@ void main() {
     expect(dial(tester), isNull);
   });
 
-  /// What the dial looks like: whether the point of the screen that is this
-  /// far in from the rim, at an angle clockwise from the top, is as bright as
-  /// the ink. The [across] is to the clockwise side.
-  Future<bool Function(double angle, double fromRim, [double across])> look(
+  /// Whether a point of a picture the size of the dial is as bright as the
+  /// ink. The point is this far in from the rim, at an angle clockwise from the
+  /// top, and [across] is to the clockwise side.
+  Future<bool Function(double angle, double fromRim, [double across])> read(
     WidgetTester tester,
-    double? heading,
+    Size size,
+    void Function(Canvas canvas) draw,
   ) async {
-    await show(tester, heading);
-    await tester.pumpAndSettle();
-    final paint = find.byWidgetPredicate(
-      (widget) => widget is CustomPaint && widget.painter is CompassPainter,
-    );
-    final size = tester.getSize(paint);
-    final painter = tester.widget<CustomPaint>(paint).painter!;
     final recorder = ui.PictureRecorder();
-    painter.paint(Canvas(recorder), size);
+    draw(Canvas(recorder));
     final picture = recorder.endRecording();
     final pixels = (await tester.runAsync(() async {
       final image = await picture.toImage(
@@ -157,6 +170,22 @@ void main() {
       final at = y.floor() * size.width.ceil() + x.floor();
       return pixels.getUint8(at * 4) > 200;
     };
+  }
+
+  Finder dialPaint() => find.byWidgetPredicate(
+    (widget) => widget is CustomPaint && widget.painter is CompassPainter,
+  );
+
+  /// What the dial looks like, as [read] tells it.
+  Future<bool Function(double angle, double fromRim, [double across])> look(
+    WidgetTester tester,
+    double? heading,
+  ) async {
+    await show(tester, heading);
+    await tester.pumpAndSettle();
+    final size = tester.getSize(dialPaint());
+    final painter = tester.widget<CustomPaint>(dialPaint()).painter!;
+    return read(tester, size, (canvas) => painter.paint(canvas, size));
   }
 
   /// Ink to both sides of the middle, where a tick has none.
@@ -199,6 +228,62 @@ void main() {
 
       expect(isArrowhead(ink, 0), isFalse);
       expect(hasLetter(ink, 0), isTrue);
+    });
+  }
+
+  for (final (heading, letter) in [
+    (0.0, 'N'),
+    (90.0, 'E'),
+    (180.0, 'S'),
+    (270.0, 'W'),
+  ]) {
+    testWidgets('writes $letter at the top when heading $heading', (
+      tester,
+    ) async {
+      final fromRim = letter == 'N' ? CompassPainter.northFromRim : 24.0;
+      List<bool> box(bool Function(double, double, [double]) ink) => [
+        for (var down = -8.0; down <= 8; down++)
+          for (var across = -8.0; across <= 8; across++)
+            ink(0, fromRim + down, across),
+      ];
+      final drawn = box(await look(tester, heading));
+      final size = tester.getSize(dialPaint());
+      final style =
+          (tester.widget<CustomPaint>(dialPaint()).painter! as CompassPainter)
+              .style;
+
+      // How many pixels each letter, drawn alone in the same place, differs by.
+      final differs = <String, int>{};
+      for (final other in ['N', 'E', 'S', 'W']) {
+        final text = TextPainter(
+          text: TextSpan(
+            text: other,
+            style: style.copyWith(
+              fontSize: 18,
+              fontWeight: other == 'N' ? FontWeight.w700 : FontWeight.w500,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        final alone = box(
+          await read(tester, size, (canvas) {
+            final center = Offset(
+              size.width / 2,
+              CompassPainter.rimTop + fromRim,
+            );
+            text.paint(canvas, center - text.size.center(Offset.zero));
+          }),
+        );
+        text.dispose();
+        differs[other] = [
+          for (var i = 0; i < drawn.length; i++)
+            if (drawn[i] != alone[i]) i,
+        ].length;
+      }
+
+      for (final other in differs.keys.where((other) => other != letter)) {
+        expect(differs[letter], lessThan(differs[other]!), reason: '$differs');
+      }
     });
   }
 
