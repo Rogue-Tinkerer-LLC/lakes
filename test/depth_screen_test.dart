@@ -499,9 +499,9 @@ void main() {
       await tapText(tester, 'Set from GPS');
       await tester.pump();
 
-      expect(find.widgetWithText(TextField, '4861.5'), findsOneWidget);
+      expect(find.widgetWithText(TextField, '4862'), findsOneWidget);
       expect(
-        find.text('Level 4861.5 ft, rough, set from GPS just now'),
+        find.text('Level 4862 ft, rough, set from GPS just now'),
         findsOneWidget,
       );
       expect(stored.single!.feet, closeTo(4861.55, 0.01));
@@ -510,7 +510,29 @@ void main() {
 
       await tester.enterText(heightField, '13');
       await tester.pump();
-      expect(find.widgetWithText(TextField, '4861.5'), findsOneWidget);
+      expect(find.widgetWithText(TextField, '4862'), findsOneWidget);
+    });
+
+    testWidgets('keeps whole feet for a saved GPS level', (tester) async {
+      await show(
+        tester,
+        savedLevel: SavedLevel(4861.55, LevelSource.gps, noon),
+      );
+
+      expect(find.widgetWithText(TextField, '4862'), findsOneWidget);
+      expect(
+        find.text('Level 4862 ft, rough, set from GPS just now'),
+        findsOneWidget,
+      );
+
+      now = noon.add(const Duration(days: 9));
+      await fixAt(tester, 0);
+      expect(
+        find.text(
+          'The saved level, 4862 ft, was set 9 days ago. It is too old to use.',
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('refuses a level the lake cannot reach', (tester) async {

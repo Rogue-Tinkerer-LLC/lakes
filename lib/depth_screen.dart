@@ -68,7 +68,7 @@ class _DepthScreenState extends State<DepthScreen> {
   void initState() {
     super.initState();
     _saved = widget.savedLevel;
-    _field = TextEditingController(text: _saved?.feet.toStringAsFixed(1));
+    _field = TextEditingController(text: _fieldText(_saved));
     _location = widget.location.listen(_onLocation);
     // Many readings a second, so these wait for the next fix or tick to show.
     _compass = widget.compass.listen(
@@ -133,7 +133,7 @@ class _DepthScreenState extends State<DepthScreen> {
     FocusScope.of(context).unfocus();
     setState(() {
       _saved = level;
-      _field.text = level?.feet.toStringAsFixed(1) ?? '';
+      _field.text = _fieldText(level);
       _note = note;
       _tooShallowSince = null;
     });
@@ -390,11 +390,11 @@ class _DepthScreenState extends State<DepthScreen> {
       final saved = _saved;
       if (saved == null) return strings.noLevel;
       return strings.staleLevel(
-        saved.feet.toStringAsFixed(1),
+        _levelFeet(saved.feet, saved.source),
         formatAge(widget.now().difference(saved.setAt)),
       );
     }
-    final feet = level.feet.toStringAsFixed(1);
+    final feet = _levelFeet(level.feet, level.source);
     final age = formatAge(level.age ?? Duration.zero);
     return switch (level.source) {
       LevelSource.typed => strings.typedLevel(feet, age),
@@ -408,6 +408,13 @@ class _DepthScreenState extends State<DepthScreen> {
     };
   }
 }
+
+/// A GPS level is too rough for tenths.
+String _levelFeet(double feet, LevelSource source) =>
+    feet.toStringAsFixed(source == LevelSource.gps ? 0 : 1);
+
+String _fieldText(SavedLevel? level) =>
+    level == null ? '' : _levelFeet(level.feet, level.source);
 
 bool _isPoor(Fix fix) => (fix.accuracyM ?? 0) > worstAccuracyM;
 
