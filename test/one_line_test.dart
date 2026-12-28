@@ -171,7 +171,10 @@ void main() {
     now = noon;
     await show(tester, null);
     expectOneLineEach(tester);
-    expect(find.text('Needs 1 minute over 10 ft of water'), findsOneWidget);
+    expect(
+      find.text('GPS lock requires 1 minute over open water.'),
+      findsOneWidget,
+    );
 
     for (var second = 0; second <= 60; second++) {
       now = noon.add(Duration(seconds: second));
