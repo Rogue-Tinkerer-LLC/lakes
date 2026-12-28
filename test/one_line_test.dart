@@ -3,7 +3,6 @@ import 'dart:math';
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lakes/compass.dart';
 import 'package:lakes/depth_map.dart';
 import 'package:lakes/depth_screen.dart';
 import 'package:lakes/info_button.dart';
@@ -181,11 +180,9 @@ void main() {
       find.text('Under 1\u00a0ft within a 98\u00a0ft radius'),
       findsOneWidget,
     );
-    expect(find.text('225° SW'), findsOneWidget);
     expectOneLineEach(tester);
 
     await fix(tester, speedMps: 30);
-    expect(find.text('218° SW'), findsOneWidget);
     expectOneLineEach(tester);
   });
 
@@ -298,9 +295,6 @@ void main() {
       tester.getBottomLeft(find.text('Entered just now')).dy,
       lessThanOrEqualTo(tester.getTopLeft(footer).dy),
     );
-    final dial = tester.getRect(find.byType(Compass));
-    expect(tester.getBottomLeft(footer).dy, lessThanOrEqualTo(dial.top));
-    expect(dial.bottom, lessThanOrEqualTo(800 - 24));
   });
 
   testWidgets('nothing overflows above the rows with large text', (
@@ -545,7 +539,6 @@ void main() {
           compass.add(257);
           await fix(tester, speedMps: 0);
           expect(find.text('4898.7'), findsOneWidget);
-          expect(find.text('257° W'), findsOneWidget);
           check('$name hint');
 
           final field = find.byType(TextField);

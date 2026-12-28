@@ -4,7 +4,6 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import 'about_page.dart';
-import 'compass.dart';
 import 'depth_map.dart';
 import 'format.dart';
 import 'heading.dart';
@@ -389,8 +388,8 @@ class _DepthScreenState extends State<DepthScreen> {
     builder: (_, _) => MapPage(map: _depthMap(), reading: _read()),
   );
 
-  /// What is left of the screen after the depth, the water level, the caution,
-  /// and the compass. Goes by the whole screen, so that the keyboard does not
+  /// What is left of the screen after the depth, the water level, and the
+  /// caution. Goes by the whole screen, so that the keyboard does not
   /// change it.
   double _mapHeight(BuildContext context) {
     final screen = MediaQuery.sizeOf(context).height;
@@ -414,27 +413,8 @@ class _DepthScreenState extends State<DepthScreen> {
     // An entered level in use shows in an emptied field, not the gauge's.
     final hinted = hasText ? gauge : saved ?? gauge;
 
-    // With large text, or on a phone on its side, the compass would leave the
-    // rows too little room, so it scrolls with them.
-    final pinCompass =
-        MediaQuery.sizeOf(context).height >=
-        MediaQuery.textScalerOf(context).scale(600);
     // Not inside the SafeArea, which hides the bars it has made room for.
     final mapHeight = _mapHeight(context);
-    final spoken = _heading.value;
-    // The words change with the screen, once a second, and not with the dial.
-    final compass = Semantics(
-      container: true,
-      excludeSemantics: true,
-      label: spoken == null
-          ? strings.noHeading
-          : strings.heading(spokenHeading(spoken)),
-      child: ValueListenableBuilder(
-        valueListenable: _heading,
-        builder: (context, heading, _) => Compass(heading: heading),
-      ),
-    );
-
     return Scaffold(
       appBar: AppBar(
         // Smaller on a narrow phone, rather than cut short.
@@ -593,10 +573,6 @@ class _DepthScreenState extends State<DepthScreen> {
                               ],
                             ),
                           ),
-                        if (!pinCompass) ...[
-                          const SizedBox(height: 24),
-                          compass,
-                        ],
                       ],
                     ),
                   ),
@@ -606,8 +582,7 @@ class _DepthScreenState extends State<DepthScreen> {
           },
         ),
       ),
-      // Outside the scrolling part, so it is always in view. The compass is cut
-      // off by the bottom of the screen, so the words go above it.
+      // Outside the scrolling part, so it is always in view.
       bottomNavigationBar: SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -620,7 +595,6 @@ class _DepthScreenState extends State<DepthScreen> {
                 textAlign: TextAlign.center,
               ),
             ),
-            if (pinCompass) compass,
           ],
         ),
       ),

@@ -7,7 +7,7 @@ import 'level.dart';
 const courseMinMph = 2.0;
 
 /// Below this it is where the phone points again. The gap keeps a boat near one
-/// speed from swinging the dial with every fix.
+/// speed from swinging the arrowhead with every fix.
 const courseKeepMph = 1.5;
 
 /// Whether the heading is the direction of travel, given whether it [was].

@@ -6,7 +6,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lakes/agreement.dart';
-import 'package:lakes/compass.dart';
 import 'package:lakes/depth_map.dart';
 import 'package:lakes/depth_screen.dart';
 import 'package:lakes/format.dart';
@@ -220,10 +219,6 @@ void main() {
       expect(age.top, greaterThan(map.bottom));
       final footer = tester.getRect(find.text(strings.caution));
       expect(age.bottom, lessThanOrEqualTo(footer.top));
-      expect(
-        tester.getRect(find.byType(Compass)).top,
-        greaterThanOrEqualTo(footer.bottom),
-      );
     });
 
     testWidgets('keeps the map in place as the depth changes', (tester) async {

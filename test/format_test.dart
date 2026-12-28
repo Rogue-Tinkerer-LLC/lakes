@@ -2,27 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lakes/format.dart';
 
 void main() {
-  test('compassPoint picks the nearest of eight points', () {
-    expect(compassPoint(0), 'N');
-    expect(compassPoint(22), 'N');
-    expect(compassPoint(23), 'NE');
-    expect(compassPoint(180), 'S');
-    expect(compassPoint(315), 'NW');
-    expect(compassPoint(338), 'N');
-    expect(compassPoint(360), 'N');
-  });
-
-  test('spokenHeading uses words', () {
-    expect(spokenHeading(257), '257 degrees, west');
-    expect(spokenHeading(359.7), '0 degrees, north');
-    expect(spokenHeading(135), '135 degrees, southeast');
-  });
-
-  test('formatHeading never shows 360', () {
-    expect(formatHeading(274.4), '274° W');
-    expect(formatHeading(359.7), '0° N');
-  });
-
   group('formatLatitude and formatLongitude', () {
     test('name the hemisphere', () {
       expect(formatLatitude(38.27), '38°16\'12.0"N');
