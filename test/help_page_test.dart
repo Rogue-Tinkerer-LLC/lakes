@@ -134,6 +134,27 @@ void main() {
     );
   });
 
+  test('Help and the terms say up to where the shades never change', () {
+    List<int> startsNear(int feet) => DepthBands.covering(
+      near: (from: feet, to: feet + 1),
+      view: (from: 0, to: feet + 1),
+      deepest: 147,
+    ).starts;
+    final flat = startsNear(57);
+    final deep = startsNear(103);
+    var same = 0;
+    while (flat[same] == deep[same]) {
+      same++;
+    }
+    final fixedFt = flat[same - 1];
+
+    expect(strings.helpMapShades, contains('Up to $fixedFt ft'));
+    expect(
+      File('assets/legal/terms.md').readAsStringSync(),
+      contains('Past $fixedFt ft, the shades change'),
+    );
+  });
+
   testWidgets('fits a narrow phone with large text', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);

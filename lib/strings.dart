@@ -178,19 +178,19 @@ const helpMapMove =
     'corner centers it on the boat again.';
 const helpMapShadesTitle = 'Shades of blue';
 const helpMapShades =
-    'Darker is deeper, but no shade stands for a fixed depth. The key below '
-    'the map says what each shade means, and it changes as the boat or the '
-    'view moves. The lightest shade can be deep water: "54 ft or less" means '
-    '54 ft and everything shallower. "60 ft or more" means 60 ft and '
-    'everything deeper.';
+    'Darker is deeper. The key below the map says which depths each shade '
+    'means. Up to 10 ft, the shades are the same in every view. Past that, '
+    'they change as the boat or the view moves, with the smallest steps for '
+    'the depths near the middle of the map. The last number is the deepest '
+    'water the survey shows at this level.';
 const helpMapMarksTitle = 'Lines, gray, and the boat';
 const helpMapMarks =
-    'Slanted lines mark water that reads under 3 ft. The line along the shore '
-    'is where the water should end. Gray is dry or was not surveyed. The boat '
-    'points the same way as the compass, or is a dot with no heading. The '
-    'circle around it is how close the phone thinks its GPS position is. '
-    'Without a good GPS position, the map shows no boat. Do not steer by the '
-    'map.';
+    'Slanted lines mark depths under 3 ft, the first part of the key. The line '
+    'along the shore is where the water should end. Gray is dry or was not '
+    'surveyed. The boat points the same way as the compass, or is a dot with '
+    'no heading. The circle around it is how close the phone thinks its GPS '
+    'position is. Without a good GPS position, the map shows no boat. Do not '
+    'steer by the map.';
 const helpMapWrongTitle = 'How it can be wrong';
 const helpMapWrong =
     'The map uses the same survey and water level as the depth, so it is wrong '
