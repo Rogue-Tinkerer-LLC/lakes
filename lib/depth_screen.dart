@@ -263,7 +263,7 @@ class _DepthScreenState extends State<DepthScreen> {
         : lake.floor.floorFt(fix.lat, fix.lon);
 
     return Scaffold(
-      appBar: AppBar(title: const Text(strings.appName)),
+      appBar: AppBar(title: const Text(strings.mainTitle)),
       drawer: MenuDrawer(
         settings: (_) => SettingsPage(
           phoneHeightFt: _phoneHeightFt,

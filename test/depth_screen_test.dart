@@ -123,7 +123,7 @@ void main() {
   testWidgets('always shows the name and a caution', (tester) async {
     await show(tester);
 
-    expect(find.text('Lake Pueblo'), findsOneWidget);
+    expect(find.text('Lake Pueblo Depth Finder'), findsOneWidget);
     expect(
       find.text('Estimate only. Not for navigation.').hitTestable(),
       findsOneWidget,
@@ -379,7 +379,7 @@ void main() {
     testWidgets('uses it at once when the field is left', (tester) async {
       await show(tester);
       await tester.enterText(levelField, '4870');
-      await tester.tap(find.text('Lake Pueblo'));
+      await tester.tap(find.text('Lake Pueblo Depth Finder'));
       await tester.pump();
 
       expect(find.text('Entered just now'), findsOneWidget);
@@ -395,7 +395,7 @@ void main() {
       await tester.tap(levelField);
       await tester.pump();
       await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.tap(find.text('Lake Pueblo'));
+      await tester.tap(find.text('Lake Pueblo Depth Finder'));
       await tester.pump(typingPause);
 
       expect(find.text("Set at the water's edge 2 days ago"), findsOneWidget);

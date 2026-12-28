@@ -274,4 +274,21 @@ void main() {
       (state) => expect(tester.takeException(), isNull, reason: state),
     );
   });
+
+  testWidgets('the title is whole on a narrow phone', (tester) async {
+    now = noon;
+    await show(tester, null);
+
+    final title = tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.text('Lake Pueblo Depth Finder'),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(title.text.style!.fontSize, 22);
+    expect(
+      title.getMaxIntrinsicWidth(double.infinity),
+      lessThanOrEqualTo(title.size.width),
+    );
+  });
 }
