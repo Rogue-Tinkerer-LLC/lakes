@@ -22,12 +22,15 @@ class LegalPage extends StatelessWidget {
 
 /// The scrolling text of a bundled document.
 class LegalText extends StatefulWidget {
-  const LegalText({super.key, required this.asset, this.header});
+  const LegalText({super.key, required this.asset, this.header, this.onLoaded});
 
   final String asset;
 
   /// Scrolls with the text, above it.
   final Widget? header;
+
+  /// Called once the text is here to show. Never called if it fails to load.
+  final VoidCallback? onLoaded;
 
   @override
   State<LegalText> createState() => _LegalTextState();
@@ -36,7 +39,11 @@ class LegalText extends StatefulWidget {
 class _LegalTextState extends State<LegalText> {
   late final Future<List<LegalBlock>> _blocks = DefaultAssetBundle.of(context)
       .loadString(widget.asset)
-      .then(parseLegal);
+      .then((markdown) {
+        final blocks = parseLegal(markdown);
+        if (mounted) widget.onLoaded?.call();
+        return blocks;
+      });
 
   @override
   Widget build(BuildContext context) => FutureBuilder(

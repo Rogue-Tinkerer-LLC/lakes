@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -25,6 +26,16 @@ class _Offline extends HttpOverrides {
   }
 }
 
+/// Loads every asset the way [result] says.
+class _Bundle extends CachingAssetBundle {
+  _Bundle(this.result);
+
+  final Future<ByteData> result;
+
+  @override
+  Future<ByteData> load(String key) => result;
+}
+
 void main() {
   late List<String> channels;
   late _Offline network;
@@ -33,6 +44,8 @@ void main() {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
     channels = [];
+    // A later test would wait forever on the copy an earlier one cached.
+    addTearDown(rootBundle.clear);
     final before = HttpOverrides.current;
     HttpOverrides.global = network = _Offline();
     addTearDown(() => HttpOverrides.global = before);
@@ -206,6 +219,62 @@ void main() {
       });
     }
   }
+
+  /// Shows the gate with terms that load as [terms] says.
+  Future<void> gate(WidgetTester tester, Future<ByteData> terms) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DefaultAssetBundle(
+          bundle: _Bundle(terms),
+          child: TermsGate(agreement: null, start: () => const Placeholder()),
+        ),
+      ),
+    );
+    await tester.pump();
+  }
+
+  bool enabled(WidgetTester tester) =>
+      tester.widget<FilledButton>(find.byType(FilledButton)).enabled;
+
+  Future<void> expectNoAgreement(WidgetTester tester) async {
+    expect(enabled(tester), isFalse);
+    await tester.tap(find.text('I agree'));
+    await tester.pump();
+    expect(find.byType(Placeholder), findsNothing);
+    expect(await loadAgreement(), isNull);
+  }
+
+  testWidgets('cannot agree to terms that did not load', (tester) async {
+    final load = Completer<ByteData>();
+    await gate(tester, load.future);
+    load.completeError(FlutterError('Unable to load asset'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    await expectNoAgreement(tester);
+  });
+
+  testWidgets('cannot agree to terms that are still loading', (tester) async {
+    await gate(tester, Completer<ByteData>().future);
+    await tester.pump(const Duration(minutes: 1));
+
+    await expectNoAgreement(tester);
+  });
+
+  testWidgets('can agree once the terms have loaded', (tester) async {
+    final load = Completer<ByteData>();
+    await gate(tester, load.future);
+    expect(enabled(tester), isFalse);
+
+    load.complete(ByteData.sublistView(File(termsAsset).readAsBytesSync()));
+    await tester.pumpAndSettle();
+    expect(enabled(tester), isTrue);
+    await tester.tap(find.text('I agree'));
+    await tester.pump();
+
+    expect(find.byType(Placeholder), findsOneWidget);
+    expect((await loadAgreement())!.version, termsVersion);
+  });
 
   test('the terms show the date that identifies them', () {
     final lines = File(termsAsset).readAsLinesSync();

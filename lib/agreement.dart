@@ -70,6 +70,8 @@ class TermsGate extends StatefulWidget {
 class _TermsGateState extends State<TermsGate> {
   late bool _agreed = widget.agreement?.version == termsVersion;
 
+  bool _termsLoaded = false;
+
   // Kept, so that a rebuild does not start everything again.
   late final Widget _started = widget.start();
 
@@ -88,6 +90,7 @@ class _TermsGateState extends State<TermsGate> {
       body: SafeArea(
         child: LegalText(
           asset: termsAsset,
+          onLoaded: () => setState(() => _termsLoaded = true),
           header: Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
@@ -103,7 +106,8 @@ class _TermsGateState extends State<TermsGate> {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: FilledButton(
-            onPressed: _agree,
+            // Nobody can agree to terms that are not on screen.
+            onPressed: _termsLoaded ? _agree : null,
             child: const Text(strings.agree, style: TextStyle(fontSize: 18)),
           ),
         ),
