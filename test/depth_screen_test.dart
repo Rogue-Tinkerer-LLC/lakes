@@ -656,8 +656,8 @@ void main() {
 
     expect(
       find.text(
-        'GPS is too rough here to give a depth. It is only accurate to 1641 '
-        'ft.',
+        'GPS is too rough here to give a depth. The phone puts its error at '
+        '1641 ft.',
       ),
       findsOneWidget,
     );

@@ -23,7 +23,7 @@ class MapPage extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           map,
-          // Without a level to trust, the map says so itself.
+          // Without a usable level, the map says so itself.
           if (reading.text != map.noLevel)
             Positioned(
               top: 8,

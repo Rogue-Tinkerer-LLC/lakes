@@ -39,7 +39,7 @@ class DepthMap extends StatefulWidget {
   /// Where the boat is, or null when that is not known well enough.
   final Fix? fix;
 
-  /// Without a level to trust there are no depths, and no map.
+  /// Without a usable level there are no depths, and no map.
   final double? levelFt;
 
   /// Why there is no level. It takes the place of the map.

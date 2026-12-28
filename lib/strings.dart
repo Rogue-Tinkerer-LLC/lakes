@@ -97,7 +97,8 @@ const approximateOnly =
     'This app needs your precise location to look up the depth. Allow it in '
     "the phone's settings.";
 String poorAccuracy(int feet) =>
-    'GPS is too rough here to give a depth. It is only accurate to $feet ft.';
+    'GPS is too rough here to give a depth. The phone puts its error at '
+    '$feet ft.';
 const levelTooLow =
     'No depth: the level in use looks too low. Check the water level.';
 const enterLevel = 'Enter the water level.';
@@ -114,7 +115,7 @@ const dry = 'Dry';
 const shallowestInfo =
     'The least depth the survey shows within the distance given. That distance '
     'is how close the phone thinks its GPS position is, up to 98 ft. The boat '
-    'can be farther off than that. Plan on this number, not the larger one.';
+    'can be farther off than that.';
 String wideAccuracy(int accuracy, int radius) =>
     'GPS accuracy is poor: $accuracy ft. The boat could be outside the '
     '$radius ft searched for the shallowest spot.';
