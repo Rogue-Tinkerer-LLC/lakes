@@ -159,6 +159,37 @@ void main() {
     }
   });
 
+  test('zoomed far out, the bands are plain', () {
+    Set<Color> colorsAt(int zoom) {
+      final cells = 8 << -zoom;
+      final floor = lakeOf([
+        for (var row = 0; row < cells; row++)
+          [for (var col = 0; col < cells; col++) value(col < 9 ? 50 : 32)],
+      ]).floor;
+      final painted = paintCells(
+        floor,
+        LakeOverview.of(floor),
+        (
+          zoom: zoom,
+          left: 0,
+          top: 0,
+          width: 8,
+          height: 8,
+          levelFt: level,
+          colors: MapColors.dark,
+        ),
+        were: made(3, 147),
+        keepBands: true,
+      );
+      return {for (var y = 0; y < 8; y++) color(painted.pixels[y * 8 + 7])};
+    }
+
+    final bands = made(3, 147);
+    expect(bands.quartersOf(32), greaterThan(0));
+    expect(colorsAt(-3), hasLength(2));
+    expect(colorsAt(-4), {shadeAt(32, bands)});
+  });
+
   group('the shades', () {
     double contrast(Color light, Color dark) =>
         (light.computeLuminance() + 0.05) / (dark.computeLuminance() + 0.05);

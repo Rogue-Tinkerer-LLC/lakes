@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lakes/map_bands.dart';
+import 'package:lakes/map_view.dart';
 
 void main() {
   test('a wide band has three steps of a whole foot or more', () {
@@ -14,6 +15,16 @@ void main() {
       ];
       expect(on, hasLength(quarters));
     }
+  });
+
+  test('no stipple with most of the lake in view', () {
+    expect(
+      [
+        for (var zoom = MapView.minZoom; zoom <= MapView.maxZoom; zoom++)
+          if (!isStippled(zoom)) zoom,
+      ],
+      [-5, -4],
+    );
   });
 
   const deepest = 147;

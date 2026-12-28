@@ -335,6 +335,16 @@ void main() {
       await pinch(tester, 0.2);
       expect(cellsOf(tester).view.zoom, -2);
       expect(cellsOf(tester).picture!.frame.zoom, -2);
+
+      // The key has the stipple when the map does.
+      bool key() => tester.widget<MapLegend>(find.byType(MapLegend)).stippled;
+      expect(key(), isTrue);
+      await pinch(tester, 0.25);
+      expect(cellsOf(tester).picture!.frame.zoom, -4);
+      expect(key(), isFalse);
+      await pinch(tester, 2);
+      expect(cellsOf(tester).picture!.frame.zoom, -3);
+      expect(key(), isTrue);
     });
 
     testWidgets('has no empty edge while a finger drags or zooms it', (

@@ -88,7 +88,7 @@ class _DepthMapState extends State<DepthMap>
   DepthBands? _bands;
 
   /// Kept, so that it is not laid out again for every step of a gesture.
-  Widget _legend = const MapLegend(bands: null);
+  MapLegend _legend = const MapLegend(bands: null);
 
   /// Whether a picture is on its way. One at a time: until it comes, the last
   /// ones are moved along with the view.
@@ -393,9 +393,10 @@ class _DepthMapState extends State<DepthMap>
             _picture = picture;
             _setEdges(const []);
         }
-        if (painted.bands != _bands) {
+        final stippled = isStippled(_picture?.frame.zoom ?? frame.zoom);
+        if (painted.bands != _bands || stippled != _legend.stippled) {
           _bands = painted.bands;
-          _legend = MapLegend(bands: _bands);
+          _legend = MapLegend(bands: _bands, stippled: stippled);
         }
       });
     } finally {

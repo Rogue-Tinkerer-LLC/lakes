@@ -11,9 +11,10 @@ const _style = TextStyle(fontSize: 13);
 /// Says which depths the map's shades stand for right now. Without [bands] it
 /// keeps its room, so that the map does not change size as they come.
 class MapLegend extends StatelessWidget {
-  const MapLegend({super.key, required this.bands});
+  const MapLegend({super.key, required this.bands, this.stippled = true});
 
   final DepthBands? bands;
+  final bool stippled;
 
   @override
   Widget build(BuildContext context) {
@@ -36,6 +37,7 @@ class MapLegend extends StatelessWidget {
               size: size,
               painter: LegendPainter(
                 bands: bands,
+                stippled: stippled,
                 ink: ink,
                 style: style,
                 textScaler: textScaler,
@@ -55,6 +57,7 @@ typedef _Label = ({double x, int row, double edgeX, TextPainter text});
 class LegendPainter extends CustomPainter {
   const LegendPainter({
     required this.bands,
+    this.stippled = true,
     required this.ink,
     required this.style,
     required this.textScaler,
@@ -64,6 +67,9 @@ class LegendPainter extends CustomPainter {
   static const _gap = 2.0;
 
   final DepthBands bands;
+
+  /// Whether the map has the steps within a band.
+  final bool stippled;
   final Color ink;
   final TextStyle style;
   final TextScaler textScaler;
@@ -166,7 +172,7 @@ class LegendPainter extends CustomPainter {
         Paint()..color = shade,
       );
     }
-    for (var band = 1; band < shades.length; band++) {
+    for (var band = 1; stippled && band < shades.length; band++) {
       final steps = bands.stepsOf(band).length;
       final left = ((band + 1) * width).ceil();
       final before = Paint()..color = shades[band - 1];
@@ -211,6 +217,7 @@ class LegendPainter extends CustomPainter {
   @override
   bool shouldRepaint(LegendPainter old) =>
       old.bands != bands ||
+      old.stippled != stippled ||
       old.ink != ink ||
       old.style != style ||
       old.textScaler != textScaler;

@@ -18,6 +18,11 @@ List<int> stippleSteps(int from, int to) => to - from < 4
 bool onStipple(int x, int y, int quarters) =>
     const [0, 2, 3, 1][(y & 1) * 2 + (x & 1)] < quarters;
 
+/// Whether the wide bands are stippled at a zoom level. Where a pixel is more
+/// than 8 survey cells across, most steps are only a few dots wide, and look
+/// like noise.
+bool isStippled(int zoom) => zoom >= -3;
+
 /// Whole-foot depths, both ends included.
 typedef DepthRange = ({int from, int to});
 

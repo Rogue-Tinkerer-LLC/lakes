@@ -114,6 +114,7 @@ PaintedCells paintCells(
     if (bands != null)
       for (final shade in MapColors.shadesOf(bands)) _rgba(shade),
   ];
+  final stipple = isStippled(frame.zoom);
   final shades = Uint32List(dryFrom);
   final shallower = Uint32List(dryFrom);
   final quarters = Uint8List(dryFrom);
@@ -121,7 +122,7 @@ PaintedCells paintCells(
     final band = bands.bandOf(depths[value]);
     shades[value] = shadeOf[band];
     shallower[value] = shadeOf[max(band - 1, 0)];
-    quarters[value] = bands.quartersOf(depths[value]);
+    if (stipple) quarters[value] = bands.quartersOf(depths[value]);
   }
   final hatchedFrom = depths.indexWhere((feet) => feet < hatchedFt);
   final ground = _rgba(frame.colors.ground);
