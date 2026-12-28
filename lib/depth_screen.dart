@@ -272,6 +272,10 @@ class _DepthScreenState extends State<DepthScreen> {
   /// Leaves the level alone when nothing was typed, so its age and source stay.
   void _finishTyping() {
     if (_isTyping) _useTyped();
+    // As the app writes it, which fits the field at any text size. Not before
+    // the typing ends, since it would move the caret.
+    final text = _fieldText(_saved);
+    if (_saved != null && _field.text != text) _field.text = text;
   }
 
   void _useTyped() {

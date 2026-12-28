@@ -98,10 +98,14 @@ double median(List<double> values) {
   return (value * 1000).round() / 1000;
 }
 
-/// Reads typed feet, or null when it is not a number from [min] to [max].
+/// Reads typed feet, rounded down to a tenth, or null when it is not a number
+/// from [min] to [max].
 double? parseFeet(String text, double min, double max) {
   final feet = double.tryParse(text.trim().replaceAll(',', ''));
-  return feet != null && feet >= min && feet <= max ? feet : null;
+  if (feet == null || !(feet >= min && feet <= max)) return null;
+  // Not a plain floor, since 4861.7 * 10 can come out just under 48617.
+  final tenths = (feet * 10).round();
+  return (tenths / 10 > feet ? tenths - 1 : tenths) / 10;
 }
 
 /// The level depths are computed from.

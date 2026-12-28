@@ -717,6 +717,70 @@ void main() {
       expect(stored, hasLength(1));
     });
 
+    for (final (text, feet, shown) in [
+      ('4861.745', 4861.7, '4861.7'),
+      ('4,861.7', 4861.7, '4861.7'),
+      ('4861.79', 4861.7, '4861.7'),
+      ('4861', 4861.0, '4861.0'),
+    ]) {
+      Future<void> leave(WidgetTester tester) async {
+        await tester.tap(find.text('Lake Pueblo Depth Finder'));
+        await tester.pump();
+      }
+
+      Future<void> done(WidgetTester tester) async {
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pump();
+      }
+
+      for (final (name, finish) in [('left', leave), ('done', done)]) {
+        for (final paused in [false, true]) {
+          testWidgets('"$text" becomes $shown when $name, '
+              '${paused ? 'after' : 'before'} a pause', (tester) async {
+            await show(tester);
+            await tester.enterText(levelField, text);
+            if (paused) {
+              await tester.pump(typingPause);
+              expect(stored.single!.feet, feet);
+            }
+            await finish(tester);
+
+            expect(find.widgetWithText(TextField, shown), findsOneWidget);
+            expect(stored.single!.feet, feet);
+            await tester.pump(typingPause);
+            expect(stored, hasLength(1));
+          });
+        }
+      }
+    }
+
+    testWidgets('leaves the text and the caret alone while typing', (
+      tester,
+    ) async {
+      await show(tester);
+      const typing = TextEditingValue(
+        text: '4,861.745',
+        selection: TextSelection.collapsed(offset: 3),
+      );
+      await tester.showKeyboard(levelField);
+      tester.testTextInput.updateEditingValue(typing);
+      await tester.pump(typingPause);
+      await tester.pump(const Duration(seconds: 2));
+
+      expect(stored.single!.feet, 4861.7);
+      expect(tester.widget<TextField>(levelField).controller!.value, typing);
+    });
+
+    testWidgets('leaves a bad one as it was typed', (tester) async {
+      await show(tester);
+      await tester.enterText(levelField, '9,999.99');
+      await tester.tap(find.text('Lake Pueblo Depth Finder'));
+      await tester.pump();
+
+      expect(find.widgetWithText(TextField, '9,999.99'), findsOneWidget);
+      expect(find.text(range), findsOneWidget);
+    });
+
     testWidgets('leaves a level alone when nothing was typed', (tester) async {
       await show(
         tester,

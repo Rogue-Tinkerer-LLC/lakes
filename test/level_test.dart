@@ -142,6 +142,18 @@ void main() {
       expect(parse('4,861.7'), 4861.7);
     });
 
+    test('rounds down to a tenth', () {
+      expect(parse('4861.745'), 4861.7);
+      expect(parse('4861.79'), 4861.7);
+      expect(parse('4861.6999'), 4861.6);
+      expect(parse('4861'), 4861);
+      expect(parse('4898.79'), isNull);
+      // A tenth has no exact binary form, and must still not lose one.
+      for (var tenths = 47517; tenths <= 48987; tenths++) {
+        expect(parse('${tenths ~/ 10}.${tenths % 10}'), tenths / 10);
+      }
+    });
+
     test('accepts both ends of the range and nothing past them', () {
       expect(parse('4751.7'), 4751.7);
       expect(parse('4898.7'), 4898.7);

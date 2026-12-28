@@ -510,8 +510,14 @@ void main() {
           if (!fieldShowsAll(tester)) wrong.add('$name: typing cut');
           check('$name typing');
 
+          await tester.enterText(field, '4,861.745');
+          await tester.pump(typingPause);
           FocusManager.instance.primaryFocus?.unfocus();
-          await tester.pump();
+          await tester.pumpAndSettle();
+          expect(find.widgetWithText(TextField, '4861.7'), findsOneWidget);
+          if (!fieldShowsAll(tester)) wrong.add('$name: applied cut');
+          check('$name applied');
+
           await tester.pumpWidget(const SizedBox());
           await show(
             tester,
