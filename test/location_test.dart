@@ -12,6 +12,7 @@ import 'fixtures.dart';
 /// A phone with location on and allowed, whose position stream never ends.
 class FakeGeolocator extends GeolocatorPlatform {
   LocationAccuracyStatus accuracy = LocationAccuracyStatus.precise;
+  int accuracyChecks = 0;
   final _positions = StreamController<Position>.broadcast();
 
   void send({required double accuracy}) => _positions.add(
@@ -31,7 +32,10 @@ class FakeGeolocator extends GeolocatorPlatform {
       LocationPermission.whileInUse;
 
   @override
-  Future<LocationAccuracyStatus> getLocationAccuracy() async => accuracy;
+  Future<LocationAccuracyStatus> getLocationAccuracy() async {
+    accuracyChecks++;
+    return accuracy;
+  }
 
   @override
   Stream<Position> getPositionStream({LocationSettings? locationSettings}) =>
@@ -222,6 +226,16 @@ void main() {
     late FakeGeolocator geolocator;
     setUp(() => GeolocatorPlatform.instance = geolocator = FakeGeolocator());
 
+    /// The generator sees a cancel only when a fix next reaches it.
+    Future<void> stop(
+      WidgetTester tester,
+      StreamSubscription<LocationUpdate> subscription,
+    ) async {
+      unawaited(subscription.cancel());
+      geolocator.send(accuracy: 4);
+      await tester.pump();
+    }
+
     // A widget test for its fake clock.
     for (final text in ['38.27', '38.27,-104.78,', '38.27,-104.78,0,fast']) {
       testWidgets('reads the GPS when FAKE_FIX is "$text"', (tester) async {
@@ -232,9 +246,75 @@ void main() {
         await tester.pump();
 
         expect(updates.last, isA<GotFix>());
-        unawaited(subscription.cancel());
+        await stop(tester, subscription);
       });
     }
+
+    testWidgets('says when Precise Location is switched off mid-stream', (
+      tester,
+    ) async {
+      final updates = <LocationUpdate>[];
+      final subscription = locationUpdates().listen(updates.add);
+      await tester.pump();
+      geolocator.send(accuracy: 4);
+      await tester.pump();
+      expect(updates.last, isA<GotFix>());
+
+      // iPhone raises nothing, and the stream stays open and goes quiet.
+      geolocator.accuracy = LocationAccuracyStatus.reduced;
+      await tester.pump(const Duration(seconds: 4));
+      // Ending a stream waits on a future the fake clock never runs.
+      await tester.runAsync(() async {});
+      await tester.pump(const Duration(seconds: 2));
+
+      expect(
+        updates.last,
+        isA<NoFix>().having(
+          (update) => update.reason,
+          'reason',
+          NoFixReason.approximateOnly,
+        ),
+      );
+
+      geolocator.accuracy = LocationAccuracyStatus.precise;
+      await tester.pump(const Duration(seconds: 4));
+      geolocator.send(accuracy: 4);
+      await tester.pump();
+
+      expect(updates.last, isA<GotFix>());
+      await stop(tester, subscription);
+    });
+
+    testWidgets('keeps a precise stream that is too rough to use', (
+      tester,
+    ) async {
+      final updates = <LocationUpdate>[];
+      final subscription = locationUpdates().listen(updates.add);
+      await tester.pump();
+      for (var second = 0; second < 10; second++) {
+        geolocator.send(accuracy: 500);
+        await tester.pump(const Duration(seconds: 1));
+      }
+
+      expect(updates.whereType<GotFix>(), hasLength(10));
+      expect(updates.whereType<NoFix>(), hasLength(1));
+      await stop(tester, subscription);
+    });
+
+    testWidgets('does not ask about accuracy while the fixes are good', (
+      tester,
+    ) async {
+      final subscription = locationUpdates().listen((_) {});
+      await tester.pump();
+      for (var second = 0; second < 10; second++) {
+        geolocator.send(accuracy: 4);
+        await tester.pump(const Duration(seconds: 1));
+      }
+
+      // Only the look before the stream is opened.
+      expect(geolocator.accuracyChecks, 1);
+      await stop(tester, subscription);
+    });
   });
 
   group('compassFromOrientation', () {

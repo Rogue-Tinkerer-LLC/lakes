@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -87,16 +88,51 @@ Stream<Fix> _fixes() => Platform.isAndroid
     ? const EventChannel('com.roguetinkerer.lakes/gps')
           .receiveBroadcastStream()
           .map((event) => fixFromAndroid(event as Map))
-    : fixesFromApple(
-        Geolocator.getPositionStream(
-          locationSettings: AppleSettings(
-            accuracy: LocationAccuracy.bestForNavigation,
-            activityType: ActivityType.otherNavigation,
-            allowBackgroundLocationUpdates: false,
+    : _whilePrecise(
+        fixesFromApple(
+          Geolocator.getPositionStream(
+            locationSettings: AppleSettings(
+              accuracy: LocationAccuracy.bestForNavigation,
+              activityType: ActivityType.otherNavigation,
+              allowBackgroundLocationUpdates: false,
+            ),
           ),
+          DateTime.now,
         ),
-        DateTime.now,
       );
+
+/// iPhone raises no error and keeps the stream open when Precise Location is
+/// switched off. Ends [fixes] then, so that the retry says so.
+Stream<Fix> _whilePrecise(Stream<Fix> fixes) {
+  final checked = StreamController<Fix>();
+  checked.onListen = () {
+    var sharp = false;
+    final subscription = fixes.listen(
+      (fix) {
+        sharp |= (fix.accuracyM ?? double.infinity) <= maxNearbyRadiusM;
+        checked.add(fix);
+      },
+      onError: checked.addError,
+      onDone: checked.close,
+    );
+    // A timer, since an approximate stream can go minutes without a fix.
+    final check = Timer.periodic(_retry, (_) async {
+      final ask = !sharp;
+      sharp = false;
+      if (ask &&
+          await Geolocator.getLocationAccuracy() ==
+              LocationAccuracyStatus.reduced) {
+        subscription.cancel();
+        checked.close();
+      }
+    });
+    checked.onCancel = () {
+      check.cancel();
+      return subscription.cancel();
+    };
+  };
+  return checked.stream;
+}
 
 /// Reads a fix sent by `MainActivity`.
 Fix fixFromAndroid(Map<Object?, Object?> gps) => Fix(
