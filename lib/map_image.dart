@@ -1,0 +1,130 @@
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:material_ui/material_ui.dart';
+
+import 'lake.dart';
+import 'level.dart';
+import 'map_bands.dart';
+import 'map_colors.dart';
+import 'map_floor.dart';
+
+/// What one picture of the cells shows. The edges are in pixels from the
+/// grid's northwest corner. Equal frames give equal pictures.
+typedef MapFrame = ({
+  int zoom,
+  int left,
+  int top,
+  int width,
+  int height,
+  double levelFt,
+  MapColors colors,
+});
+
+/// Width of the shoreline, which is drawn on the ground beside the water.
+const _shorePx = 2;
+
+/// The pixels of a frame, as red, green, blue, and alpha bytes, and the bands
+/// they are shaded by. With no water in view the bands stay as they [were].
+///
+/// The [overview] is needed only for blocks as large as it holds.
+({Uint32List pixels, DepthBands? bands}) paintCells(
+  FloorGrid floor,
+  LakeOverview? overview,
+  MapFrame frame, {
+  DepthBands? were,
+}) {
+  // Zoomed in, a cell is several pixels. Zoomed out, a pixel is one block.
+  final shift = max(frame.zoom, 0);
+  final block = 1 << max(-frame.zoom, 0);
+  final top = (frame.top - _shorePx) >> shift;
+  final left = (frame.left - _shorePx) >> shift;
+  final rows = ((frame.top + frame.height - 1 + _shorePx) >> shift) - top + 1;
+  final cols = ((frame.left + frame.width - 1 + _shorePx) >> shift) - left + 1;
+  final values = block < LakeOverview.firstBlock
+      ? shallowestBlocks(
+          floor,
+          block: block,
+          top: top,
+          left: left,
+          rows: rows,
+          cols: cols,
+        )
+      : overview!.window(
+          block: block,
+          top: top,
+          left: left,
+          rows: rows,
+          cols: cols,
+        );
+
+  // The app's own depth for every value under water, so the two always agree.
+  final depths = <int>[];
+  while (true) {
+    final depth = depthOver(floor.elevationFt(depths.length), frame.levelFt);
+    if (depth is! DepthFeet) break;
+    depths.add(depth.feet);
+  }
+  final dryFrom = depths.length;
+
+  var highest = -1;
+  var lowest = dryFrom;
+  for (final value in values) {
+    if (value >= dryFrom) continue;
+    if (value > highest) highest = value;
+    if (value < lowest) lowest = value;
+  }
+  var bands = were;
+  if (highest >= 0) {
+    final (shallowest, deepest) = (depths[highest], depths[lowest]);
+    bands =
+        were?.next(shallowest, deepest) ??
+        DepthBands.covering(shallowest, deepest);
+  }
+
+  final shades = Uint32List(dryFrom);
+  for (var value = max(lowest, 0); value <= highest; value++) {
+    shades[value] = _rgba(
+      MapColors.band(bands!.bandOf(depths[value]), bands.count),
+    );
+  }
+  final dangerousFrom = depths.indexWhere((feet) => feet < dangerousFt);
+  final ground = _rgba(frame.colors.ground);
+  final shore = _rgba(frame.colors.shore);
+  final hatch = _rgba(MapColors.hatch);
+
+  final pixels = Uint32List(frame.width * frame.height);
+  final right = frame.left + frame.width;
+  final bottom = frame.top + frame.height;
+  int rowAt(int y) => ((y >> shift) - top) * cols - left;
+  var i = 0;
+  for (var y = frame.top; y < bottom; y++) {
+    final row = rowAt(y);
+    final above = rowAt(y - _shorePx);
+    final below = rowAt(y + _shorePx);
+    for (var x = frame.left; x < right; x++) {
+      final col = x >> shift;
+      final value = values[row + col];
+      final int pixel;
+      if (value < dryFrom) {
+        pixel = value >= dangerousFrom && onHatch(x, y) ? hatch : shades[value];
+      } else {
+        final atShore =
+            values[above + col] < dryFrom ||
+            values[below + col] < dryFrom ||
+            values[row + ((x - _shorePx) >> shift)] < dryFrom ||
+            values[row + ((x + _shorePx) >> shift)] < dryFrom;
+        pixel = atShore ? shore : ground;
+      }
+      pixels[i++] = pixel;
+    }
+  }
+  return (pixels: pixels, bands: bands);
+}
+
+/// The bytes of a color in the order an image wants them, read as a
+/// little-endian number.
+int _rgba(Color color) {
+  final argb = color.toARGB32();
+  return argb & 0xFF00FF00 | (argb & 0xFF) << 16 | argb >> 16 & 0xFF;
+}
