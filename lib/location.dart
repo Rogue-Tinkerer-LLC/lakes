@@ -136,7 +136,8 @@ Fix parseFakeFix(String text, DateTime time) {
 
 /// Where the phone points, in degrees from magnetic north.
 Stream<double> compassUpdates() =>
-    RotationSensor.orientationStream.map(compassFromOrientation);
+    RotationSensor.orientationStreamIn(ReferenceFrame.magneticNorth)
+        .map(compassFromOrientation);
 
 double compassFromOrientation(OrientationEvent event) {
   // The columns are the phone's right, top, and screen directions. The rows

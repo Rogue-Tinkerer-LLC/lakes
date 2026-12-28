@@ -150,10 +150,11 @@ packages:
   flutter_rotation_sensor:
     dependency: "direct main"
     description:
-      name: flutter_rotation_sensor
-      sha256: cbf5b128a65ac4b347dd75efebb40bbc1c6612d1348f7992f924e11a97af9ef4
-      url: "https://pub.dev"
-    source: hosted
+      path: "."
+      ref: "5f75699a6d1f570ba9e4e58d3f574ebf0b297446"
+      resolved-ref: "5f75699a6d1f570ba9e4e58d3f574ebf0b297446"
+      url: "https://github.com/tagadvance/flutter_rotation_sensor.git"
+    source: git
     version: "0.4.1"
   flutter_test:
     dependency: "direct dev"

@@ -30,7 +30,12 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  flutter_rotation_sensor: ^0.4.1
+  # The publisher's fork of the MIT package, for a magnetic-north stream that no
+  # upstream release has yet.
+  flutter_rotation_sensor:
+    git:
+      url: https://github.com/tagadvance/flutter_rotation_sensor.git
+      ref: 5f75699a6d1f570ba9e4e58d3f574ebf0b297446
   geolocator: ^14.0.1
   material_ui: ^1.1.0
   shared_preferences: ^2.5.6
