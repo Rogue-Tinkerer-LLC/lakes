@@ -164,7 +164,7 @@ The map does the same subtraction for every spot it shows, with the same survey 
 
 - **A shade of blue has no fixed depth.** Only the key under the map says what a shade means, and the key changes as the boat or the view moves. The lightest shade also covers everything shallower and the darkest everything deeper, so the lightest shade can be deep water or water too shallow for your boat.
 - **Nothing on the map marks safe water.** The shoreline and the slanted lines, which mark water under 3 ft, are estimates like every other depth.
-- **Gray is dry land or a place the survey did not cover.** The map does not say which.
+- **Gray is dry land or a place the survey did not cover.** They look the same.
 - **Zoomed out, the map is coarser.** Each point, and each depth you tap, is the shallowest spot in a wider area. Small features run together.
 - **The boat can be in the wrong place or point the wrong way.** Sections 3.4 and 3.6 say by how much. The circle around it is the phone's own accuracy figure, and the boat can be outside it.
 
