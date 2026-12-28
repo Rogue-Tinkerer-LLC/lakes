@@ -1033,6 +1033,38 @@ void main() {
     expect(depth('21 ft'), findsOneWidget);
   });
 
+  // With a gauge level 10 ft over the floor, and with none.
+  for (final (name, gauge, after) in [
+    ('the gauge takes over', 4870.0, '10 ft'),
+    ('there is none', null, strings.enterLevel),
+  ]) {
+    testWidgets('drops the too low warning when its level ends and $name', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        savedLevel: SavedLevel(
+          4861,
+          LevelSource.typed,
+          noon.subtract(maxLevelAge - const Duration(seconds: 5)),
+        ),
+        savedGaugeLevel: gauge == null
+            ? null
+            : SavedLevel(gauge, LevelSource.usgs, noon),
+      );
+      for (var second = 0; second <= 5; second++) {
+        now = noon.add(Duration(seconds: second));
+        await fixAt(tester, 2, speedMps: 10);
+      }
+      expect(find.text(strings.levelTooLow), findsOneWidget);
+
+      now = now.add(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text(strings.levelTooLow), findsNothing);
+      expect(find.text(after), findsOneWidget);
+    });
+  }
+
   for (final (title, page) in [('Help', HelpPage), ('About', AboutPage)]) {
     testWidgets('the menu opens $title and comes back', (tester) async {
       await show(tester);

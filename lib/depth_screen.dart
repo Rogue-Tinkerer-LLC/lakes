@@ -510,7 +510,11 @@ class _DepthScreenState extends State<DepthScreen> {
         _Message(strings.poorAccuracy((accuracyM * feetPerMetre).ceil())),
       ];
     }
-    if (levelLooksTooLow(_tooShallowSince, fix.time)) {
+    // The level can change with no new fix to restart the timer.
+    if (levelLooksTooLow(_tooShallowSince, fix.time) &&
+        floorFt != null &&
+        level != null &&
+        level.feet - floorFt < afloatMinDepthFt) {
       return const [_Message(strings.levelTooLow)];
     }
     final depth = depthOver(floorFt, level?.feet);
