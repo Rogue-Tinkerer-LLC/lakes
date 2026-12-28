@@ -34,6 +34,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["appLabel"] = "Lake Pueblo"
     }
 
     signingConfigs {
@@ -48,10 +49,22 @@ android {
     }
 
     buildTypes {
+        // A build from here cannot replace the copy that Play signed, so it
+        // installs beside it under its own ID.
+        debug {
+            applicationIdSuffix = ".dev"
+            manifestPlaceholders["appLabel"] = "Lake Pueblo Dev"
+        }
         release {
             // The debug fallback lets a machine without the key build a release.
             signingConfig = signingConfigs.findByName("release")
-                ?: signingConfigs.getByName("debug")
+                ?: signingConfigs.getByName("debug").also {
+                    // Quiet level, since `flutter build` hides warnings.
+                    logger.quiet(
+                        "No android/key.properties: signing this release with the DEBUG key. " +
+                            "Fine on a device, impossible to upload."
+                    )
+                }
         }
     }
 }

@@ -55,9 +55,31 @@ void main() {
   });
 
   test('both platforms show the app name', () {
-    expect(manifest, contains('android:label="${strings.appName}"'));
+    final gradle = File('android/app/build.gradle.kts').readAsStringSync();
+
+    expect(manifest, contains(r'android:label="${appLabel}"'));
+    expect(
+      gradle,
+      contains('manifestPlaceholders["appLabel"] = "${strings.appName}"'),
+    );
     expect(plistString('CFBundleDisplayName'), strings.appName);
     expect(plistString('CFBundleName'), strings.appName);
+  });
+
+  test('only the Android debug build has its own ID and name', () {
+    final gradle = File('android/app/build.gradle.kts').readAsStringSync();
+    final debug = RegExp(
+      r'^        debug \{$(.*?)^        \}$',
+      multiLine: true,
+      dotAll: true,
+    ).firstMatch(gradle)!.group(1)!;
+    const suffix = 'applicationIdSuffix = ".dev"';
+    const label = 'manifestPlaceholders["appLabel"] = "${strings.appName} Dev"';
+
+    expect(debug, contains(suffix));
+    expect(debug, contains(label));
+    expect('applicationIdSuffix'.allMatches(gradle), hasLength(1));
+    expect('manifestPlaceholders'.allMatches(gradle), hasLength(2));
   });
 
   test('both platforms hold the screen upright', () {
