@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:sonar/about_page.dart';
+import 'package:sonar/licenses.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 import 'fake_launcher.dart';
@@ -89,12 +91,24 @@ void main() {
     );
   });
 
-  testWidgets('opens the licenses', (tester) async {
+  testWidgets('opens the licenses, with our own and the survey\'s', (
+    tester,
+  ) async {
+    registerLicenses();
+    addTearDown(LicenseRegistry.reset);
     await show(tester);
     await tap(tester, 'Licenses');
 
     expect(find.byType(LicensePage), findsOneWidget);
     expect(find.text('Version 1.2.3 (45)'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ListTile, 'Lake Pueblo'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Sedimentation Survey'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('Version 2.0, January 2004'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
   });
 
   testWidgets('links to the survey and the source code', (tester) async {

@@ -22,6 +22,13 @@ String credit(String publisher, int year, String license) =>
 const termsTitle = 'Terms of service';
 const privacyTitle = 'Privacy policy';
 const licensesTitle = 'Licenses';
+const surveyLicense =
+    'Lake floor data: Bureau of Reclamation, "Pueblo Reservoir (Colorado) '
+    'Sedimentation Survey Geospatial Data 2023". CC0 1.0, a public domain '
+    'dedication.\n\n'
+    'This app keeps the survey\'s own cells. Elevations are rounded to 0.1 ft, '
+    'and ground above 4900 ft is left out. Reclamation provides the data "as '
+    'is" and is not responsible for any mistake made in preparing it.';
 
 // The menu.
 const settingsTitle = 'Settings';

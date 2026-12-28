@@ -8,6 +8,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'depth_screen.dart';
 import 'lake.dart';
 import 'level_store.dart';
+import 'licenses.dart';
 import 'location.dart';
 import 'phone_height.dart';
 import 'strings.dart' as strings;
@@ -15,6 +16,7 @@ import 'strings.dart' as strings;
 const _lakeFolder = 'assets/lakes/pueblo';
 
 Future<void> main() async {
+  registerLicenses();
   WidgetsFlutterBinding.ensureInitialized();
   final (lake, savedLevel, phoneHeightFt) = await (
     loadLake(rootBundle, _lakeFolder),
