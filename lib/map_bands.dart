@@ -6,6 +6,9 @@ import 'package:flutter/foundation.dart';
 /// apart by a hatch.
 const hatchedFt = 3;
 
+/// For comparison only: the same bands in every view.
+const _fixed = String.fromEnvironment('MAP_BANDS') == 'fixed';
+
 /// Whole-foot depths, both ends included.
 typedef DepthRange = ({int from, int to});
 
@@ -30,6 +33,15 @@ class DepthBands {
     required DepthRange view,
     required int deepest,
   }) {
+    if (_fixed) {
+      return DepthBands._(
+        starts: [..._shallow, for (var at = 20; at < deepest; at += 10) at],
+        fine: (from: 0, to: 0),
+        deepest: deepest,
+        near: near,
+        view: view,
+      );
+    }
     // Where the fine bands start and end. Without any, all of it is coarse.
     final (fine, to) = _fineBands(near, deepest);
     final from = fine.firstOrNull ?? _shallow.last;
