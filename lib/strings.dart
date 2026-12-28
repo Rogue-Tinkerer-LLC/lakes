@@ -8,6 +8,9 @@ const disclaimer =
     'Estimated depth from a 2023 survey. Not a depth sounder and not for '
     'navigation. Water level, silt, rocks, trees, and GPS error can make the '
     'real depth much less than shown.';
+const notAffiliated =
+    'Not affiliated with Lake Pueblo State Park, Colorado Parks and Wildlife, '
+    'or the Bureau of Reclamation.';
 
 String credit(String publisher, int year, String license) =>
     'Survey data: $publisher, $year. $license.';

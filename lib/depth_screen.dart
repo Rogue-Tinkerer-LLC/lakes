@@ -265,6 +265,11 @@ class _DepthScreenState extends State<DepthScreen> {
             children: [
               const Text(strings.disclaimer, style: TextStyle(fontSize: 15)),
               const SizedBox(height: 4),
+              const Text(
+                strings.notAffiliated,
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 4),
               Text(
                 strings.credit(lake.publisher, lake.surveyYear, lake.license),
                 style: const TextStyle(fontSize: 12),

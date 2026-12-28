@@ -93,6 +93,13 @@ void main() {
       findsOneWidget,
     );
     expect(
+      find.text(
+        'Not affiliated with Lake Pueblo State Park, Colorado Parks and '
+        'Wildlife, or the Bureau of Reclamation.',
+      ),
+      findsOneWidget,
+    );
+    expect(
       find.text('Survey data: Bureau of Reclamation, 2023. CC0-1.0.'),
       findsOneWidget,
     );
