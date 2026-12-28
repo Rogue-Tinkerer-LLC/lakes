@@ -175,14 +175,17 @@ SavedLevel? chooseGaugeLevel(
 }) {
   if (_clockIsSlow(readings, now)) return null;
   final earliest = now.subtract(_history);
-  final usable = [
+  // By time, since the state's feed can repeat one.
+  final byTime = {
     for (final reading in readings)
       if (reading.feet >= minFt &&
           reading.feet <= maxFt &&
           !reading.time.isAfter(now) &&
           !reading.time.isBefore(earliest))
-        reading,
-  ]..sort((a, b) => a.time.compareTo(b.time));
+        reading.time: reading,
+  };
+  final usable = byTime.values.toList()
+    ..sort((a, b) => a.time.compareTo(b.time));
   if (usable.length < _minReadings) return null;
   final recent = usable.sublist(usable.length - _recentCount);
   if (now.difference(recent.first.time) >= _maxRecentAge) return null;

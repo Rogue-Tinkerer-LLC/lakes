@@ -202,6 +202,32 @@ void main() {
       expect(level, isNull);
     });
 
+    test('counts a repeated time once', () {
+      final one = (
+        time: noon.subtract(const Duration(minutes: 5)),
+        feet: 4880.0,
+      );
+
+      expect(choose(List.filled(96, one)), isNull);
+    });
+
+    test('is not moved by a repeated spike', () {
+      final spike = (time: noon, feet: 4865.0);
+      final level = choose([...readings(), for (var i = 0; i < 4; i++) spike])!;
+
+      expect(level.feet, 4861.7);
+    });
+
+    test('keeps the last reading seen for a time', () {
+      final all = readings(newest: List.filled(8, 4862.5));
+      final level = choose([
+        ...all,
+        for (final reading in all) (time: reading.time, feet: 4861.0),
+      ])!;
+
+      expect(level.feet, 4861.0);
+    });
+
     test('takes readings in any order', () {
       final mixed = readings(newest: List.filled(8, 4862.5))..shuffle();
       final level = choose(mixed)!;
