@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'lake.dart';
+import 'legal_page.dart';
 import 'link_tile.dart';
 import 'strings.dart' as strings;
 
@@ -51,6 +52,19 @@ class _AboutPageState extends State<AboutPage> {
                   const SizedBox(height: 16),
                   Text(strings.disclaimer, style: theme.bodyLarge),
                   const Divider(height: 32),
+                  _PageTile(
+                    icon: Icons.description_outlined,
+                    title: strings.termsTitle,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => const LegalPage(
+                          title: strings.termsTitle,
+                          asset: termsAsset,
+                        ),
+                      ),
+                    ),
+                  ),
                   _PageTile(
                     icon: Icons.code,
                     title: strings.licensesTitle,

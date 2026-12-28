@@ -69,6 +69,16 @@ void main() {
     );
   });
 
+  testWidgets('opens the terms', (tester) async {
+    await show(tester);
+    await tap(tester, 'Terms of service');
+
+    expect(
+      find.text('Lake Pueblo (Depth Finder): Terms of Service'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('opens the licenses', (tester) async {
     await show(tester);
     await tap(tester, 'Licenses');
