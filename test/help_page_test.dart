@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sonar/help_page.dart';
+import 'package:sonar/map_bands.dart';
 import 'package:sonar/strings.dart' as strings;
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
@@ -17,6 +18,10 @@ const entries = [
   (strings.helpDepthTitle, strings.helpDepth),
   (strings.shallowestLabel, strings.shallowestInfo),
   (strings.compassTitle, strings.compassInfo),
+  (strings.helpMapMoveTitle, strings.helpMapMove),
+  (strings.helpMapShadesTitle, strings.helpMapShades),
+  (strings.helpMapMarksTitle, strings.helpMapMarks),
+  (strings.helpMapWrongTitle, strings.helpMapWrong),
   (strings.helpBottomTitle, strings.helpBottom),
   (strings.helpPositionTitle, strings.helpPosition),
   (strings.helpWrongLevelTitle, strings.helpWrongLevel),
@@ -115,6 +120,19 @@ void main() {
     expect(
       strings.compassInfo,
       contains('Above 2 mph, it shows where the boat is going.'),
+    );
+  });
+
+  test('the map text quotes the key and its limit as the map shows them', () {
+    expect(strings.helpMapShades, contains('"${strings.orLess(54)}"'));
+    expect(strings.helpMapShades, contains('"${strings.orMore(60)}"'));
+    expect(strings.helpMapMarks, contains('under $dangerousFt ft'));
+  });
+
+  test('the terms name the same limit as the map', () {
+    expect(
+      File('assets/legal/terms.md').readAsStringSync(),
+      contains('water under $dangerousFt ft'),
     );
   });
 

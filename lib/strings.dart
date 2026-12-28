@@ -159,21 +159,40 @@ const helpType =
     'mistake or an old level makes every depth wrong.';
 const helpNoLevelTitle = 'Enter the water level';
 const helpNoLevel =
-    'This message means the app has no level, so it cannot show a depth. The '
-    "About page links to the gauge pages, where you can find today's level. "
-    'Type it in the water level field.';
+    'This message means the app has no level, so it cannot show a depth or '
+    'the map. The About page links to the gauge pages, where you can find '
+    "today's level. Type it in the water level field.";
 const helpReadingsTitle = 'What the readings mean';
 const helpDepthTitle = 'Depth';
 const helpDepth =
     'The water level minus the lake floor at your GPS position, rounded down '
     'to a whole foot. It is worked out from a survey, not measured.';
-const helpMap =
-    'Lighter blue is shallower. The key below the map says which depths the '
-    'shades mean, and it changes with the view. Slanted lines mark water under '
-    '3 ft deep. Gray is dry or was not surveyed. Tap a place on the full map '
-    'to see its depth. Zoomed out, each point shows the shallowest spot under '
-    'it. The map is drawn from the 2023 survey at the water level in use, so '
-    'it is wrong wherever they are.';
+const helpMapTitle = 'The map';
+const helpMapMoveTitle = 'Opening and moving it';
+const helpMapMove =
+    'Tap the map on the main screen to open it on a page of its own. There you '
+    'can drag it, and pinch to zoom from close in to the whole lake. Tap a '
+    'place to see its estimated depth. After you drag the map, a button in the '
+    'corner centers it on the boat again.';
+const helpMapShadesTitle = 'Shades of blue';
+const helpMapShades =
+    'Darker is deeper, but no shade stands for a fixed depth. The key below '
+    'the map says what each shade means, and it changes as the boat or the '
+    'view moves. The lightest shade can be deep water: "54 ft or less" means '
+    '54 ft and everything shallower. "60 ft or more" means 60 ft and '
+    'everything deeper.';
+const helpMapMarksTitle = 'Lines, gray, and the boat';
+const helpMapMarks =
+    'Slanted lines mark water that reads under 3 ft. The line along the shore '
+    'is where the water should end. Gray is dry or was not surveyed. The boat '
+    'points the same way as the compass, or is a dot with no heading. The '
+    'circle around it is how close the phone thinks its GPS position is. Do '
+    'not steer by the map.';
+const helpMapWrongTitle = 'How it can be wrong';
+const helpMapWrong =
+    'The map uses the same survey and water level as the depth, so it is wrong '
+    'wherever they are. Zoomed out, each point shows the shallowest spot in a '
+    'wider area, and small features run together.';
 const helpUnknownTitle = 'What the app cannot know';
 const helpBottomTitle = 'What is on the bottom now';
 const helpBottom =
