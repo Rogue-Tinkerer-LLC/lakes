@@ -16,6 +16,11 @@ const _recentCount = 8;
 const _minReadings = 96;
 const _maxRecentAge = Duration(hours: 24);
 
+/// More than [_maxAheadCount] readings over [_maxAhead] after now mean the
+/// phone's clock is slow, and an old level would pass for current.
+const _maxAhead = Duration(hours: 1);
+const _maxAheadCount = 8;
+
 /// The most the lake moves in the history. It rose 7.4 ft in its fastest week.
 const _maxJumpFt = 3.0;
 
@@ -159,6 +164,9 @@ SavedLevel? chooseGaugeLevel(
   required double minFt,
   required double maxFt,
 }) {
+  final latest = now.add(_maxAhead);
+  final ahead = readings.where((reading) => reading.time.isAfter(latest));
+  if (ahead.length > _maxAheadCount) return null;
   final usable = [
     for (final reading in readings)
       if (reading.feet >= minFt &&

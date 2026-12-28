@@ -138,6 +138,36 @@ void main() {
       expect(level.setAt, noon.subtract(const Duration(minutes: 20)));
     });
 
+    /// Three days of readings, and [count] more that are [by] after now.
+    List<GaugeReading> withAhead(int count, Duration by) => [
+      ...readings(),
+      for (var i = 0; i < count; i++)
+        (time: noon.add(by + Duration(seconds: i)), feet: 4862.0),
+    ];
+
+    test('keeps a level with 8 readings over an hour ahead', () {
+      const by = Duration(hours: 1, seconds: 1);
+
+      expect(choose(withAhead(8, by))!.feet, 4861.7);
+    });
+
+    test('gives no level with 9 readings over an hour ahead', () {
+      const by = Duration(hours: 1, seconds: 1);
+
+      expect(choose(withAhead(9, by)), isNull);
+    });
+
+    test('ignores readings up to an hour ahead, however many', () {
+      for (final minutes in [59, 60]) {
+        final level = choose(
+          withAhead(9, Duration(minutes: minutes) - const Duration(seconds: 8)),
+        )!;
+
+        expect(level.feet, 4861.7);
+        expect(level.setAt, noon.subtract(const Duration(minutes: 20)));
+      }
+    });
+
     test('takes readings in any order', () {
       final mixed = readings(newest: List.filled(8, 4862.5))..shuffle();
       final level = choose(mixed)!;
@@ -355,6 +385,21 @@ void main() {
 
       expect(level.feet, 4861.7);
       expect(level.source, LevelSource.usgs);
+    });
+
+    test('gives nothing when the clock is a day slow', () async {
+      final body = usgsBody([]);
+      final level = await fetchGaugeLevel(
+        lake,
+        now: () => now.subtract(const Duration(days: 1)),
+        newClient: () => MockClient(
+          (request) async => request.url.host == 'api.waterdata.usgs.gov'
+              ? http.Response(body, 200)
+              : http.Response(realState, 200),
+        ),
+      );
+
+      expect(level, isNull);
     });
 
     for (final (name, newest) in [
