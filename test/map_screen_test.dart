@@ -376,6 +376,36 @@ void main() {
       await settle(tester);
     });
 
+    testWidgets('a fast drag asks for few pictures, and a pause for one', (
+      tester,
+    ) async {
+      await show(tester);
+      await openPage(tester);
+      await fixAt(tester);
+      final pictures = {cellsOf(tester).picture};
+      final finger = await tester.startGesture(tester.getCenter(cells));
+      for (var step = 0; step < 40; step++) {
+        // Up and down by 400 px, in 640 ms.
+        await finger.moveBy(Offset(0, step % 20 < 10 ? 40 : -40));
+        await tester.pump(const Duration(milliseconds: 16));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        pictures.add(cellsOf(tester).picture);
+      }
+      // The first one, and one for each rest that fits.
+      expect(pictures.length, inInclusiveRange(3, 1 + 640 ~/ 150 + 1));
+
+      // With the finger still down, but at rest.
+      await finger.moveBy(const Offset(0, -300));
+      await settle(tester);
+      final CellsPainter(:picture, :view) = cellsOf(tester);
+      final top = view.toGrid(Offset.zero, tester.getSize(cells)).row * 2;
+      expect(picture!.frame.top, lessThanOrEqualTo(top));
+      expect(picture.frame.top + picture.frame.height, greaterThan(top + 500));
+      await finger.up();
+    });
+
     testWidgets('can be left while a pinch comes to rest', (tester) async {
       await show(tester);
       await openPage(tester);

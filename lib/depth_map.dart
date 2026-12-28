@@ -18,6 +18,9 @@ import 'map_painter.dart';
 import 'map_view.dart';
 import 'strings.dart' as strings;
 
+/// The least time between two pictures under a finger.
+const paintRest = Duration(milliseconds: 150);
+
 /// The lake floor under the water level in use, with the boat on it and a
 /// legend below. It follows the boat until it is dragged.
 class DepthMap extends StatefulWidget {
@@ -75,6 +78,11 @@ class _DepthMapState extends State<DepthMap>
   /// ones are moved along with the view.
   bool _painting = false;
 
+  /// Runs after a picture is asked for under a finger. Until it ends there are
+  /// no more, since each has to be copied to the screen's memory, and a fast
+  /// drag would want one for every other frame.
+  Timer? _rest;
+
   // The gesture under way.
   late MapView _startView;
   late Offset _startFocal;
@@ -89,7 +97,7 @@ class _DepthMapState extends State<DepthMap>
   );
 
   /// How far a picture goes past the edges of the map, for the next move.
-  static const _margin = 64;
+  static const _margin = 128;
 
   FloorGrid get _floor => widget.lake.floor;
 
@@ -109,6 +117,7 @@ class _DepthMapState extends State<DepthMap>
 
   @override
   void dispose() {
+    _rest?.cancel();
     _snap.dispose();
     _picture?.image.dispose();
     _backdrop?.image.dispose();
@@ -223,8 +232,9 @@ class _DepthMapState extends State<DepthMap>
     if (_painting) return;
     final frame = _frame(view.center, view.zoom, size, levelFt, colors);
     final last = _picture?.frame;
-    // Following a finger exactly would only keep the painter busy.
-    final slack = _moving ? _margin ~/ 2 : 0;
+    if (_moving && last != null && (_rest?.isActive ?? false)) return;
+    // Under a finger the margin will do for as long as it lasts.
+    final slack = _moving ? _margin * 3 ~/ 4 : 0;
     if (last == null ||
         !_isNear(last, frame, slack) ||
         (_picture!.keptBands && !_moving)) {
@@ -244,9 +254,13 @@ class _DepthMapState extends State<DepthMap>
 
   Future<void> _paint(MapFrame frame, {bool backdrop = false}) async {
     _painting = true;
+    if (_moving) {
+      _rest?.cancel();
+      _rest = Timer(paintRest, () => setState(() {}));
+    }
     final bands = _bands;
     // The shades hold still under a finger.
-    final keepBands = backdrop || (_moving);
+    final keepBands = backdrop || _moving;
     try {
       final painted = await MapPainter.of(_floor)
           .paint(frame, bands: bands, keepBands: keepBands);

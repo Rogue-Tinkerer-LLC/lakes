@@ -26,7 +26,7 @@ const _shorePx = 2;
 
 /// The part of the frame's width that sets the depths for the fine bands, as the
 /// radius of a circle in its middle.
-const _nearShare = 0.2;
+const _nearShare = 0.16;
 
 /// The pixels of a frame, as red, green, blue, and alpha bytes, and the bands
 /// they are shaded by.
@@ -98,14 +98,16 @@ PaintedCells paintCells(
     return highest < 0 ? null : (from: depths[highest], to: depths[lowest]);
   }
 
-  final view = range(double.infinity);
   var bands = were;
-  if (view != null && !(keepBands && were != null)) {
-    final near = range(frame.width / (1 << shift) * _nearShare);
-    final deepest = depths[lowestValue(floor)];
-    bands =
-        were?.next(near: near, view: view, deepest: deepest) ??
-        DepthBands.covering(near: near ?? view, view: view, deepest: deepest);
+  if (were == null || !keepBands) {
+    final view = range(double.infinity);
+    if (view != null) {
+      final near = range(frame.width / (1 << shift) * _nearShare);
+      final deepest = depths[lowestValue(floor)];
+      bands =
+          were?.next(near: near, view: view, deepest: deepest) ??
+          DepthBands.covering(near: near ?? view, view: view, deepest: deepest);
+    }
   }
 
   final shadeOf = [
