@@ -598,7 +598,13 @@ String _describeLevel(LevelInUse level) {
   };
 }
 
-String _feetText(SavedLevel level) => level.feet.toStringAsFixed(1);
+/// Rounded down, as a typed level is, so it never reads as more water. A gauge
+/// level has more decimals than that.
+String _feetText(SavedLevel level) => parseFeet(
+  '${level.feet}',
+  double.negativeInfinity,
+  double.infinity,
+)!.toStringAsFixed(1);
 
 String _fieldText(SavedLevel? level) => level == null ? '' : _feetText(level);
 

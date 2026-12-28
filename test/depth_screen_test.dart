@@ -849,6 +849,44 @@ void main() {
       expect(find.textContaining('Entered'), findsNothing);
       expect(hint(tester), '4860.2');
     });
+
+    for (final (feet, shown) in [
+      (4861.77, '4861.7'),
+      (4861.70, '4861.7'),
+      (4861.799, '4861.7'),
+    ]) {
+      testWidgets('rounds a gauge level of $feet down to $shown', (
+        tester,
+      ) async {
+        final gauge = SavedLevel(feet, LevelSource.usgs, noon);
+        await show(tester, savedGaugeLevel: gauge);
+        expect(hint(tester), shown);
+      });
+    }
+
+    testWidgets('shows every tenth in the lake range as itself', (
+      tester,
+    ) async {
+      await show(tester);
+      final wrong = <String>[];
+      for (var tenths = 47514; tenths <= 48987; tenths++) {
+        // Each return to the app, once the interval is up, asks the gauge.
+        now = now.add(gaugeInterval);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        lookups.last.complete(SavedLevel(tenths / 10, LevelSource.usgs, now));
+        // One for the answer to arrive, and one to draw it.
+        await tester.pump();
+        await tester.pump();
+        final expected = '${tenths ~/ 10}.${tenths % 10}';
+        if (hint(tester) != expected) wrong.add(expected);
+      }
+      expect(wrong, isEmpty);
+    });
   });
 
   group('the clear icon', () {
