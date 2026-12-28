@@ -24,8 +24,8 @@ typedef MapFrame = ({
 /// Width of the shoreline, which is drawn on the ground beside the water.
 const _shorePx = 2;
 
-/// The part of the frame's width that sets the depths for [BandStyle.near], as
-/// the radius of a circle in its middle.
+/// The part of the frame's width that sets the depths for the fine bands, as the
+/// radius of a circle in its middle.
 const _nearShare = 0.2;
 
 /// The pixels of a frame, as red, green, blue, and alpha bytes, and the bands
@@ -45,7 +45,6 @@ PaintedCells paintCells(
   MapFrame frame, {
   DepthBands? were,
   bool keepBands = false,
-  BandStyle style = bandStyle,
 }) {
   // Zoomed in, a cell is several pixels. Zoomed out, a pixel is one block.
   final shift = max(frame.zoom, 0);
@@ -80,9 +79,9 @@ PaintedCells paintCells(
   }
   final dryFrom = depths.length;
 
-  /// The shallowest and deepest value under water, within [radius] cells of the
+  /// The shallowest and the deepest water within [radius] cells of the
   /// middle.
-  ({int highest, int lowest})? range(double radius) {
+  DepthRange? range(double radius) {
     var highest = -1;
     var lowest = dryFrom;
     for (var row = 0; row < rows; row++) {
@@ -96,33 +95,26 @@ PaintedCells paintCells(
         if (value < lowest) lowest = value;
       }
     }
-    return highest < 0 ? null : (highest: highest, lowest: lowest);
+    return highest < 0 ? null : (from: depths[highest], to: depths[lowest]);
   }
 
-  final all = range(double.infinity);
+  final view = range(double.infinity);
   var bands = were;
-  if (all != null && !(keepBands && were != null)) {
-    // With no water near the middle, the last bands will do.
-    final near = style == BandStyle.near
-        ? range(frame.width / (1 << shift) * _nearShare) ??
-              (were == null ? all : null)
-        : all;
-    if (near != null) {
-      final (shallowest, deepest) = (depths[near.highest], depths[near.lowest]);
-      bands =
-          were?.next(shallowest, deepest) ??
-          DepthBands.covering(shallowest, deepest, style);
-    }
+  if (view != null && !(keepBands && were != null)) {
+    final near = range(frame.width / (1 << shift) * _nearShare);
+    final deepest = depths[lowestValue(floor)];
+    bands =
+        were?.next(near: near, view: view, deepest: deepest) ??
+        DepthBands.covering(near: near ?? view, view: view, deepest: deepest);
   }
 
-  final fine = style == BandStyle.fine;
-  final bandAt = Uint8List(dryFrom);
+  final shadeOf = [
+    if (bands != null)
+      for (final shade in MapColors.shadesOf(bands)) _rgba(shade),
+  ];
   final shades = Uint32List(dryFrom);
-  final edges = Uint32List(dryFrom);
   for (var value = 0; bands != null && value < dryFrom; value++) {
-    final band = bandAt[value] = bands.bandOf(depths[value]);
-    shades[value] = _rgba(MapColors.band(band, bands.count));
-    if (fine) edges[value] = _rgba(MapColors.edge(band, bands.count));
+    shades[value] = shadeOf[bands.bandOf(depths[value])];
   }
   final dangerousFrom = depths.indexWhere((feet) => feet < dangerousFt);
   final ground = _rgba(frame.colors.ground);
@@ -143,20 +135,7 @@ PaintedCells paintCells(
       final value = values[row + col];
       final int pixel;
       if (value < dryFrom) {
-        // The line is on the deeper side, so it never hides shallow water.
-        bool deeperThan(int beside) =>
-            beside < dryFrom && bandAt[beside] < bandAt[value];
-        if (value >= dangerousFrom) {
-          pixel = onHatch(x, y) ? hatch : shades[value];
-        } else if (fine &&
-            (deeperThan(values[row + ((x - 1) >> shift)]) ||
-                deeperThan(values[row + ((x + 1) >> shift)]) ||
-                deeperThan(values[rowAt(y - 1) + col]) ||
-                deeperThan(values[rowAt(y + 1) + col]))) {
-          pixel = edges[value];
-        } else {
-          pixel = shades[value];
-        }
+        pixel = value >= dangerousFrom && onHatch(x, y) ? hatch : shades[value];
       } else {
         final atShore =
             values[above + col] < dryFrom ||

@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
-import 'info_button.dart';
 import 'map_bands.dart';
 import 'map_colors.dart';
 import 'strings.dart' as strings;
@@ -18,81 +17,41 @@ class MapLegend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = MediaQuery.textScalerOf(context);
-    final bar = SizedBox(
-      width: double.infinity,
-      height: LegendPainter.barHeight + 2 + text.scale(_style.fontSize!) * 1.3,
-      child: bands == null
-          ? null
-          : CustomPaint(
-              painter: LegendPainter(
-                bands: bands!,
-                ink: Theme.of(context).colorScheme.onSurface,
-                style: DefaultTextStyle.of(context).style.merge(_style),
-                textScaler: text,
-              ),
-            ),
-    );
-    // What the numbers at the edges cannot say of the bands at the ends.
-    final ends = bandStyle != BandStyle.near
-        ? null
-        : SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              spacing: 12,
-              children: [
-                for (final text in switch (bands) {
-                  null => const ['', ''],
-                  final bands => [
-                    if (bands.first == 0)
-                      ''
-                    else
-                      strings.orLess(bands.fromFt + bands.step - 1),
-                    strings.orMore(bands.toFt - bands.step),
-                  ],
-                })
-                  Text(text, style: _style),
-              ],
-            ),
-          );
-    final hatch = Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 4,
-      children: [
-        const CustomPaint(
-          size: Size(24, LegendPainter.barHeight),
-          painter: _HatchPainter(),
-        ),
-        Flexible(child: Text(strings.dangerous(dangerousFt), style: _style)),
-      ],
-    );
-    final hatchWidth =
-        28 + textWidth(context, strings.dangerous(dangerousFt), _style);
+    final ink = Theme.of(context).colorScheme.onSurface;
+    final style = DefaultTextStyle.of(context).style.merge(_style);
+    // Larger, the numbers would need so many lines that no map is left.
+    final textScaler = MediaQuery.textScalerOf(context)
+        .clamp(maxScaleFactor: 1.5);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
       child: LayoutBuilder(
-        // Large text needs a line of its own.
-        builder: (context, constraints) =>
-            hatchWidth > constraints.maxWidth * 0.35
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [bar, ?ends, hatch],
-              )
-            : Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 16,
-                children: [
-                  Expanded(child: Column(children: [bar, ?ends])),
-                  hatch,
-                ],
+        builder: (context, constraints) {
+          final size = Size(
+            constraints.maxWidth,
+            LegendPainter.heightFor(constraints.maxWidth, style, textScaler),
+          );
+          return switch (bands) {
+            null => SizedBox.fromSize(size: size),
+            final bands => CustomPaint(
+              size: size,
+              painter: LegendPainter(
+                bands: bands,
+                ink: ink,
+                style: style,
+                textScaler: textScaler,
               ),
+            ),
+          };
+        },
       ),
     );
   }
 }
 
-/// The shades side by side, with the depth at the edges between them.
+typedef _Label = ({double x, int row, double edgeX, TextPainter text});
+
+/// The bands side by side as they look on the map, first the hatched depths,
+/// with the depth at every edge. All are as wide, whatever depths they hold.
 class LegendPainter extends CustomPainter {
   const LegendPainter({
     required this.bands,
@@ -102,102 +61,135 @@ class LegendPainter extends CustomPainter {
   });
 
   static const barHeight = 14.0;
+  static const _gap = 2.0;
 
   final DepthBands bands;
   final Color ink;
   final TextStyle style;
   final TextScaler textScaler;
 
-  /// The edges that get a number: every one, or every second or so where they
-  /// would run together.
-  static List<int> labeledEdges(int count, double bandPx, double labelPx) {
-    final every = max(1, ((labelPx + 6) / bandPx).ceil());
-    return [for (var edge = 0; edge <= count; edge += every) edge];
-  }
-
-  TextPainter _label(int edge) => TextPainter(
-    text: TextSpan(
-      // The unit once, where there is always room for it.
-      text: edge == 0 && bands.style != BandStyle.near
-          ? strings.feet(bands.fromFt)
-          : '${bands.fromFt + edge * bands.step}',
-      style: style.copyWith(color: ink),
-    ),
-    textDirection: TextDirection.ltr,
-    textScaler: textScaler,
-  )..layout();
-
-  /// The labels that fit in [width], and where each starts.
-  List<(double, TextPainter)> _labels(double width) {
-    final bandWidth = width / bands.count;
-    if (bands.style == BandStyle.near) return _labelsBetween(bandWidth);
-    final widest = _label(bands.count);
-    final first = _label(0);
-    // The others are centered on their edges, but the first and last labels
-    // stay inside the bar, so each is half a label closer to its neighbor.
-    final spacing = max(first.width, widest.width) + widest.width / 2;
-    widest.dispose();
-    first.dispose();
-    return [
-      for (final edge in labeledEdges(bands.count, bandWidth, spacing))
-        if (_label(edge) case final label)
-          (
-            edge == 0
-                ? 0.0
-                : min(edge * bandWidth - label.width / 2, width - label.width),
-            label,
-          ),
-    ];
-  }
-
-  /// Only for the edges between two bands, since the ones at the ends go on. A
-  /// first band that starts at 0 does not.
-  List<(double, TextPainter)> _labelsBetween(double bandWidth) {
-    final widest = _label(bands.count);
-    final every = ((widest.width + 6) / bandWidth).ceil();
-    widest.dispose();
-    return [
-      for (
-        var edge = bands.first == 0 ? 0 : 1;
-        edge < bands.count;
-        edge += every
-      )
-        if (_label(edge) case final label)
-          (max(edge * bandWidth - label.width / 2, 0), label),
-    ];
-  }
-
-  /// Where the labels start and end in [width].
-  @visibleForTesting
-  List<(double, double)> labelSpans(double width) => [
-    for (final (x, label) in _labels(width)) (x, x + label.width),
+  /// The most edges there can be, with the widest numbers: the shallow ones
+  /// never have three digits.
+  static final _widest = [
+    0,
+    dangerousFt,
+    6,
+    10,
+    ...List.filled(DepthBands.most - 2, 100),
   ];
+
+  /// Room for any bands, so that the map above does not change size with them.
+  static double heightFor(double width, TextStyle style, TextScaler scaler) {
+    final labels = _layOut(_widest, width, style, scaler);
+    final rows = labels.map((label) => label.row).reduce(max) + 1;
+    final height = _top(rows, labels.first.text.height);
+    _dispose(labels);
+    return height;
+  }
+
+  /// Puts each number in the first row that has room for it.
+  static List<_Label> _layOut(
+    List<int> edges,
+    double width,
+    TextStyle style,
+    TextScaler scaler,
+  ) {
+    final cell = width / (edges.length - 1);
+    final ends = <double>[];
+    return [
+      for (final (i, feet) in edges.indexed)
+        if (TextPainter(
+              text: TextSpan(
+                text: i == edges.length - 1 ? strings.feet(feet) : '$feet',
+                style: style,
+              ),
+              textDirection: TextDirection.ltr,
+              textScaler: scaler,
+            )..layout()
+            case final text)
+          _place(text, i * cell, width, ends),
+    ];
+  }
+
+  static _Label _place(
+    TextPainter text,
+    double edgeX,
+    double width,
+    List<double> ends,
+  ) {
+    final x = (edgeX - text.width / 2).clamp(0.0, width - text.width);
+    var row = ends.indexWhere((end) => end + _gap <= x);
+    if (row < 0) {
+      row = ends.length;
+      ends.add(0);
+    }
+    ends[row] = x + text.width;
+    return (x: x, row: row, edgeX: edgeX, text: text);
+  }
+
+  static double _top(int row, double textHeight) =>
+      barHeight + 2 + row * textHeight;
+
+  static void _dispose(List<_Label> labels) {
+    for (final label in labels) {
+      label.text.dispose();
+    }
+  }
+
+  List<_Label> _labels(double width) => _layOut(
+    [0, dangerousFt, ...bands.starts.skip(1), bands.deepest],
+    width,
+    style.copyWith(color: ink),
+    textScaler,
+  );
+
+  /// The numbers and where they are in [width].
+  @visibleForTesting
+  List<(String, Rect)> labelsIn(double width) {
+    final labels = _labels(width);
+    final placed = [
+      for (final (:x, :row, edgeX: _, :text) in labels)
+        (text.plainText, Offset(x, _top(row, text.height)) & text.size),
+    ];
+    _dispose(labels);
+    return placed;
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
-    final width = size.width / bands.count;
-    for (var band = 0; band < bands.count; band++) {
+    final shades = MapColors.shadesOf(bands);
+    final width = size.width / (shades.length + 1);
+    for (final (i, shade) in [shades.first, ...shades].indexed) {
       canvas.drawRect(
-        Rect.fromLTWH(band * width, 0, width + 0.5, barHeight),
-        Paint()..color = MapColors.band(band, bands.count),
+        Rect.fromLTWH(i * width, 0, width + 0.5, barHeight),
+        Paint()..color = shade,
       );
-      if (bands.style == BandStyle.fine && band > 0) {
-        canvas.drawRect(
-          Rect.fromLTWH(band * width, 0, 1, barHeight),
-          Paint()..color = MapColors.edge(band, bands.count),
-        );
+    }
+    final hatch = Paint()..color = MapColors.hatch;
+    for (var y = 0; y < barHeight; y++) {
+      for (var x = 0; x < width.floor(); x++) {
+        if (onHatch(x, y)) {
+          canvas.drawRect(Rect.fromLTWH(x + 0.0, y + 0.0, 1, 1), hatch);
+        }
       }
     }
+    final line = Paint()
+      ..color = ink
+      ..style = PaintingStyle.stroke;
     canvas.drawRect(
       const Offset(0.5, 0.5) & Size(size.width - 1, barHeight - 1),
-      Paint()
-        ..color = ink
-        ..style = PaintingStyle.stroke,
+      line,
     );
-    for (final (x, label) in _labels(size.width)) {
-      label.paint(canvas, Offset(x, barHeight + 2));
-      label.dispose();
+    final labels = _labels(size.width);
+    for (final (:x, :row, :edgeX, :text) in labels) {
+      final top = _top(row, text.height);
+      // Leads down to a number that is not right under its edge.
+      if (row > 0 && edgeX < size.width) {
+        canvas.drawLine(Offset(edgeX, barHeight), Offset(edgeX, top), line);
+      }
+      text.paint(canvas, Offset(x, top));
     }
+    _dispose(labels);
   }
 
   @override
@@ -206,24 +198,4 @@ class LegendPainter extends CustomPainter {
       old.ink != ink ||
       old.style != style ||
       old.textScaler != textScaler;
-}
-
-class _HatchPainter extends CustomPainter {
-  const _HatchPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = MapColors.shallowest);
-    final line = Paint()..color = MapColors.hatch;
-    for (var y = 0; y < size.height; y++) {
-      for (var x = 0; x < size.width; x++) {
-        if (onHatch(x, y)) {
-          canvas.drawRect(Rect.fromLTWH(x + 0.0, y + 0.0, 1, 1), line);
-        }
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_HatchPainter old) => false;
 }

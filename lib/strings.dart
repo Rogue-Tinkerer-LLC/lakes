@@ -120,9 +120,6 @@ String wideAccuracy(int accuracy, int radius) =>
     '$radius ft searched for the shallowest spot.';
 
 // The map.
-String dangerous(int feet) => 'Under $feet ft';
-String orLess(int feet) => '$feet ft or less';
-String orMore(int feet) => '$feet ft or more';
 
 /// For a tap. Either the survey missed the spot, or its ground is too high to
 /// be in the grid.

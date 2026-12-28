@@ -246,7 +246,7 @@ class _DepthMapState extends State<DepthMap>
     _painting = true;
     final bands = _bands;
     // The shades hold still under a finger.
-    final keepBands = backdrop || (_moving && bandStyle == BandStyle.near);
+    final keepBands = backdrop || (_moving);
     try {
       final painted = await MapPainter.of(_floor)
           .paint(frame, bands: bands, keepBands: keepBands);

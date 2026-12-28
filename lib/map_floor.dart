@@ -7,6 +7,12 @@ import 'lake.dart';
 /// reading, so a block that holds some of it counts as ground.
 const noReadingValue = 0xFFFF;
 
+final _lowest = Expando<int>();
+
+/// The value of the deepest place in the lake.
+int lowestValue(FloorGrid floor) =>
+    _lowest[floor] ??= floor.values.fold<int>(noReadingValue, min);
+
 /// The highest floor in each square block of [block] by [block] cells, as grid
 /// values, row by row. The window is counted in blocks from the northwest
 /// corner, and can reach past the grid.

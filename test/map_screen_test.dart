@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
@@ -272,14 +273,13 @@ void main() {
 
       expect(find.text('5 ft'), findsOneWidget);
       expect(find.text('Shallow: 4 ft within a 98 ft radius'), findsOneWidget);
-      expect(find.text('Under 3 ft'), findsOneWidget);
       expect(find.text('500 ft'), findsOneWidget);
       expect(
         tester.getSize(find.byKey(const ValueKey('scale bar'))).width,
         closeTo(500 / cellFt * 2, 0.01),
       );
       expect(find.text(strings.caution), findsOneWidget);
-      expect(tester.widget<MapLegend>(find.byType(MapLegend)).bands!.fromFt, 0);
+      expect(tester.widget<MapLegend>(find.byType(MapLegend)).bands, isNotNull);
     });
 
     testWidgets('follows the boat until dragged, and again when asked', (
@@ -410,7 +410,7 @@ void main() {
       await finger.up();
       await settle(tester);
       expect(bands(), isNot(before));
-      expect(bands().toFt, greaterThan(before.toFt));
+      expect(bands().near.to, greaterThan(before.near.to));
     });
 
     testWidgets('a pinch zooms smoothly, then comes to rest at a level', (
@@ -691,49 +691,58 @@ void main() {
   });
 
   group('the legend', () {
-    test('leaves out numbers that would run together', () {
-      expect(LegendPainter.labeledEdges(6, 40, 30), [0, 1, 2, 3, 4, 5, 6]);
-      expect(LegendPainter.labeledEdges(6, 40, 40), [0, 2, 4, 6]);
-      expect(LegendPainter.labeledEdges(7, 20, 50), [0, 3, 6]);
-    });
+    LegendPainter legend(DepthBands bands, double scale) => LegendPainter(
+      bands: bands,
+      ink: Colors.white,
+      style: const TextStyle(fontFamily: 'Roboto', fontSize: 13),
+      textScaler: TextScaler.linear(scale),
+    );
 
-    testWidgets('says that the bands at the ends go on', (tester) async {
-      Future<void> showBands(int shallowest, int deepest) => tester.pumpWidget(
-        MaterialApp(
-          home: MapLegend(
-            bands: DepthBands.covering(shallowest, deepest, BandStyle.near),
-          ),
-        ),
+    // The most bands there can be, with the widest numbers.
+    final most = DepthBands.covering(
+      near: (from: 101, to: 125),
+      view: (from: 0, to: 147),
+      deepest: 147,
+    );
+
+    test('has the number of every edge, down to the deepest water', () {
+      expect(most.count, DepthBands.most);
+      expect(
+        [for (final (text, _) in legend(most, 1).labelsIn(380)) text],
+        [
+          for (final feet in [0, 3, ...most.starts.skip(1)]) '$feet',
+          '147 ft',
+        ],
       );
-      await showBands(57, 58);
-      expect(find.text('55 ft or less'), findsOneWidget);
-      expect(find.text('60 ft or more'), findsOneWidget);
-
-      // Nothing is shallower than 0.
-      await showBands(0, 9);
-      expect(find.textContaining('or less'), findsNothing);
-      expect(find.textContaining('or more'), findsOneWidget);
     });
 
-    test('has room between the numbers on a 360 px phone', () {
-      for (final style in BandStyle.values) {
-        for (var deepest = 0; deepest <= 147; deepest++) {
-          final painter = LegendPainter(
-            bands: DepthBands.covering(0, deepest, style),
-            ink: Colors.white,
-            style: const TextStyle(fontFamily: 'Roboto', fontSize: 13),
-            textScaler: TextScaler.noScaling,
+    for (final width in [320.0, 360.0, 412.0]) {
+      for (final scale in [1.0, 1.3, 1.5]) {
+        test('has room for them at width $width and scale $scale', () {
+          final painter = legend(most, scale);
+          // What the margins leave.
+          final bar = width - 32;
+          final height = LegendPainter.heightFor(
+            bar,
+            painter.style,
+            painter.textScaler,
           );
-          // What the hatch and the margins leave.
-          final spans = painter.labelSpans(224);
-          expect(spans.length, greaterThan(2));
-          for (var i = 1; i < spans.length; i++) {
-            expect(spans[i].$1 - spans[i - 1].$2, greaterThan(4));
+          final rects = [for (final (_, rect) in painter.labelsIn(bar)) rect];
+          for (final (i, rect) in rects.indexed) {
+            expect(rect.left, greaterThanOrEqualTo(0));
+            expect(rect.right, lessThanOrEqualTo(bar + 0.01));
+            expect(rect.bottom, lessThanOrEqualTo(height + 0.01));
+            for (final other in rects.skip(i + 1)) {
+              final apart = max(
+                other.left - rect.right,
+                max(rect.left - other.right, 0),
+              );
+              expect(other.top == rect.top && apart < 1.9, isFalse);
+            }
           }
-          expect(spans.last.$2, lessThanOrEqualTo(224));
-        }
+        });
       }
-    });
+    }
   });
 
   for (final width in [320.0, 360.0, 412.0]) {

@@ -368,7 +368,7 @@ class _DepthScreenState extends State<DepthScreen> {
         MediaQuery.viewPaddingOf(context).vertical -
         text.scale(_besideMap);
     // The legend, which grows with the text, is part of it.
-    return min(max(room, 120 + text.scale(60)), screen * 0.4);
+    return min(max(room, 120 + text.scale(70)), screen * 0.4);
   }
 
   @override

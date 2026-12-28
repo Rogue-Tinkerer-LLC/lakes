@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'map_bands.dart';
+
 /// The map's own colors. All of them are told apart by brightness alone.
 class MapColors {
   const MapColors({required this.ground, required this.shore});
@@ -33,22 +35,50 @@ class MapColors {
   /// The line where the water ends.
   final Color shore;
 
-  static Color band(int band, int count) =>
-      Color.lerp(shallowest, deepest, band / (count - 1))!;
+  /// The least contrast between two bands that meet.
+  static const _step = 1.245;
 
-  /// The line where [band] meets the one before it: the end of the ramp that
-  /// stands out more from both.
-  static Color edge(int band, int count) {
-    double contrast(Color line) => [
-      band - 1,
-      band,
-    ].map((band) => _contrast(line, MapColors.band(band, count))).reduce(min);
-    return contrast(deepest) > contrast(shallowest) ? deepest : shallowest;
+  /// A shade for each band, from [shallowest] to [deepest], each darker than
+  /// the one before. The bands are only [_step] apart, but for the fine ones,
+  /// which get all of the contrast that is left. The first shades are the same
+  /// for any bands.
+  static List<Color> shadesOf(DepthBands bands) {
+    final last = bands.count - 1;
+    final (:from, :to) = bands.fine;
+    bool isFine(int band) => to > from
+        ? band > from && band <= to
+        // Without fine bands, what is left goes to all but the first two.
+        : band > 2;
+    final wide = [
+      for (var band = 1; band <= last; band++)
+        if (isFine(band)) band,
+    ].length;
+    final all = log(_level(shallowest) / _level(deepest));
+    final fine = wide == 0 ? 0 : (all - (last - wide) * log(_step)) / wide;
+    var down = 0.0;
+    return [
+      shallowest,
+      for (var band = 1; band <= last; band++)
+        _atLevel(
+          _level(shallowest) / exp(down += isFine(band) ? fine : log(_step)),
+        ),
+    ];
   }
 
-  static double _contrast(Color a, Color b) {
-    final (x, y) = (a.computeLuminance() + 0.05, b.computeLuminance() + 0.05);
-    return max(x, y) / min(x, y);
+  /// What contrast is a ratio of.
+  static double _level(Color color) => color.computeLuminance() + 0.05;
+
+  static Color _atLevel(double level) {
+    var (light, dark) = (0.0, 1.0);
+    for (var i = 0; i < 20; i++) {
+      final middle = (light + dark) / 2;
+      if (_level(Color.lerp(shallowest, deepest, middle)!) > level) {
+        light = middle;
+      } else {
+        dark = middle;
+      }
+    }
+    return Color.lerp(shallowest, deepest, dark)!;
   }
 }
 

@@ -123,9 +123,7 @@ void main() {
     );
   });
 
-  test('the map text quotes the key and its limit as the map shows them', () {
-    expect(strings.helpMapShades, contains('"${strings.orLess(54)}"'));
-    expect(strings.helpMapShades, contains('"${strings.orMore(60)}"'));
+  test('the map text names the same limit as the map', () {
     expect(strings.helpMapMarks, contains('under $dangerousFt ft'));
   });
 

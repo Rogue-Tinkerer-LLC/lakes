@@ -2,157 +2,167 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sonar/map_bands.dart';
 
 void main() {
-  const wide = BandStyle.wide;
+  const deepest = 147;
 
-  test('there are 6 to 10 bands, on round numbers, for any depths', () {
-    for (var shallowest = 0; shallowest <= 147; shallowest++) {
-      for (var deepest = shallowest; deepest <= 147; deepest++) {
-        final bands = DepthBands.covering(shallowest, deepest, wide);
-        final reason = '$shallowest to $deepest: $bands';
-        expect(bands.count, inInclusiveRange(6, 10), reason: reason);
-        expect([1, 2, 5, 10, 20], contains(bands.step), reason: reason);
-        expect(bands.fromFt % bands.step, 0, reason: reason);
-        expect(bands.fromFt, lessThanOrEqualTo(shallowest), reason: reason);
-        expect(bands.toFt, greaterThan(deepest), reason: reason);
-        expect(bands.bandOf(shallowest), 0, reason: reason);
-        expect(bands.bandOf(deepest), lessThan(bands.count), reason: reason);
+  DepthBands covering(int from, int to, [int? shallowest, int? lowest]) =>
+      DepthBands.covering(
+        near: (from: from, to: to),
+        view: (from: shallowest ?? from, to: lowest ?? to),
+        deepest: deepest,
+      );
+
+  void expectSound(DepthBands bands, String reason) {
+    expect(bands.count, lessThanOrEqualTo(DepthBands.most), reason: reason);
+    // Water under 10 ft looks the same in every view.
+    expect(bands.starts.take(3), [0, 6, 10], reason: reason);
+    for (var i = 1; i < bands.count; i++) {
+      expect(
+        bands.starts[i],
+        greaterThan(bands.starts[i - 1]),
+        reason: '$reason: $bands',
+      );
+    }
+    expect(bands.starts.last, lessThanOrEqualTo(bands.deepest));
+  }
+
+  for (final (near, view, text) in [
+    // A flat floor, with a bank in view and without.
+    ((57, 58), (3, 61), '0, 6, 10, 20, 30, 40, 56, 57, 58, 59, 60 to 147 ft'),
+    ((57, 58), (50, 61), '0, 6, 10, 56, 57, 58, 59, 60 to 147 ft'),
+    // A bank from the shore down.
+    ((0, 58), (0, 58), '0, 6, 10, 20, 30, 40, 50, 60 to 147 ft'),
+    // A steep place in deep water.
+    (
+      (84, 107),
+      (0, 112),
+      '0, 6, 10, 30, 60, 80, 85, 90, 95, 100, 105, 110 to 147 ft',
+    ),
+    // All of the lake.
+    ((0, 147), (0, 147), '0, 6, 10, 30, 60, 90, 120 to 147 ft'),
+    // Shallow all around.
+    ((2, 8), (0, 35), '0, 6, 10, 20, 30 to 147 ft'),
+  ]) {
+    test('$near in the middle of $view gives $text', () {
+      expect('${covering(near.$1, near.$2, view.$1, view.$2)}', text);
+    });
+  }
+
+  test('there is a band for any depths, and none too many', () {
+    for (var from = 0; from <= deepest; from += 3) {
+      for (var to = from; to <= deepest; to++) {
+        for (final (shallowest, lowest) in [
+          (from, to),
+          (0, to),
+          (from, deepest),
+          (0, deepest),
+        ]) {
+          expectSound(
+            covering(from, to, shallowest, lowest),
+            '$from to $to in $shallowest to $lowest',
+          );
+        }
       }
     }
   });
 
-  for (final (shallowest, deepest, text) in [
-    (12, 12, '12 to 18 ft by 1'),
-    (0, 9, '0 to 10 ft by 1'),
-    (0, 10, '0 to 12 ft by 2'),
-    (23, 41, '22 to 42 ft by 2'),
-    (0, 58, '0 to 60 ft by 10'),
-    (0, 147, '0 to 160 ft by 20'),
-  ]) {
-    test('$shallowest to $deepest ft gives $text', () {
-      expect('${DepthBands.covering(shallowest, deepest, wide)}', text);
-    });
-  }
+  test('a lake of any depth has bands', () {
+    for (var deepest = 0; deepest <= 40; deepest++) {
+      for (var from = 0; from <= deepest; from++) {
+        final bands = DepthBands.covering(
+          near: (from: from, to: deepest),
+          view: (from: 0, to: deepest),
+          deepest: deepest,
+        );
+        expect(bands.starts.first, 0);
+        expect(bands.count, lessThanOrEqualTo(DepthBands.most));
+      }
+    }
+  });
+
+  test('the last band is not of the deepest foot alone', () {
+    final bands = DepthBands.covering(
+      near: (from: 84, to: 107),
+      view: (from: 0, to: 110),
+      deepest: 110,
+    );
+    expect(bands.starts.last, 105);
+    expect(bands.bandOf(110), bands.count - 1);
+  });
 
   test('an edge belongs to the deeper band', () {
-    final bands = DepthBands.covering(0, 58, wide);
-    expect(bands.bandOf(9), 0);
-    expect(bands.bandOf(10), 1);
+    final bands = covering(57, 58, 3, 61);
+    expect(bands.bandOf(0), 0);
+    expect(bands.bandOf(5), 0);
+    expect(bands.bandOf(6), 1);
+    expect(bands.bandOf(9), 1);
+    expect(bands.bandOf(10), 2);
+    expect(bands.bandOf(57), 7);
+    expect(bands.bandOf(147), 10);
   });
 
   group('the next view', () {
-    test('never has a depth outside of the bands', () {
-      var bands = DepthBands.covering(0, 9, wide);
+    DepthBands next(DepthBands bands, int from, int to) => bands.next(
+      near: (from: from, to: to),
+      view: (from: from, to: to),
+      deepest: deepest,
+    );
+
+    test('grows at once, and settles', () {
+      var bands = covering(0, 9);
       for (var i = 0; i < 5000; i++) {
-        final shallowest = i * 37 % 120;
-        final deepest = shallowest + i * 53 % 28;
-        bands = bands.next(shallowest, deepest);
-        expect(bands.fromFt, lessThanOrEqualTo(shallowest));
-        expect(bands.toFt, greaterThan(deepest));
-        expect(bands.count, inInclusiveRange(6, 10));
-        expect(bands.next(shallowest, deepest), bands, reason: 'settled');
+        final from = i * 37 % 120;
+        final to = from + i * 53 % 28;
+        bands = next(bands, from, to);
+        expectSound(bands, '$from to $to');
+        expect(bands.near.from, lessThanOrEqualTo(from));
+        expect(bands.near.to, greaterThanOrEqualTo(to));
+        expect(next(bands, from, to), bands, reason: 'settled');
       }
     });
 
     test('does not flip the bands as a boat goes back and forth', () {
       // Any pair of views a foot apart at either end or both.
-      for (var shallowest = 1; shallowest < 100; shallowest++) {
-        for (var deepest = shallowest; deepest < 147; deepest++) {
+      for (var from = 1; from < 100; from += 2) {
+        for (var to = from; to < 146; to++) {
           for (final (top, bottom) in [(1, 0), (0, 1), (1, 1), (-1, 1)]) {
-            var bands = DepthBands.covering(shallowest, deepest, wide);
-            bands = bands.next(shallowest + top, deepest + bottom);
-            bands = bands.next(shallowest, deepest);
-            final settled = bands;
-            for (var i = 0; i < 3; i++) {
-              bands = bands.next(shallowest + top, deepest + bottom);
-              expect(bands, settled, reason: '$shallowest to $deepest');
-              bands = bands.next(shallowest, deepest);
-              expect(bands, settled, reason: '$shallowest to $deepest');
-            }
+            final settled = next(
+              next(covering(from, to), from + top, to + bottom),
+              from,
+              to,
+            );
+            final there = next(settled, from + top, to + bottom);
+            expect(there, settled, reason: '$from to $to');
+            expect(next(there, from, to), settled);
           }
         }
       }
     });
 
     test('gets finer bands once they fit with room to spare', () {
-      final deep = DepthBands.covering(0, 50, wide);
-      expect(deep.step, 10);
-      expect(deep.next(0, 45).step, 10);
-      expect(deep.next(0, 39).step, 5);
-    });
-  });
-
-  group('fine bands', () {
-    const fine = BandStyle.fine;
-
-    test('are 10 to 16 for any depths', () {
-      for (var shallowest = 0; shallowest <= 147; shallowest++) {
-        for (var deepest = shallowest; deepest <= 147; deepest++) {
-          final bands = DepthBands.covering(shallowest, deepest, fine);
-          expect(bands.count, inInclusiveRange(10, 16), reason: '$bands');
-          expect(bands.fromFt, lessThanOrEqualTo(shallowest));
-          expect(bands.toFt, greaterThan(deepest));
-        }
-      }
-      expect('${DepthBands.covering(0, 69, fine)}', '0 to 70 ft by 5');
+      final bands = covering(50, 60);
+      expect(next(bands, 51, 59), bands);
+      expect(next(bands, 57, 58).starts, containsAllInOrder([57, 58, 59]));
     });
 
-    test('do not flip as a boat goes back and forth', () {
-      for (var shallowest = 1; shallowest < 100; shallowest++) {
-        for (var deepest = shallowest; deepest < 147; deepest++) {
-          for (final (top, bottom) in [(1, 0), (0, 1), (1, 1), (-1, 1)]) {
-            final settled = DepthBands.covering(shallowest, deepest, fine)
-                .next(shallowest + top, deepest + bottom)
-                .next(shallowest, deepest);
-            final there = settled.next(shallowest + top, deepest + bottom);
-            expect(there, settled, reason: '$shallowest to $deepest');
-            expect(there.next(shallowest, deepest), settled);
-          }
-        }
-      }
-    });
-  });
-
-  group('bands for the depths near the middle', () {
-    const near = BandStyle.near;
-
-    test('are 6 to 10, down to 1 ft each', () {
-      for (var shallowest = 0; shallowest <= 147; shallowest++) {
-        for (var deepest = shallowest; deepest <= 147; deepest++) {
-          final bands = DepthBands.covering(shallowest, deepest, near);
-          expect(bands.count, inInclusiveRange(6, 10), reason: '$bands');
-          expect(bands.fromFt, lessThanOrEqualTo(shallowest));
-          expect(bands.toFt, greaterThan(deepest));
-        }
-      }
+    test('keeps the fine bands with no water near the middle', () {
+      final bands = covering(57, 58);
+      final then = bands.next(
+        near: null,
+        view: (from: 0, to: 20),
+        deepest: deepest,
+      );
+      expect(then.near, bands.near);
+      expect(then.starts, containsAllInOrder([10, 20, 57, 58]));
     });
 
-    test('leave room for a hump and a hole on a flat floor', () {
-      expect('${DepthBands.covering(57, 58, near)}', '55 to 61 ft by 1');
-      expect('${DepthBands.covering(1, 1, near)}', '0 to 6 ft by 1');
-    });
-
-    test('hold everything past their ends in the first and the last', () {
-      final bands = DepthBands.covering(57, 58, near);
-      expect(bands.bandOf(3), 0);
-      expect(bands.bandOf(55), 0);
-      expect(bands.bandOf(56), 1);
-      expect(bands.bandOf(60), 5);
-      expect(bands.bandOf(140), 5);
-    });
-
-    test('do not flip as a boat goes back and forth', () {
-      for (var shallowest = 1; shallowest < 100; shallowest++) {
-        for (var deepest = shallowest; deepest < 147; deepest++) {
-          for (final (top, bottom) in [(1, 0), (0, 1), (1, 1), (-1, 1)]) {
-            final settled = DepthBands.covering(shallowest, deepest, near)
-                .next(shallowest + top, deepest + bottom)
-                .next(shallowest, deepest);
-            final there = settled.next(shallowest + top, deepest + bottom);
-            expect(there, settled, reason: '$shallowest to $deepest');
-            expect(there.next(shallowest, deepest), settled);
-          }
-        }
-      }
+    test('ends at the deepest water after the level falls', () {
+      final then = covering(90, 140).next(
+        near: (from: 90, to: 135),
+        view: (from: 90, to: 135),
+        deepest: 135,
+      );
+      expect(then.starts.last, lessThanOrEqualTo(135));
+      expect(then.deepest, 135);
     });
   });
 }

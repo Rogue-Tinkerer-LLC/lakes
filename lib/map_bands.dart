@@ -1,126 +1,167 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
+
 /// Water shallower than this is hatched.
 ///
 /// Provisional: a first guess to be tuned on the water.
 const dangerousFt = 3;
 
-const _steps = [1, 2, 5, 10, 20];
+/// Whole-foot depths, both ends included.
+typedef DepthRange = ({int from, int to});
 
-/// How many bands a view is divided in.
-enum BandStyle {
-  /// For the depths near the middle of the view. The first band also holds
-  /// everything shallower, and the last everything deeper.
-  near(6, 10),
-
-  /// For all of the depths in view.
-  wide(6, 10),
-
-  /// Like [wide], with a line at each edge, since the shades are closer to each other.
-  fine(10, 16);
-
-  const BandStyle(this.least, this.most);
-
-  final int least;
-  final int most;
-}
-
-const _style = String.fromEnvironment('MAP_BANDS');
-const bandStyle = _style == 'fine'
-    ? BandStyle.fine
-    : _style == 'wide'
-    ? BandStyle.wide
-    : BandStyle.near;
-
-/// How the map's shades divide the depths in view: [count] bands, each [step]
-/// feet deep, from the lightest at the shallowest.
+/// How the map's shades divide all of the lake's depths.
+///
+/// Up to 10 ft the bands are the same in every view, so that shallow water
+/// always looks the same. Past that they are fine for the depths near the
+/// middle of the view, and coarse for the others in it.
 class DepthBands {
-  const DepthBands({
-    required this.step,
-    required this.first,
-    required this.count,
-    this.style = bandStyle,
+  const DepthBands._({
+    required this.starts,
+    required this.fine,
+    required this.deepest,
+    required this.near,
+    required this.view,
   });
 
-  /// The finest bands that cover whole-foot depths from [shallowest] to
-  /// [deepest]. A flat floor gets spare bands, so that it looks flat. They are
-  /// at the deep end, or for [BandStyle.near] at both, so that a hump or a hole
-  /// farther off shows.
-  factory DepthBands.covering(
-    int shallowest,
-    int deepest, [
-    BandStyle style = bandStyle,
-  ]) {
-    final step = _steps.firstWhere(
-      (step) => _spanned(step, shallowest, deepest) <= style.most,
-      orElse: () => _steps.last,
-    );
-    final spanned = _spanned(step, shallowest, deepest);
-    final spare = max(style.least - spanned, 0);
-    final above = style == BandStyle.near ? (spare + 1) ~/ 2 : 0;
-    return DepthBands(
-      step: step,
-      first: max(shallowest ~/ step - above, 0),
-      count: max(spanned, style.least),
-      style: style,
+  /// The bands for the depths [near] the middle and in all of the [view], out
+  /// of water that is [deepest] feet at most.
+  factory DepthBands.covering({
+    required DepthRange near,
+    required DepthRange view,
+    required int deepest,
+  }) {
+    // Where the fine bands start and end. Without any, all of it is coarse.
+    final (fine, to) = _fineBands(near, deepest);
+    final from = fine.firstOrNull ?? _shallow.last;
+
+    /// The coarse bands up to the fine ones, where the last is [least] at the
+    /// least.
+    List<int> above(int step, int least) => [
+      if (from > _shallow.last) _shallow.last,
+      for (var at = step; at <= from - least; at += step)
+        if (at > _shallow.last && at > view.from) at,
+    ];
+    List<int> below(int step) => [
+      // A band of the deepest foot alone would only confuse.
+      if (to < deepest) to,
+      for (var at = step; at <= view.to && at < deepest; at += step)
+        if (at >= to + step ~/ 2) at,
+    ];
+    final left = most - _shallow.length + 1 - fine.length;
+    // No more than 5 beside fine ones, which need the contrast more.
+    final room = fine.isEmpty ? left : min(left, 5);
+    // Detail in the shallower water comes first.
+    final (shallower, deeper) = [
+      for (final up in _coarseSteps)
+        for (final least in [up ~/ 2, up])
+          for (final down in _coarseSteps) (above(up, least), below(down)),
+    ].firstWhere((sides) => sides.$1.length + sides.$2.length <= room);
+    return DepthBands._(
+      starts: [
+        ..._shallow.take(_shallow.length - 1),
+        ...shallower,
+        ...fine,
+        ...deeper,
+      ],
+      fine: (
+        from: _shallow.length - 1 + shallower.length,
+        to: _shallow.length - 2 + shallower.length + fine.length,
+      ),
+      deepest: deepest,
+      near: near,
+      view: view,
     );
   }
 
-  /// How many bands of [step] feet it takes to hold these depths.
-  static int _spanned(int step, int shallowest, int deepest) =>
-      deepest ~/ step - shallowest ~/ step + 1;
+  /// Where the bands that never change start, and then all of the others. The
+  /// first one is hatched up to [dangerousFt].
+  static const _shallow = [0, 6, 10];
 
-  final int step;
+  /// More would leave too little contrast between two of them.
+  static const most = 12;
+  static const _fineSteps = [1, 2, 5, 10, 20, 30];
+  static const _coarseSteps = [10, 20, 30, 50, 1000];
 
-  /// How many steps down the first band starts.
-  final int first;
-  final int count;
-  final BandStyle style;
+  /// Where the bands for the depths near the middle start, and where the last
+  /// one ends: 4 to 6 of them, on round numbers. A flat floor gets spare ones on
+  /// both sides, so that a hump or a hole shows.
+  static (List<int>, int) _fineBands(DepthRange near, int deepest) {
+    final least = _shallow.last;
+    if (near.to < least) return (const [], least);
+    final shallowest = max(near.from, least);
+    int spanned(int step) => near.to ~/ step - shallowest ~/ step + 1;
+    final step = _fineSteps.firstWhere(
+      (step) => spanned(step) <= 6,
+      orElse: () => _fineSteps.last,
+    );
+    final spare = max(4 - spanned(step), 0);
+    final first = max(shallowest ~/ step - (spare + 1) ~/ 2, least ~/ step);
+    final end = first + spanned(step) + spare;
+    return (
+      [
+        for (var band = first; band < end; band++)
+          if (band == first || band * step < deepest) max(band * step, least),
+      ],
+      end * step,
+    );
+  }
 
-  int get fromFt => first * step;
-  int get toFt => (first + count) * step;
+  /// The shallowest depth of each band.
+  final List<int> starts;
+
+  /// The first and the last of the fine bands.
+  final DepthRange fine;
+
+  /// Where the last band ends.
+  final int deepest;
+
+  /// What the bands were made for.
+  final DepthRange near;
+  final DepthRange view;
+
+  int get count => starts.length;
 
   /// The band a whole-foot depth is in. An edge belongs to the deeper band, as
-  /// depths are rounded down. A depth past either end is in the last band there.
-  int bandOf(int depthFt) => (depthFt ~/ step - first).clamp(0, count - 1);
+  /// depths are rounded down.
+  int bandOf(int depthFt) => starts.lastIndexWhere((start) => start <= depthFt);
 
   /// The bands for a new view, given that this was the last one. They grow as
-  /// soon as a depth is outside them, but do not shrink for a small change, so
-  /// that a boat going back and forth does not change the shades each time.
-  DepthBands next(int shallowest, int deepest) {
-    final grown = shallowest >= fromFt && deepest < toFt
-        ? this
-        : DepthBands.covering(
-            min(shallowest, fromFt),
-            max(deepest, toFt - 1),
-            style,
-          );
-    return grown._isLoose(shallowest, deepest)
-        ? DepthBands.covering(shallowest, deepest, style)
-        : grown;
-  }
+  /// soon as a depth is outside of what they were made for, but do not shrink
+  /// for a small change, so that a boat going back and forth does not change
+  /// the shades each time. With no water [near] the middle, the last will do.
+  DepthBands next({
+    required DepthRange? near,
+    required DepthRange view,
+    required int deepest,
+  }) => DepthBands.covering(
+    near: near == null
+        ? this.near
+        : _hold(this.near, near, max(2, (this.near.to - this.near.from) ~/ 5)),
+    view: _hold(this.view, view, 10),
+    deepest: deepest,
+  );
 
-  /// Whether more than two bands are spare past the least there can be, or a
-  /// finer step would now fit with two bands to spare.
-  bool _isLoose(int shallowest, int deepest) {
-    if (count > max(_spanned(step, shallowest, deepest), style.least) + 2) {
-      return true;
-    }
-    final finer = _steps.indexOf(step) - 1;
-    return finer >= 0 &&
-        _spanned(_steps[finer], shallowest, deepest) <= style.most - 2;
-  }
+  static DepthRange _hold(DepthRange was, DepthRange now, int slack) => (
+    from: now.from < was.from || now.from > was.from + slack
+        ? now.from
+        : was.from,
+    to: now.to > was.to || now.to < was.to - slack ? now.to : was.to,
+  );
 
   @override
   bool operator ==(Object other) =>
       other is DepthBands &&
-      other.step == step &&
-      other.first == first &&
-      other.count == count;
+      listEquals(other.starts, starts) &&
+      other.fine == fine &&
+      other.deepest == deepest &&
+      other.near == near &&
+      other.view == view;
 
   @override
-  int get hashCode => Object.hash(step, first, count);
+  int get hashCode =>
+      Object.hash(Object.hashAll(starts), fine, deepest, near, view);
 
   @override
-  String toString() => '$fromFt to $toFt ft by $step';
+  String toString() => '${starts.join(', ')} to $deepest ft';
 }

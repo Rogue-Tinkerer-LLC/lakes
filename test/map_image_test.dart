@@ -10,6 +10,12 @@ import 'package:sonar/map_image.dart';
 import 'fixtures.dart';
 
 void main() {
+  DepthBands made(int from, int to) => DepthBands.covering(
+    near: (from: from, to: to),
+    view: (from: from, to: to),
+    deepest: 147,
+  );
+
   const level = 4861.7;
 
   /// Grid values for these depths under [level].
@@ -23,8 +29,8 @@ void main() {
   );
 
   /// As a pixel can hold it.
-  Color band(int band, int count) =>
-      Color(MapColors.band(band, count).toARGB32());
+  Color shadeAt(int depthFt, DepthBands bands) =>
+      Color(MapColors.shadesOf(bands)[bands.bandOf(depthFt)].toARGB32());
 
   /// The cells of one row, each 8 px wide, at the middle of its second px row.
   ({List<Color> Function(int cell) cell, DepthBands? bands}) paint(
@@ -42,7 +48,7 @@ void main() {
       colors: colors,
     );
     final floor = lakeOf([row, row, row]).floor;
-    final painted = paintCells(floor, null, frame, style: BandStyle.wide);
+    final painted = paintCells(floor, null, frame);
     return (
       cell: (cell) => [
         for (var y = 0; y < 8; y++)
@@ -78,7 +84,7 @@ void main() {
       expect(painted.cell(1).toSet(), {colors.ground, colors.shore});
       expect(painted.cell(2), isNot(contains(colors.ground)));
       // The hatch and the light theme's shoreline are both black.
-      expect(painted.cell(2).toSet(), {band(0, 6), MapColors.hatch});
+      expect(painted.cell(2).toSet(), {MapColors.shallowest, MapColors.hatch});
       expect(painted.cell(3).toSet(), {colors.ground, colors.shore});
       expect(painted.cell(4).toSet(), {colors.ground});
       expect(painted.cell(5).toSet(), {colors.ground});
@@ -87,10 +93,12 @@ void main() {
 
   test('a band edge is rounded down, as the depth is', () {
     final painted = paint([value(9.9), value(10), value(58), value(4)]);
-    expect('${painted.bands}', '0 to 60 ft by 10');
-    expect(painted.cell(0).toSet(), {band(0, 6)});
-    expect(painted.cell(1).toSet(), {band(1, 6)});
-    expect(painted.cell(2).toSet(), {band(5, 6)});
+    final bands = painted.bands!;
+    expect('$bands', '0, 6, 10, 20, 30, 40, 50 to 58 ft');
+    expect(painted.cell(0).toSet(), {shadeAt(9, bands)});
+    expect(painted.cell(1).toSet(), {shadeAt(10, bands)});
+    expect(shadeAt(9, bands), isNot(shadeAt(10, bands)));
+    expect(painted.cell(2).toSet(), {shadeAt(58, bands)});
   });
 
   test('every value is in the band of the depth the app gives it', () {
@@ -106,32 +114,67 @@ void main() {
       }
       final bands = painted.bands!;
       expect(colors, {
-        band(bands.bandOf(depth.feet), bands.count),
+        shadeAt(depth.feet, bands),
         if (depth.feet < 3) MapColors.hatch,
       }, reason: '$value');
     }
   });
 
-  test('each shade is darker than the one before by a clear step', () {
-    for (
-      var count = BandStyle.wide.least;
-      count <= BandStyle.wide.most;
-      count++
-    ) {
-      for (var i = 1; i < count; i++) {
-        final [light, dark] = [
-          for (final i in [i - 1, i]) band(i, count).computeLuminance() + 0.05,
-        ];
-        expect(light / dark, greaterThan(1.2));
+  group('the shades', () {
+    double contrast(Color light, Color dark) =>
+        (light.computeLuminance() + 0.05) / (dark.computeLuminance() + 0.05);
+
+    /// As the screen can show them.
+    List<Color> shadesFor(int from, int to, int shallowest, int lowest) => [
+      for (final shade in MapColors.shadesOf(
+        DepthBands.covering(
+          near: (from: from, to: to),
+          view: (from: shallowest, to: lowest),
+          deepest: 147,
+        ),
+      ))
+        Color(shade.toARGB32()),
+    ];
+
+    test('are each darker than the one before by a clear step', () {
+      for (var from = 0; from <= 147; from += 3) {
+        for (var to = from; to <= 147; to += 2) {
+          for (final (shallowest, lowest) in [(from, to), (0, to), (0, 147)]) {
+            final shades = shadesFor(from, to, shallowest, lowest);
+            for (var i = 1; i < shades.length; i++) {
+              expect(
+                contrast(shades[i - 1], shades[i]),
+                greaterThan(1.23),
+                reason: '$i for $from to $to in $shallowest to $lowest',
+              );
+            }
+          }
+        }
       }
-    }
+    });
+
+    test('are the same under 10 ft for any view, and end at the darkest', () {
+      final shades = shadesFor(57, 58, 3, 61);
+      expect(shades.first, MapColors.shallowest);
+      expect(shades.last, MapColors.deepest);
+      expect(shadesFor(0, 147, 0, 147).take(3), shades.take(3));
+      expect(shadesFor(2, 8, 0, 9).take(2), shades.take(2));
+    });
+
+    test('are farther apart for the fine bands', () {
+      final shades = shadesFor(57, 58, 3, 61);
+      // 56 to 59 ft, a foot each.
+      for (final i in [7, 8, 9]) {
+        expect(contrast(shades[i - 1], shades[i]), greaterThan(1.35));
+      }
+    });
   });
 
   test('the bands stay when there is no water in view', () {
     final floor = lakeOf([
       [null, null],
     ]).floor;
-    final were = DepthBands.covering(3, 20);
+    final were = made(3, 20);
     final painted = paintCells(floor, null, (
       zoom: 0,
       left: 0,
@@ -160,74 +203,13 @@ void main() {
       height: 2,
       levelFt: level,
       colors: MapColors.dark,
-    ), style: BandStyle.wide);
-    expect(painted.bands!.fromFt, 0);
+    ));
     // The other three are deep. This one is hatched, or the lightest.
     expect(
       color(painted.pixels[3]),
-      anyOf(MapColors.hatch, band(0, painted.bands!.count)),
+      anyOf(MapColors.hatch, MapColors.shallowest),
     );
-    expect(
-      color(painted.pixels[0]),
-      band(painted.bands!.bandOf(30), painted.bands!.count),
-    );
-  });
-
-  group('fine bands', () {
-    // Two levels, 8 px to a cell: 52 ft, then 57 ft, and 1 ft to widen them.
-    ({List<Color> row, DepthBands bands}) paintTwoLevels(BandStyle style) {
-      final row = [value(52), value(52), value(57), value(57), value(1)];
-      final painted = paintCells(lakeOf([row, row, row]).floor, null, (
-        zoom: 3,
-        left: 0,
-        top: 8,
-        width: 40,
-        height: 8,
-        levelFt: level,
-        colors: MapColors.dark,
-      ), style: style);
-      return (
-        row: [for (var x = 0; x < 32; x++) color(painted.pixels[4 * 40 + x])],
-        bands: painted.bands!,
-      );
-    }
-
-    test('have a line of one pixel where two meet, and none inside', () {
-      final (:row, :bands) = paintTwoLevels(BandStyle.fine);
-      expect('$bands', '0 to 60 ft by 5');
-      final line = Color(MapColors.edge(11, 12).toARGB32());
-      expect(row.sublist(0, 16).toSet(), {band(10, 12)});
-      expect(row[16], line);
-      expect(row.sublist(17, 31).toSet(), {band(11, 12)});
-    });
-
-    test('are the only ones with a line', () {
-      final (:row, :bands) = paintTwoLevels(BandStyle.wide);
-      expect('$bands', '0 to 60 ft by 10');
-      expect(row.toSet(), {band(5, 6)});
-    });
-
-    test('have lines that stand out from both sides', () {
-      double contrast(Color a, Color b) {
-        final (x, y) = (
-          a.computeLuminance() + 0.05,
-          b.computeLuminance() + 0.05,
-        );
-        return x > y ? x / y : y / x;
-      }
-
-      for (var count = 10; count <= 16; count++) {
-        for (var i = 1; i < count; i++) {
-          final line = MapColors.edge(i, count);
-          expect(contrast(line, band(i - 1, count)), greaterThan(2.9));
-          expect(contrast(line, band(i, count)), greaterThan(2.9));
-          expect(
-            contrast(band(i - 1, count), band(i, count)),
-            greaterThan(1.13),
-          );
-        }
-      }
-    });
+    expect(color(painted.pixels[0]), shadeAt(30, painted.bands!));
   });
 
   group('bands for the depths near the middle', () {
@@ -259,7 +241,6 @@ void main() {
         ),
         were: were,
         keepBands: keepBands,
-        style: BandStyle.near,
       );
     }
 
@@ -267,18 +248,21 @@ void main() {
       for (var x = 0; x < 200; x++) color(painted.pixels[50 * 200 + x]),
     ];
 
-    test('leave out the bank past a fifth of the width', () {
-      final painted = paintBank();
-      expect('${painted.bands}', '54 to 60 ft by 1');
-      final row = middleRow(painted);
-      expect(row[10], band(0, 6));
-      expect(row[39], band(0, 6));
-      expect(row[100], band(3, 6));
-      expect(row[145], band(2, 6));
-    });
+    test(
+      'are fine there, and coarse for the bank past a fifth of the width',
+      () {
+        final painted = paintBank();
+        final bands = painted.bands!;
+        expect('$bands', '0, 6, 10, 20, 30, 40, 50, 55, 56 to 57 ft');
+        final row = middleRow(painted);
+        for (final (col, depth) in [(8, 8), (25, 25), (100, 57), (145, 56)]) {
+          expect(row[col], shadeAt(depth, bands), reason: '$col');
+        }
+      },
+    );
 
     test('stay as they were when told to, as under a finger', () {
-      final were = DepthBands.covering(10, 20, BandStyle.near);
+      final were = made(10, 20);
       expect(paintBank(were: were, keepBands: true).bands, were);
       expect(paintBank(were: were).bands, isNot(were));
     });
@@ -296,16 +280,10 @@ void main() {
         levelFt: level,
         colors: MapColors.dark,
       );
-      final were = DepthBands.covering(3, 20, BandStyle.near);
-      expect(
-        paintCells(floor, null, frame, were: were, style: BandStyle.near).bands,
-        were,
-      );
+      final were = made(3, 20);
+      expect(paintCells(floor, null, frame, were: were).bands!.near, were.near);
       // For want of anything better.
-      expect(
-        paintCells(floor, null, frame, style: BandStyle.near).bands!.bandOf(30),
-        inInclusiveRange(1, 4),
-      );
+      expect(paintCells(floor, null, frame).bands!.near, (from: 30, to: 30));
     });
   });
 }
