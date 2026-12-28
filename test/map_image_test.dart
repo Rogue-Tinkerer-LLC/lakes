@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -330,6 +331,32 @@ void main() {
         }
       },
     );
+
+    test('are for the floor beside a steep bank, and not for the bank', () {
+      // From dry at the west edge to 56 ft in 7 columns.
+      final row = [
+        for (var col = 0; col < 200; col++)
+          value(col < 75 ? 0 : min((col - 75) * 8, col < 108 ? 56 : 58) + 0.5),
+      ];
+      final painted = paintCells(
+        lakeOf([for (var i = 0; i < 100; i++) row]).floor,
+        null,
+        (
+          zoom: 0,
+          left: 0,
+          top: 0,
+          width: 200,
+          height: 100,
+          levelFt: level,
+          colors: MapColors.dark,
+        ),
+      );
+      final bands = painted.bands!;
+      expect(bands.near, (from: 56, to: 58));
+      expect(shadeAt(56, bands), isNot(shadeAt(58, bands)));
+      // The bank still has the bands of any other depths in view.
+      expect(bands.starts, containsAllInOrder([0, 6, 10, 20, 30, 40]));
+    });
 
     test('stay as they were when told to, as under a finger', () {
       final were = made(10, 20);

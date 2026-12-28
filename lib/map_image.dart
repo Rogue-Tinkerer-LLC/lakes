@@ -28,6 +28,13 @@ const _shorePx = 2;
 /// radius of a circle in its middle.
 const _nearShare = 0.16;
 
+/// Fine bands for more feet than this would hardly be finer than the coarse ones.
+/// Beside a steep bank, most of the water is a floor of nearly one depth, so
+/// then they are only for the middle of it: without the shallowest and the
+/// deepest fifth.
+const _mostNearFt = 40;
+const _nearTrim = 0.2;
+
 /// The pixels of a frame, as red, green, blue, and alpha bytes, and the bands
 /// they are shaded by.
 typedef PaintedCells = ({Uint32List pixels, DepthBands? bands});
@@ -79,11 +86,11 @@ PaintedCells paintCells(
   }
   final dryFrom = depths.length;
 
-  /// The shallowest and the deepest water within [radius] cells of the
-  /// middle.
-  DepthRange? range(double radius) {
-    var highest = -1;
-    var lowest = dryFrom;
+  /// The depths of the water within [radius] cells of the middle, without the
+  /// [trim] shallowest and the [trim] deepest part of it.
+  DepthRange? range(double radius, {double trim = 0}) {
+    final counts = Uint32List(dryFrom);
+    var water = 0;
     for (var row = 0; row < rows; row++) {
       final y = row + 0.5 - rows / 2;
       for (var col = 0; col < cols; col++) {
@@ -91,18 +98,32 @@ PaintedCells paintCells(
         if (value >= dryFrom) continue;
         final x = col + 0.5 - cols / 2;
         if (x * x + y * y > radius * radius) continue;
-        if (value > highest) highest = value;
-        if (value < lowest) lowest = value;
+        counts[value]++;
+        water++;
       }
     }
-    return highest < 0 ? null : (from: depths[highest], to: depths[lowest]);
+    if (water == 0) return null;
+    final out = (water * trim).floor();
+    var lowest = 0;
+    for (var left = out - counts[0]; left >= 0; left -= counts[lowest]) {
+      lowest++;
+    }
+    var highest = dryFrom - 1;
+    for (var left = out - counts[highest]; left >= 0; left -= counts[highest]) {
+      highest--;
+    }
+    return (from: depths[highest], to: depths[lowest]);
   }
 
   var bands = were;
   if (were == null || !keepBands) {
     final view = range(double.infinity);
     if (view != null) {
-      final near = range(frame.width / (1 << shift) * _nearShare);
+      final nearPx = frame.width / (1 << shift) * _nearShare;
+      final all = range(nearPx);
+      final near = all == null || all.to - all.from <= _mostNearFt
+          ? all
+          : range(nearPx, trim: _nearTrim);
       final deepest = depths[lowestValue(floor)];
       bands =
           were?.next(near: near, view: view, deepest: deepest) ??

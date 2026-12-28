@@ -171,7 +171,7 @@ class DepthBands {
   }) => DepthBands.covering(
     near: near == null
         ? this.near
-        : _hold(this.near, near, max(2, (this.near.to - this.near.from) ~/ 5)),
+        : _hold(this.near, near, max(4, (this.near.to - this.near.from) ~/ 3)),
     view: _hold(this.view, view, 10),
     deepest: deepest,
   );
