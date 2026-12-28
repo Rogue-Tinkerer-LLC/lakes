@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'height.dart';
+import 'level.dart';
 
 /// Everything known about one lake, from its bundled `lake.json` and grid.
 class Lake {
@@ -14,7 +14,6 @@ class Lake {
     required this.sourceUrl,
     required this.minLevelFt,
     required this.maxLevelFt,
-    required this.heights,
     required this.floor,
   });
 
@@ -35,7 +34,6 @@ class Lake {
       sourceUrl: source['url'] as String,
       minLevelFt: (level['min'] as num).toDouble(),
       maxLevelFt: (level['max'] as num).toDouble(),
-      heights: HeightConversion.fromJson(lake),
       floor: FloorGrid.decode(
         lake['grid'] as Map<String, Object?>,
         gzippedGrid,
@@ -57,7 +55,6 @@ class Lake {
   final String sourceUrl;
   final double minLevelFt;
   final double maxLevelFt;
-  final HeightConversion heights;
   final FloorGrid floor;
 }
 

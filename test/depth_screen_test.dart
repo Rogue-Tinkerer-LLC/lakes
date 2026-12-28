@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sonar/about_page.dart';
 import 'package:sonar/depth_screen.dart';
-import 'package:sonar/height.dart';
 import 'package:sonar/help_page.dart';
 import 'package:sonar/info_button.dart';
 import 'package:sonar/level.dart';
@@ -75,7 +74,6 @@ void main() {
     double? accuracyM = 1,
     double? speedMps,
     double? courseDeg,
-    Height? height,
   }) async {
     location.add(
       GotFix(
@@ -86,7 +84,6 @@ void main() {
           accuracyM: accuracyM,
           speedMps: speedMps,
           courseDeg: courseDeg,
-          height: height,
         ),
       ),
     );
@@ -1015,14 +1012,7 @@ void main() {
       await fixAt(tester, 0);
       expect(tester.takeException(), isNull);
       lookups.last.complete(SavedLevel(4861.7, LevelSource.usgs, noon));
-      await fixAt(
-        tester,
-        0,
-        accuracyM: 60,
-        speedMps: 8.94,
-        courseDeg: 274,
-        height: const Height.ellipsoidal(1463.27),
-      );
+      await fixAt(tester, 0, accuracyM: 60, speedMps: 8.94, courseDeg: 274);
       expect(tester.takeException(), isNull);
     });
   }

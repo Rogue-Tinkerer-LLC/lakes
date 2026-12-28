@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sonar/depth_screen.dart';
-import 'package:sonar/height.dart';
 import 'package:sonar/level.dart';
 import 'package:sonar/location.dart';
 import 'package:sonar/theme.dart';
@@ -65,17 +64,16 @@ void main() {
     );
   }
 
-  Future<void> fix(WidgetTester tester, {double? speedMps, double col = 0}) {
+  Future<void> fix(WidgetTester tester, {double? speedMps}) {
     location.add(
       GotFix(
         Fix(
           time: now,
           lat: latOf(0),
-          lon: lonOf(col),
+          lon: lonOf(0),
           accuracyM: 30,
           speedMps: speedMps,
           courseDeg: 225,
-          height: const Height.meanSeaLevel(1482.9),
         ),
       ),
     );
@@ -231,7 +229,6 @@ void main() {
             lon: lonOf(col),
             accuracyM: accuracyM,
             speedMps: speedMps,
-            height: const Height.meanSeaLevel(1482.9),
           ),
         );
 

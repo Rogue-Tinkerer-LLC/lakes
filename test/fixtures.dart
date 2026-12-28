@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:sonar/height.dart';
 import 'package:sonar/lake.dart';
+import 'package:sonar/level.dart';
 
 const north = 38.27;
 const west = -104.78;
@@ -37,14 +37,6 @@ String lakeJson({int rows = 1, int cols = 1, int format = 3}) => jsonEncode({
     },
   },
   'level_ft': {'min': 4751.7, 'max': 4898.7},
-  'ellipsoid_to_datum_ft': {
-    'c': 60.980,
-    'lon0': -104.78,
-    'lat0': 38.27,
-    'per_deg_lon': 14.551,
-    'per_deg_lat': -0.440,
-  },
-  'msl_to_datum_ft': -0.6,
 });
 
 /// The grid file for these raw values, where null is no data.

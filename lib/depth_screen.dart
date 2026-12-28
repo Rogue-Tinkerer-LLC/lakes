@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'about_page.dart';
 import 'format.dart';
 import 'heading.dart';
-import 'height.dart';
 import 'info_button.dart';
 import 'lake.dart';
 import 'level.dart';

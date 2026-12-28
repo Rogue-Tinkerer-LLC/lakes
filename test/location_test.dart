@@ -3,7 +3,6 @@ import 'dart:math';
 import 'package:flutter_rotation_sensor/flutter_rotation_sensor.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:sonar/height.dart';
 import 'package:sonar/level.dart';
 import 'package:sonar/location.dart';
 
@@ -11,7 +10,7 @@ import 'fixtures.dart';
 
 void main() {
   group('fixFromAndroid', () {
-    test('reads every field, with an ellipsoidal height', () {
+    test('reads every field, and ignores the height', () {
       final fix = fixFromAndroid({
         'time': noon.millisecondsSinceEpoch,
         'lat': 38.27,
@@ -27,9 +26,6 @@ void main() {
       expect(fix.lat, 38.27);
       expect(fix.lon, -104.78);
       expect(fix.accuracyM, 4);
-      expect(fix.height!.kind, HeightKind.ellipsoidal);
-      expect(fix.height!.metres, 1463.3);
-      expect(fix.heightAccuracyM, 6);
       expect(fix.speedMps, 9);
       expect(fix.courseDeg, 274);
     });
@@ -47,7 +43,6 @@ void main() {
       });
 
       expect(fix.accuracyM, isNull);
-      expect(fix.height, isNull);
       expect(fix.speedMps, isNull);
       expect(fix.courseDeg, isNull);
     });
@@ -73,14 +68,11 @@ void main() {
           hasSpeed: reported,
         );
 
-    test('reads every field, with a mean sea level height', () {
+    test('reads every field', () {
       final fix = fixFromApple(position(reported: true));
 
       expect(fix.time, noon);
       expect(fix.accuracyM, 4);
-      expect(fix.height!.kind, HeightKind.meanSeaLevel);
-      expect(fix.height!.metres, 1482);
-      expect(fix.heightAccuracyM, 6);
       expect(fix.speedMps, 9);
       expect(fix.courseDeg, 274);
     });
@@ -89,8 +81,6 @@ void main() {
       final fix = fixFromApple(position(reported: false));
 
       expect(fix.accuracyM, isNull);
-      expect(fix.height, isNull);
-      expect(fix.heightAccuracyM, isNull);
       expect(fix.speedMps, isNull);
       expect(fix.courseDeg, isNull);
     });
@@ -140,15 +130,16 @@ void main() {
     });
   });
 
-  test('parseFakeFix reads a position and an ellipsoidal height', () {
-    final fix = parseFakeFix('38.2700,-104.7800,1463.3', noon);
+  // The third number was a height once, and old commands still pass it.
+  for (final text in ['38.2700,-104.7800', '38.2700,-104.7800,1463.3']) {
+    test('parseFakeFix reads the position in "$text"', () {
+      final fix = parseFakeFix(text, noon);
 
-    expect(fix.time, noon);
-    expect(fix.lat, 38.27);
-    expect(fix.lon, -104.78);
-    expect(fix.height!.kind, HeightKind.ellipsoidal);
-    expect(fix.height!.metres, 1463.3);
-  });
+      expect(fix.time, noon);
+      expect(fix.lat, 38.27);
+      expect(fix.lon, -104.78);
+    });
+  }
 
   group('compassFromOrientation', () {
     double heading(Quaternion quaternion) => compassFromOrientation(

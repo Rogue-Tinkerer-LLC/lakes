@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:math';
 
-import 'height.dart';
-
+/// US survey feet per metre, the foot the survey's elevations are in.
+const feetPerMetre = 3937 / 1200;
 const feetPerMile = 5280;
 const mphPerMps = feetPerMetre * 3600 / feetPerMile;
 
@@ -21,8 +21,6 @@ class Fix {
     required this.lat,
     required this.lon,
     this.accuracyM,
-    this.height,
-    this.heightAccuracyM,
     this.speedMps,
     this.courseDeg,
   });
@@ -31,8 +29,6 @@ class Fix {
   final double lat;
   final double lon;
   final double? accuracyM;
-  final Height? height;
-  final double? heightAccuracyM;
   final double? speedMps;
 
   /// Direction of travel, clockwise from true north.
