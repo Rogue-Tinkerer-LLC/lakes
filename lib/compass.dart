@@ -44,7 +44,7 @@ class _CompassState extends State<Compass> {
       final double scale = clampDouble(
         MediaQuery.textScalerOf(context).scale(_textSize) / _textSize,
         1,
-        max(1, (constraints.maxWidth - 32) / (2 * _radius)),
+        max(1, (constraints.maxWidth - 32) / (2 * CompassPainter.radius)),
       );
       final colors = Theme.of(context).colorScheme;
       final style = DefaultTextStyle.of(context).style
@@ -97,16 +97,12 @@ class _CompassState extends State<Compass> {
 }
 
 const _textSize = 30.0;
-const _radius = 140.0;
 
 /// The rim to the inner edge of the band that holds the scale.
 const _band = 38.0;
 
-/// The mark above the rim.
-const _mark = 16.0;
-
 /// Less than half of the dial, so that a large one fits.
-const _height = _mark + 100;
+const _height = CompassPainter.rimTop + 100;
 
 class CompassPainter extends CustomPainter {
   const CompassPainter({
@@ -116,6 +112,15 @@ class CompassPainter extends CustomPainter {
     required this.faint,
     required this.style,
   });
+
+  static const radius = 140.0;
+
+  /// The room above the rim, for the mark that the dial turns under.
+  static const rimTop = 16.0;
+
+  /// North's arrowhead, and how far its letter is from the rim.
+  static const arrowLength = 15.0;
+  static const northFromRim = 27.0;
 
   final double? heading;
   final double scale;
@@ -128,11 +133,11 @@ class CompassPainter extends CustomPainter {
     canvas.clipRect(Offset.zero & size);
     canvas.translate(size.width / 2, 0);
     canvas.scale(scale);
-    const center = Offset(0, _mark + _radius);
+    const center = Offset(0, rimTop + radius);
 
     canvas.drawCircle(
       center,
-      _radius - _band / 2,
+      radius - _band / 2,
       Paint()
         ..color = ink.withValues(alpha: 0.1)
         ..style = PaintingStyle.stroke
@@ -142,15 +147,15 @@ class CompassPainter extends CustomPainter {
       ..color = faint
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5;
-    canvas.drawCircle(center, _radius, line);
-    canvas.drawCircle(center, _radius - _band, line);
+    canvas.drawCircle(center, radius, line);
+    canvas.drawCircle(center, radius - _band, line);
 
     final heading = this.heading;
     if (heading == null) return;
 
     canvas.drawPath(
       Path()
-        ..moveTo(0, _mark - 1)
+        ..moveTo(0, rimTop - 1)
         ..lineTo(-8, 0)
         ..lineTo(8, 0)
         ..close(),
@@ -161,17 +166,21 @@ class CompassPainter extends CustomPainter {
       final angle = (degrees - heading) * pi / 180;
       Offset at(double fromRim, [double across = 0]) =>
           center +
-          Offset(sin(angle), -cos(angle)) * (_radius - fromRim) +
+          Offset(sin(angle), -cos(angle)) * (radius - fromRim) +
           Offset(cos(angle), sin(angle)) * across;
 
       if (degrees == 0) {
         // North alone has an arrowhead, so that it is not told by color.
-        final (tip, left, right) = (at(1), at(16, -11), at(16, 11));
+        final (tip, left, right) = (
+          at(1),
+          at(1 + arrowLength, -11),
+          at(1 + arrowLength, 11),
+        );
         canvas.drawPath(
           Path()..addPolygon([tip, left, right], true),
           Paint()..color = ink,
         );
-        _write(canvas, 'N', at(27), 18, FontWeight.w700);
+        _write(canvas, 'N', at(northFromRim), 18, FontWeight.w700);
         continue;
       }
       final (length, width) = switch (degrees) {

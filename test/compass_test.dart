@@ -1,3 +1,6 @@
+import 'dart:math';
+import 'dart:ui' as ui;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sonar/compass.dart';
@@ -115,6 +118,97 @@ void main() {
 
     await show(tester, null);
     expect(dial(tester), isNull);
+  });
+
+  /// What the dial looks like: whether the point of the screen that is this
+  /// far in from the rim, at an angle clockwise from the top, is as bright as
+  /// the ink. The [across] is to the clockwise side.
+  Future<bool Function(double angle, double fromRim, [double across])> look(
+    WidgetTester tester,
+    double? heading,
+  ) async {
+    await show(tester, heading);
+    await tester.pumpAndSettle();
+    final paint = find.byWidgetPredicate(
+      (widget) => widget is CustomPaint && widget.painter is CompassPainter,
+    );
+    final size = tester.getSize(paint);
+    final painter = tester.widget<CustomPaint>(paint).painter!;
+    final recorder = ui.PictureRecorder();
+    painter.paint(Canvas(recorder), size);
+    final picture = recorder.endRecording();
+    final pixels = (await tester.runAsync(() async {
+      final image = await picture.toImage(
+        size.width.ceil(),
+        size.height.ceil(),
+      );
+      return image.toByteData();
+    }))!;
+    return (angle, fromRim, [across = 0]) {
+      final radians = angle * pi / 180;
+      final out = CompassPainter.radius - fromRim;
+      final x = size.width / 2 + out * sin(radians) + across * cos(radians);
+      final y =
+          CompassPainter.rimTop +
+          CompassPainter.radius -
+          out * cos(radians) +
+          across * sin(radians);
+      // Red stands for brightness, since the ink is white and the rest gray.
+      final at = y.floor() * size.width.ceil() + x.floor();
+      return pixels.getUint8(at * 4) > 200;
+    };
+  }
+
+  /// Ink to both sides of the middle, where a tick has none.
+  bool isArrowhead(bool Function(double, double, [double]) ink, double angle) {
+    const inside = CompassPainter.arrowLength - 2;
+    return ink(angle, inside, -4) &&
+        ink(angle, inside, 4) &&
+        !ink(angle, 3, -6) &&
+        !ink(angle, 3, 6);
+  }
+
+  bool hasLetter(bool Function(double, double, [double]) ink, double angle) {
+    var dots = 0;
+    for (var down = -7.0; down <= 7; down++) {
+      for (var across = -7.0; across <= 7; across++) {
+        if (ink(angle, CompassPainter.northFromRim + down, across)) dots++;
+      }
+    }
+    return dots > 30;
+  }
+
+  for (final (heading, angle) in [
+    (0.0, 0.0),
+    (45.0, -45.0),
+    (315.0, 45.0),
+    (20.0, -20.0),
+  ]) {
+    testWidgets('draws north at $angle when heading $heading', (tester) async {
+      final ink = await look(tester, heading);
+
+      expect(isArrowhead(ink, angle), isTrue);
+      expect(hasLetter(ink, angle), isTrue);
+      if (angle != 0) expect(isArrowhead(ink, -angle), isFalse);
+    });
+  }
+
+  for (final heading in [90.0, 180.0, 270.0]) {
+    testWidgets('draws no other point like north, at $heading', (tester) async {
+      final ink = await look(tester, heading);
+
+      expect(isArrowhead(ink, 0), isFalse);
+      expect(hasLetter(ink, 0), isTrue);
+    });
+  }
+
+  testWidgets('draws nothing in ink without a heading', (tester) async {
+    final ink = await look(tester, null);
+
+    for (var angle = -60.0; angle <= 60; angle += 5) {
+      expect(isArrowhead(ink, angle), isFalse);
+      expect(hasLetter(ink, angle), isFalse);
+    }
   });
 
   testWidgets('grows no wider than the rows', (tester) async {
