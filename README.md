@@ -27,8 +27,8 @@ needs no signal once it has a level. A level is used for up to 7 days.
 ## Privacy
 
 There are no accounts, no ads, and no tracking, and your position never leaves your phone. The app's
-only use of the network is to look up the lake level. The full [privacy policy](assets/legal/privacy.md)
-and [terms of service](assets/legal/terms.md) are in the app too.
+only use of the network is to look up the lake level. The full [privacy policy](PRIVACY.md)
+and [terms of service](TERMS.md) are in the app too.
 
 ## Data sources
 
@@ -40,7 +40,7 @@ and [terms of service](assets/legal/terms.md) are in the app too.
   Credit: U.S. Geological Survey. Recent readings are provisional and may be revised.
 - **Backup water level:** Colorado Division of Water Resources,
   [station PUERESCO](https://dwr.state.co.us/Tools/Stations/PUERESCO), from U.S. Geological Survey
-  gauge 07099350. The state's disclaimer is in the [terms of service](assets/legal/terms.md).
+  gauge 07099350. The state's disclaimer is in the [terms of service](TERMS.md).
 
 ## Building from source
 
