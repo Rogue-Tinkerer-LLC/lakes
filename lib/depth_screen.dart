@@ -20,6 +20,8 @@ const maxFixAge = Duration(seconds: 15);
 const worstAccuracyM = 100.0;
 const typingPause = Duration(milliseconds: 600);
 
+const gaugeInterval = Duration(minutes: 5);
+
 class DepthScreen extends StatefulWidget {
   const DepthScreen({
     super.key,
@@ -28,6 +30,9 @@ class DepthScreen extends StatefulWidget {
     required this.compass,
     required this.savedLevel,
     required this.onLevelChanged,
+    required this.savedGaugeLevel,
+    required this.fetchGaugeLevel,
+    required this.onGaugeLevelChanged,
     required this.phoneHeightFt,
     required this.onPhoneHeightChanged,
     this.now = DateTime.now,
@@ -40,6 +45,13 @@ class DepthScreen extends StatefulWidget {
   /// The level kept from the last run.
   final SavedLevel? savedLevel;
   final ValueChanged<SavedLevel?> onLevelChanged;
+
+  /// The last level the state gauge gave.
+  final SavedLevel? savedGaugeLevel;
+
+  /// Looks up the level now, or gives null when it cannot.
+  final Future<SavedLevel?> Function() fetchGaugeLevel;
+  final ValueChanged<SavedLevel> onGaugeLevelChanged;
 
   /// The phone's height above the water kept from the last run.
   final double phoneHeightFt;
@@ -57,11 +69,17 @@ class _DepthScreenState extends State<DepthScreen> {
   late final StreamSubscription<LocationUpdate> _location;
   late final StreamSubscription<double> _compass;
   late final Timer _tick;
+  late final AppLifecycleListener _lifecycle;
 
   /// Runs while the field holds typing that is not in use yet.
   Timer? _typing;
 
   SavedLevel? _saved;
+  late SavedLevel? _gauge = widget.savedGaugeLevel;
+  DateTime? _gaugeAsked;
+
+  /// Whether the last lookup failed. One still running has not.
+  bool _gaugeFailed = false;
   String? _note;
   Fix? _fix;
 
@@ -87,10 +105,13 @@ class _DepthScreenState extends State<DepthScreen> {
     );
     // Keeps ages current and notices when fixes stop coming.
     _tick = Timer.periodic(const Duration(seconds: 1), (_) => _onTick());
+    _lifecycle = AppLifecycleListener(onResume: _askGauge);
+    unawaited(_askGauge());
   }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _tick.cancel();
     _typing?.cancel();
     _compass.cancel();
@@ -98,6 +119,22 @@ class _DepthScreenState extends State<DepthScreen> {
     _field.dispose();
     _fieldFocus.dispose();
     super.dispose();
+  }
+
+  Future<void> _askGauge() async {
+    final asked = _gaugeAsked;
+    if (asked != null && widget.now().difference(asked) < gaugeInterval) return;
+    _gaugeAsked = widget.now();
+    final level = await widget.fetchGaugeLevel();
+    if (!mounted) return;
+    setState(() {
+      _gaugeFailed = level == null;
+      if (level == null) return;
+      _gauge = level;
+      // With nothing entered, a note is about the button that now goes away.
+      if (_field.text.isEmpty) _note = null;
+    });
+    if (level != null) widget.onGaugeLevelChanged(level);
   }
 
   void _onTick() {
@@ -140,7 +177,12 @@ class _DepthScreenState extends State<DepthScreen> {
 
   LevelEstimate? get _estimate => _estimator.estimate(_phoneHeightFt);
 
-  LevelInUse? get _level => levelInUse(_saved, _estimate, widget.now());
+  /// The gauge level while it is good to use.
+  SavedLevel? get _freshGauge =>
+      (_gauge?.isFresh(widget.now()) ?? false) ? _gauge : null;
+
+  LevelInUse? get _level =>
+      levelInUse(_saved, _estimate, widget.now(), gauge: _gauge);
 
   bool get _isTyping => _typing?.isActive ?? false;
 
@@ -252,6 +294,8 @@ class _DepthScreenState extends State<DepthScreen> {
     final level = _level;
     final estimate = _estimate;
     final lake = widget.lake;
+    final gauge = _freshGauge;
+    final onGauge = gauge != null && !_gaugeFailed;
     final hasText = _field.text.isNotEmpty;
     final heading = chooseHeading(
       speedMps: fix?.speedMps,
@@ -314,7 +358,9 @@ class _DepthScreenState extends State<DepthScreen> {
                     decoration: InputDecoration(
                       border: const OutlineInputBorder(),
                       isDense: true,
-                      hintText: estimate == null
+                      hintText: gauge != null
+                          ? _feetText(gauge)
+                          : estimate == null
                           ? strings.noGpsLevel
                           : formatGpsLevel(estimate.feet),
                       // Not suffixText, which hides itself and moves.
@@ -347,18 +393,21 @@ class _DepthScreenState extends State<DepthScreen> {
                   ),
                 ),
               ),
-              Text(
-                _describeLevel(level),
-                style: _smallStyle,
-                textAlign: TextAlign.right,
-              ),
+              if (!onGauge || hasText)
+                Text(
+                  _describeLevel(level),
+                  style: _smallStyle,
+                  textAlign: TextAlign.right,
+                ),
               if (_note case final note?) _Notice(note),
-              const SizedBox(height: 8),
-              _SetButton(
-                label: strings.setAtEdge,
-                info: strings.edgeInfo,
-                onPressed: _setAtWatersEdge,
-              ),
+              if (!onGauge) ...[
+                const SizedBox(height: 8),
+                _SetButton(
+                  label: strings.setAtEdge,
+                  info: strings.edgeInfo,
+                  onPressed: _setAtWatersEdge,
+                ),
+              ],
               const Divider(height: 24),
               if (fix?.speedMps case final speedMps?)
                 LabeledRow(
@@ -514,7 +563,9 @@ class _DepthScreenState extends State<DepthScreen> {
   }
 }
 
-String _fieldText(SavedLevel? level) => level?.feet.toStringAsFixed(1) ?? '';
+String _feetText(SavedLevel level) => level.feet.toStringAsFixed(1);
+
+String _fieldText(SavedLevel? level) => level == null ? '' : _feetText(level);
 
 bool _isPoor(Fix fix) => (fix.accuracyM ?? 0) > worstAccuracyM;
 

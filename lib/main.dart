@@ -7,6 +7,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'agreement.dart';
 import 'depth_screen.dart';
+import 'gauge.dart';
 import 'lake.dart';
 import 'level_store.dart';
 import 'licenses.dart';
@@ -20,9 +21,10 @@ const _lakeFolder = 'assets/lakes/pueblo';
 Future<void> main() async {
   registerLicenses();
   WidgetsFlutterBinding.ensureInitialized();
-  final (lake, savedLevel, phoneHeightFt, agreement) = await (
+  final (lake, savedLevel, savedGaugeLevel, phoneHeightFt, agreement) = await (
     loadLake(rootBundle, _lakeFolder),
     loadLevel(),
+    loadGaugeLevel(),
     loadPhoneHeight(),
     loadAgreement(),
   ).wait;
@@ -41,6 +43,9 @@ Future<void> main() async {
             compass: compassUpdates(),
             savedLevel: savedLevel,
             onLevelChanged: saveLevel,
+            savedGaugeLevel: savedGaugeLevel,
+            fetchGaugeLevel: () => fetchGaugeLevel(lake),
+            onGaugeLevelChanged: saveGaugeLevel,
             phoneHeightFt: phoneHeightFt,
             onPhoneHeightChanged: savePhoneHeight,
           );

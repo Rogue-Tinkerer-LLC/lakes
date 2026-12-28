@@ -28,6 +28,7 @@ void main() {
     await show(tester);
 
     for (final text in [
+      strings.helpGauge,
       strings.helpType,
       strings.edgeInfo,
       strings.phoneHeightInfo,

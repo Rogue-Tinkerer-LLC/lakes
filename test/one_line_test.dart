@@ -37,7 +37,11 @@ void main() {
   late StreamController<double> compass;
   late DateTime now;
 
-  Future<void> show(WidgetTester tester, SavedLevel? savedLevel) async {
+  Future<void> show(
+    WidgetTester tester,
+    SavedLevel? savedLevel, {
+    SavedLevel? gauge,
+  }) async {
     location = StreamController();
     compass = StreamController();
     tester.view.physicalSize = const Size(360, 740);
@@ -52,6 +56,9 @@ void main() {
           compass: compass.stream,
           savedLevel: savedLevel,
           onLevelChanged: (_) {},
+          savedGaugeLevel: gauge,
+          fetchGaugeLevel: () async => null,
+          onGaugeLevelChanged: (_) {},
           phoneHeightFt: 3,
           onPhoneHeightChanged: (_) {},
           now: () => now,
@@ -147,7 +154,30 @@ void main() {
 
   final set = noon.subtract(const Duration(minutes: 59));
 
-  for (final source in LevelSource.values) {
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('a gauge level fits at scale $scale', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      now = noon;
+      await show(
+        tester,
+        null,
+        gauge: SavedLevel(4861.7, LevelSource.gauge, set),
+      );
+      await tester.pump();
+
+      const line = 'State gauge, 59 minutes ago';
+      expect(find.text('4861.7'), findsOneWidget);
+      expect(
+        inkRight(tester, line),
+        closeTo(tester.getTopRight(find.byType(TextField)).dx, 1),
+      );
+      if (scale == 1) expectOneLineEach(tester);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final source in [LevelSource.typed, LevelSource.detected]) {
     testWidgets('rows fit one line with a ${source.name} level', (
       tester,
     ) async {

@@ -13,13 +13,28 @@ import 'package:sonar/main.dart' as app;
 
 import 'fixtures.dart';
 
+/// Counts the clients the app makes, and gives it no network.
+class _Offline extends HttpOverrides {
+  int clients = 0;
+
+  @override
+  HttpClient createHttpClient(SecurityContext? context) {
+    clients++;
+    throw const SocketException('offline');
+  }
+}
+
 void main() {
   late List<String> channels;
+  late _Offline network;
 
   setUp(() {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
     channels = [];
+    final before = HttpOverrides.current;
+    HttpOverrides.global = network = _Offline();
+    addTearDown(() => HttpOverrides.global = before);
   });
 
   final compass = RegExp('rotation_sensor|orientation');
@@ -75,6 +90,7 @@ void main() {
     expect(channels, isNot(usesLocation));
     expect(channels, isNot(readsCompass));
     expect(channels, isNot(keepsScreenOn));
+    expect(network.clients, 0);
 
     await tester.tap(find.text('I agree'));
     await tester.pump();
@@ -85,6 +101,7 @@ void main() {
     expect(channels, usesLocation);
     expect(channels, readsCompass);
     expect(channels, keepsScreenOn);
+    expect(network.clients, 1);
     final saved = await loadAgreement();
     expect(saved!.version, termsVersion);
     expect(
@@ -100,6 +117,7 @@ void main() {
 
     expect(find.byType(DepthScreen), findsOneWidget);
     expect((await loadAgreement())!.agreedAt, noon);
+    expect(network.clients, 1);
     await quit(tester);
   });
 
@@ -116,6 +134,7 @@ void main() {
       findsOneWidget,
     );
     expect(channels, isNot(usesLocation));
+    expect(network.clients, 0);
   });
 
   testWidgets('fits a narrow phone with large text', (tester) async {

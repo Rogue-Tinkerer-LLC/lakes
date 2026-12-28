@@ -47,6 +47,50 @@ void main() {
     });
   });
 
+  group('levelInUse with a gauge level', () {
+    final gauge = SavedLevel(4860.2, LevelSource.gauge, noon);
+    final entered = SavedLevel(4861.7, LevelSource.typed, noon);
+    const estimate = (feet: 4863.0, minutes: 5);
+
+    test('prefers an entered level', () {
+      final level = levelInUse(entered, estimate, noon, gauge: gauge)!;
+
+      expect(level.source, LevelSource.typed);
+    });
+
+    test('comes before GPS, with the age of the reading', () {
+      final now = noon.add(const Duration(days: 2));
+      final level = levelInUse(null, estimate, now, gauge: gauge)!;
+
+      expect(level.feet, 4860.2);
+      expect(level.source, LevelSource.gauge);
+      expect(level.age, const Duration(days: 2));
+    });
+
+    test('takes over from an entered level that is too old', () {
+      final old = SavedLevel(
+        4861.7,
+        LevelSource.typed,
+        noon.subtract(const Duration(days: 8)),
+      );
+
+      expect(
+        levelInUse(old, estimate, noon, gauge: gauge)!.source,
+        LevelSource.gauge,
+      );
+    });
+
+    test('is good for 7 days from the reading', () {
+      const life = Duration(days: 7);
+      const second = Duration(seconds: 1);
+      LevelInUse? at(Duration age) =>
+          levelInUse(null, null, noon.add(age), gauge: gauge);
+
+      expect(at(life - second)!.feet, 4860.2);
+      expect(at(life + second), isNull);
+    });
+  });
+
   group('SavedLevel', () {
     test('survives a round trip through storage however it was set', () {
       for (final source in LevelSource.values) {

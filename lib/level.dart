@@ -109,17 +109,21 @@ typedef LevelEstimate = ({double feet, int minutes});
 /// estimate, which nobody set.
 typedef LevelInUse = ({double feet, LevelSource? source, Duration? age});
 
+/// The level the user set wins, then the [gauge], then the GPS estimate.
 LevelInUse? levelInUse(
   SavedLevel? saved,
   LevelEstimate? estimate,
-  DateTime now,
-) {
-  if (saved != null && saved.isFresh(now)) {
-    return (
-      feet: saved.feet,
-      source: saved.source,
-      age: now.difference(saved.setAt),
-    );
+  DateTime now, {
+  SavedLevel? gauge,
+}) {
+  for (final level in [saved, gauge]) {
+    if (level != null && level.isFresh(now)) {
+      return (
+        feet: level.feet,
+        source: level.source,
+        age: now.difference(level.setAt),
+      );
+    }
   }
   if (estimate == null) return null;
   return (feet: estimate.feet, source: null, age: null);
