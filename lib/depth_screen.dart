@@ -112,6 +112,9 @@ class _DepthScreenState extends State<DepthScreen> {
   /// Whether the water level is out over the map.
   bool _panelOpen = false;
   double _panelHeight = 0;
+
+  /// Whether the panel has been out while the app had no level.
+  bool _levelAsked = false;
   bool _menuOpen = false;
 
   @override
@@ -166,8 +169,8 @@ class _DepthScreenState extends State<DepthScreen> {
     setState(() {
       _lookingUp = false;
       _gaugeFailed = level == null;
-      if (level == null) return;
-      _gauge = level;
+      if (level != null) _gauge = level;
+      _askLevel();
     });
     if (level != null) widget.onGaugeLevelChanged(level);
   }
@@ -215,6 +218,7 @@ class _DepthScreenState extends State<DepthScreen> {
         _dropFix(NoFixReason.waiting);
       }
       _dropOldLevel();
+      _askLevel();
     });
   }
 
@@ -399,6 +403,14 @@ class _DepthScreenState extends State<DepthScreen> {
       reading: reading.text == noLevel ? null : reading,
       covered: _panelHeight,
     );
+  }
+
+  /// Opens the panel by itself when there is no level, once. Not under the menu
+  /// or another page, which it waits for.
+  void _askLevel() {
+    if (_levelAsked || !_needsLevel || _menuOpen) return;
+    if (!(ModalRoute.isCurrentOf(context) ?? true)) return;
+    _levelAsked = _panelOpen = true;
   }
 
   void _togglePanel() =>

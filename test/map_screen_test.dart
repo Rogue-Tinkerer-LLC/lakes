@@ -435,7 +435,7 @@ void main() {
     testWidgets('has the reason for no depth under it, clear of the request '
         'for a level', (tester) async {
       await show(tester, level: false);
-      if (field.evaluate().isEmpty) await openPanel(tester);
+      // Out by itself.
       final end = tester.getRect(field).bottom;
       for (final reason in NoFixReason.values) {
         location.add(NoFix(reason));
@@ -722,7 +722,7 @@ void main() {
       tester,
     ) async {
       await show(tester, level: false);
-      await openPanel(tester);
+      // Out by itself.
       await tester.enterText(field, '48.7');
       await tester.pump(typingPause);
       await tester.tap(button);

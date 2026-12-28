@@ -57,7 +57,11 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.byIcon(Icons.anchor));
+    await tester.pump();
+    // Out by itself without a level.
+    if (find.byType(TextField).evaluate().isEmpty) {
+      await tester.tap(find.byIcon(Icons.anchor));
+    }
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
   }

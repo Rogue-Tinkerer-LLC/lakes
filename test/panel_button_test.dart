@@ -1,12 +1,18 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lakes/agreement.dart';
 import 'package:lakes/depth_screen.dart';
+import 'package:lakes/help_page.dart';
 import 'package:lakes/lake.dart';
 import 'package:lakes/level.dart';
+import 'package:lakes/strings.dart' as strings;
 import 'package:lakes/theme.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import 'fixtures.dart';
 
@@ -183,8 +189,6 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expectAlarmed();
 
-    await tester.tap(anchor);
-    await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     // Still, as no level is in yet.
     expectAlarmed();
@@ -210,5 +214,219 @@ void main() {
     expectAlarmed();
     await answer(tester, SavedLevel(4860, LevelSource.usgs, now));
     await expectCalm(tester);
+  });
+
+  group('without a level, the panel', () {
+    final field = find.byType(TextField);
+
+    Future<void> slide(WidgetTester tester) async {
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    Future<void> comeBack(WidgetTester tester) async {
+      now = now.add(const Duration(minutes: 6));
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pump();
+    }
+
+    testWidgets('opens by itself once the lookup has failed, and takes no '
+        'focus', (tester) async {
+      await show(tester);
+      await slide(tester);
+      expect(field, findsNothing);
+
+      await answer(tester, null);
+      await slide(tester);
+      expect(field.hitTestable(), findsOneWidget);
+      expectAlarmed();
+      expect(
+        tester
+            .widget<EditableText>(find.byType(EditableText))
+            .focusNode
+            .hasFocus,
+        isFalse,
+      );
+      expect(tester.testTextInput.isVisible, isFalse);
+    });
+
+    testWidgets('slides out', (tester) async {
+      await show(tester);
+      await answer(tester, null);
+      final bar = tester.getRect(find.byType(AppBar)).bottom;
+      final panel = find.byType(SingleChildScrollView);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(tester.getRect(panel).top, lessThan(bar));
+      await slide(tester);
+      expect(tester.getRect(panel).top, bar);
+    });
+
+    for (final (name, features) in const [
+      ('Android', FakeAccessibilityFeatures(disableAnimations: true)),
+      ('an iPhone', FakeAccessibilityFeatures(reduceMotion: true)),
+    ]) {
+      testWidgets('is there at once where $name leaves out motion', (
+        tester,
+      ) async {
+        await show(tester, features: features);
+        lookups.last.complete(null);
+        await tester.pump();
+        await tester.pump();
+        expect(
+          tester.getRect(find.byType(SingleChildScrollView)).top,
+          tester.getRect(find.byType(AppBar)).bottom,
+        );
+      });
+    }
+
+    testWidgets('stays closed when a level comes in time', (tester) async {
+      await show(tester);
+      await answer(tester, gauge);
+      await slide(tester);
+      expect(field, findsNothing);
+    });
+
+    testWidgets('stays closed with a level from before', (tester) async {
+      for (final (saved, savedGauge) in [(typed, null), (null, gauge)]) {
+        await show(tester, saved: saved, gauge: savedGauge);
+        await answer(tester, null);
+        await slide(tester);
+        expect(field, findsNothing);
+      }
+    });
+
+    testWidgets('opens once, however long there is no level', (tester) async {
+      await show(tester);
+      await answer(tester, null);
+      await slide(tester);
+      await tester.tap(anchor);
+      await slide(tester);
+      expect(field, findsNothing);
+      expectAlarmed();
+
+      await comeBack(tester);
+      await slide(tester);
+      expect(field, findsNothing);
+      expectAlarmed();
+      await answer(tester, null);
+      await slide(tester);
+      expect(field, findsNothing);
+      expectAlarmed();
+
+      // Nor when a level has come and gone.
+      await comeBack(tester);
+      await answer(tester, SavedLevel(4860, LevelSource.usgs, now));
+      now = now.add(const Duration(days: 8));
+      await slide(tester);
+      await slide(tester);
+      expectAlarmed();
+      expect(field, findsNothing);
+    });
+
+    testWidgets('counts as opened when the user was first', (tester) async {
+      await show(tester);
+      await tester.tap(anchor);
+      await slide(tester);
+      await answer(tester, null);
+      await slide(tester);
+      expect(field, findsOneWidget);
+      await tester.tap(anchor);
+      await slide(tester);
+      await slide(tester);
+      expect(field, findsNothing);
+    });
+
+    testWidgets('waits for the menu and its pages to close', (tester) async {
+      await show(tester);
+      await tester.tap(find.byTooltip('Open navigation menu'));
+      await slide(tester);
+      await answer(tester, null);
+      await slide(tester);
+      expect(field, findsNothing);
+      expect(find.byType(Drawer), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(ListTile, strings.helpTitle));
+      await slide(tester);
+      await slide(tester);
+      expect(find.byType(HelpPage), findsOneWidget);
+      expect(find.byType(TextField, skipOffstage: false), findsNothing);
+
+      await tester.pageBack();
+      await slide(tester);
+      await slide(tester);
+      await slide(tester);
+      expect(find.byType(HelpPage), findsNothing);
+      expect(field, findsOneWidget);
+    });
+
+    testWidgets('stays when a level comes later', (tester) async {
+      await show(tester);
+      await answer(tester, null);
+      await slide(tester);
+      await comeBack(tester);
+      await answer(tester, SavedLevel(4860, LevelSource.usgs, now));
+      await slide(tester);
+      expect(find.text('4860.0'), findsOneWidget);
+      await expectCalm(tester);
+    });
+
+    for (final (name, agreed) in [
+      ('not agreed to', null),
+      ('agreed to in older words', Agreement('2020-01-01', noon)),
+    ]) {
+      testWidgets('is not over terms $name', (tester) async {
+        // Kept from the test before, the terms would never come.
+        rootBundle.clear();
+        addTearDown(rootBundle.clear);
+        SharedPreferencesAsyncPlatform.instance =
+            InMemorySharedPreferencesAsync.empty();
+        var started = 0;
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: TermsGate(
+              agreement: agreed,
+              start: () {
+                started++;
+                return DepthScreen(
+                  lake: lake,
+                  location: const Stream.empty(),
+                  compass: const Stream.empty(),
+                  savedLevel: null,
+                  onLevelChanged: (_) {},
+                  savedGaugeLevel: null,
+                  fetchGaugeLevel: () async => null,
+                  onGaugeLevelChanged: (_) {},
+                  now: () => now,
+                );
+              },
+            ),
+          ),
+        );
+        for (var i = 0; i < 5; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await slide(tester);
+        }
+        expect(started, 0);
+        expect(find.byType(TextField, skipOffstage: false), findsNothing);
+        await tester.tap(find.text(strings.agree));
+        await slide(tester);
+        await slide(tester);
+        expect(started, 1);
+        expect(field, findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
   });
 }
