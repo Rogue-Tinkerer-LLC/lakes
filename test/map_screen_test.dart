@@ -1293,10 +1293,17 @@ void main() {
       expect(find.text('No data here'), findsOneWidget);
       expect(marksOf(tester).tapped, isNotNull);
 
-      // Past the edge of the grid.
-      await tester.tapAt(onScreen(tester, 220, 310));
+      // Past the edge of the grid, which shows only when zoomed out.
+      await pinch(tester, 0.5);
+      final past = onScreen(tester, 220, 310);
+      expect(tester.getRect(cells).contains(past), isTrue);
+      await tester.tapAt(past);
       await tester.pump();
       expect(find.text('No data here'), findsOneWidget);
+      expect(
+        marksOf(tester).tapped! + tester.getTopLeft(cells),
+        offsetMoreOrLessEquals(past),
+      );
     });
 
     testWidgets(
