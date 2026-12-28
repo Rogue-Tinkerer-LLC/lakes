@@ -37,6 +37,7 @@ class DepthMap extends StatefulWidget {
     required this.levelFt,
     this.noLevel = strings.enterLevel,
     required this.heading,
+    this.awaitsBoat = false,
     this.onOpen,
   });
 
@@ -53,6 +54,10 @@ class DepthMap extends StatefulWidget {
 
   /// Degrees from magnetic north.
   final ValueListenable<double?> heading;
+
+  /// Whether the first position may come any moment. The map is empty until
+  /// then.
+  final bool awaitsBoat;
 
   /// Opens a larger map. With this the map only follows the boat, and a tap
   /// anywhere on it is for this.
@@ -135,11 +140,7 @@ class _DepthMapState extends State<DepthMap>
   void dispose() {
     _rest?.cancel();
     _snap.dispose();
-    _picture?.image.dispose();
-    _backdrop?.image.dispose();
-    for (final edge in _edges) {
-      edge.image.dispose();
-    }
+    _clearPictures();
     super.dispose();
   }
 
@@ -151,10 +152,20 @@ class _DepthMapState extends State<DepthMap>
   void _follow() {
     final boat = _boat;
     if (!_following || boat == null) return;
+    if (_view == null) _clearPictures();
     _view = MapView(
       center: boat,
       zoom: _view?.exactZoom ?? MapView.defaultZoom,
     );
+  }
+
+  /// Those of the whole lake would be blown up 64 times under the boat until the
+  /// next one comes.
+  void _clearPictures() {
+    _picture?.image.dispose();
+    _backdrop?.image.dispose();
+    _picture = _backdrop = null;
+    _setEdges(const []);
   }
 
   MapView _viewIn(Size size) =>
@@ -478,7 +489,9 @@ class _DepthMapState extends State<DepthMap>
   }
 
   Widget _map(BuildContext context, Size size, double levelFt) {
-    if (size.isEmpty) return const SizedBox();
+    if (size.isEmpty || (widget.awaitsBoat && _view == null)) {
+      return const SizedBox.expand();
+    }
     final view = _viewIn(size);
     _keepPainted(view, size, levelFt, MapColors.of(context));
 

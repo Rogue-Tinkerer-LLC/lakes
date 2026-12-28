@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lakes/agreement.dart';
 import 'package:lakes/compass.dart';
@@ -20,6 +21,8 @@ import 'package:lakes/map_view.dart';
 import 'package:lakes/strings.dart' as strings;
 import 'package:lakes/theme.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import 'fixtures.dart';
 
@@ -386,6 +389,7 @@ void main() {
       await openPage(tester);
       await fixAt(tester);
       await pinch(tester, 4);
+      await settle(tester);
       expect(cellsOf(tester).view.zoom, MapView.maxZoom);
       final size = tester.getSize(cells);
       final seen = shown(tester);
@@ -626,6 +630,8 @@ void main() {
     ) async {
       await show(tester);
       await openPage(tester);
+      location.add(const NoFix(NoFixReason.locationOff));
+      await settle(tester);
       expect(cellsOf(tester).view.zoom, MapView.minZoom);
       expect(cellsOf(tester).picture?.image, isNotNull);
       expect(marksOf(tester).boat, isNull);
@@ -782,6 +788,128 @@ void main() {
     await tester.pump();
     expect(find.byType(DepthMap, skipOffstage: false), findsNothing);
     expect(location.hasListener, isFalse);
+  });
+
+  group('while the first position is on its way', () {
+    const waiting = NoFix(NoFixReason.waiting);
+
+    Future<void> agree(WidgetTester tester) async {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      // Or it would wait forever on the copy that an earlier test cached.
+      rootBundle.clear();
+      addTearDown(rootBundle.clear);
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(home: TermsGate(agreement: null, start: screen)),
+      );
+      bool ready() =>
+          tester.widget<FilledButton>(find.byType(FilledButton)).enabled;
+      for (var i = 0; i < 20 && !ready(); i++) {
+        await settle(tester);
+      }
+      await tester.tap(find.text(strings.agree));
+    }
+
+    /// Every level the map is seen at, over a time that ends with a fix.
+    Future<Set<int>> levelsSeen(
+      WidgetTester tester,
+      List<LocationUpdate> updates,
+    ) async {
+      final levels = <int>{};
+      Future<void> watch() async {
+        for (var frame = 0; frame < 20; frame++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 5)),
+          );
+          await tester.pump(const Duration(milliseconds: 50));
+          if (cells.evaluate().isEmpty) continue;
+          final CellsPainter(:view, :picture) = cellsOf(tester);
+          levels.addAll([view.zoom, ?picture?.frame.zoom]);
+        }
+      }
+
+      await watch();
+      for (final update in updates) {
+        location.add(update);
+        await watch();
+      }
+      return levels;
+    }
+
+    GotFix fix({double accuracyM = 5}) => GotFix(
+      Fix(time: now, lat: latOf(200), lon: lonOf(150), accuracyM: accuracyM),
+    );
+
+    testWidgets('the main screen never shows the whole lake', (tester) async {
+      await agree(tester);
+      expect(await levelsSeen(tester, [waiting, fix()]), {MapView.defaultZoom});
+      expect(cellsOf(tester).picture, isNotNull);
+    });
+
+    testWidgets('a rough position is still on its way', (tester) async {
+      await agree(tester);
+      expect(await levelsSeen(tester, [waiting, fix(accuracyM: 400), fix()]), {
+        MapView.defaultZoom,
+      });
+    });
+
+    testWidgets('the page never shows the whole lake', (tester) async {
+      await show(tester);
+      await openPage(tester);
+      expect(await levelsSeen(tester, [waiting, fix()]), {MapView.defaultZoom});
+    });
+
+    testWidgets('the whole lake comes once that takes too long', (
+      tester,
+    ) async {
+      await show(tester);
+      location.add(waiting);
+      await tester.pump();
+      await tester.pump(firstFixWait - const Duration(milliseconds: 1));
+      expect(cells, findsNothing);
+      // The stream starting over is no reason to wait longer.
+      location.add(waiting);
+      await tester.pump(const Duration(milliseconds: 1));
+      await settle(tester);
+      expect(cellsOf(tester).view.zoom, MapView.minZoom);
+      expect(cellsOf(tester).picture, isNotNull);
+
+      // Not the picture of the lake blown up until the next one comes.
+      location.add(fix());
+      await tester.pump();
+      await tester.pump();
+      expect(cellsOf(tester).view.zoom, MapView.defaultZoom);
+      expect(shown(tester), isEmpty);
+      await settle(tester);
+      expect(cellsOf(tester).picture!.frame.zoom, MapView.defaultZoom);
+    });
+
+    for (final reason in NoFixReason.values.skip(1)) {
+      testWidgets('the whole lake comes at once for ${reason.name}', (
+        tester,
+      ) async {
+        await show(tester);
+        location.add(NoFix(reason));
+        await settle(tester);
+        expect(cellsOf(tester).view.zoom, MapView.minZoom);
+        // It does not go away again.
+        location.add(waiting);
+        await settle(tester);
+        expect(cellsOf(tester).view.zoom, MapView.minZoom);
+      });
+    }
+
+    testWidgets('a position away from the lake shows all of it', (
+      tester,
+    ) async {
+      await show(tester);
+      await fixAt(tester, col: 5000);
+      expect(cellsOf(tester).view.zoom, MapView.minZoom);
+      expect(cellsOf(tester).picture, isNotNull);
+    });
   });
 
   group('the legend', () {

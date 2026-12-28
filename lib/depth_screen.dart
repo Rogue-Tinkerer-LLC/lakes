@@ -18,6 +18,11 @@ import 'strings.dart' as strings;
 
 // Provisional.
 const worstAccuracyM = 100.0;
+
+/// How long the map stays empty for the first good position. A GPS that ran a
+/// short while ago takes a few seconds. One that did not can take a minute, and
+/// indoors none may ever come: longer than this, an empty map looks broken.
+const firstFixWait = Duration(seconds: 10);
 const typingPause = Duration(milliseconds: 600);
 
 const gaugeInterval = Duration(minutes: 5);
@@ -84,6 +89,11 @@ class _DepthScreenState extends State<DepthScreen> {
   DateTime? _tooShallowSince;
   double? _compassDeg;
 
+  /// Whether the map still waits for the first good position. The whole lake,
+  /// shown only until then, would be a flash.
+  bool _awaitsBoat = true;
+  Timer? _boatWait;
+
   /// Whether the heading is the GPS course, and not where the phone points.
   bool _onCourse = false;
 
@@ -128,6 +138,7 @@ class _DepthScreenState extends State<DepthScreen> {
     _lifecycle.dispose();
     _tick.cancel();
     _typing?.cancel();
+    _boatWait?.cancel();
     _compass?.cancel();
     _location.cancel();
     _heading.dispose();
@@ -203,6 +214,7 @@ class _DepthScreenState extends State<DepthScreen> {
 
   void _onLocation(LocationUpdate update) {
     setState(() {
+      _awaitBoat(update);
       switch (update) {
         case NoFix(:final reason):
           _dropFix(reason);
@@ -229,6 +241,25 @@ class _DepthScreenState extends State<DepthScreen> {
           _updateHeading();
       }
     });
+  }
+
+  void _awaitBoat(LocationUpdate update) {
+    if (!_awaitsBoat) return;
+    final onItsWay = switch (update) {
+      NoFix(:final reason) => reason == NoFixReason.waiting,
+      // The first ones are often rough.
+      GotFix(:final fix) => _isPoor(fix),
+    };
+    if (onItsWay) {
+      // Not from the start, when the phone may still be asking for permission.
+      _boatWait ??= Timer(
+        firstFixWait,
+        () => setState(() => _awaitsBoat = false),
+      );
+    } else {
+      _boatWait?.cancel();
+      _awaitsBoat = false;
+    }
   }
 
   void _dropFix(NoFixReason reason) {
@@ -347,6 +378,7 @@ class _DepthScreenState extends State<DepthScreen> {
       levelFt: tooLow ? null : _level?.feet,
       noLevel: tooLow ? strings.levelTooLow : strings.enterLevel,
       heading: _heading,
+      awaitsBoat: _awaitsBoat,
       onOpen: onOpen,
     );
   }
