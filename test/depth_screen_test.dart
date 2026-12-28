@@ -1474,6 +1474,49 @@ void main() {
     expect(readout('21 ft'), findsOneWidget);
   });
 
+  group('a level typed while the level looks too low', () {
+    /// Ends with the level refused: 10 mph over ground 1.7 ft deep.
+    Future<void> refuse(WidgetTester tester) async {
+      await show(tester, savedLevel: typed);
+      for (var second = 0; second <= 5; second++) {
+        now = noon.add(Duration(seconds: second));
+        await fixAt(tester, 2, speedMps: 10);
+      }
+      expect(find.text(strings.levelTooLow), findsOneWidget);
+    }
+
+    Future<void> enter(WidgetTester tester, String level) async {
+      await tester.tap(find.byTooltip('Clear the field'));
+      await tester.pump();
+      await tester.enterText(levelField, level);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+    }
+
+    testWidgets('brings no depth back when it is the same level', (
+      tester,
+    ) async {
+      await refuse(tester);
+      await enter(tester, '4861.7');
+
+      expect(stored.single!.feet, 4861.7);
+      expect(find.text(strings.levelTooLow), findsOneWidget);
+      expect(readout('1 ft'), findsNothing);
+      now = now.add(const Duration(seconds: 1));
+      await fixAt(tester, 2, speedMps: 10);
+      expect(find.text(strings.levelTooLow), findsOneWidget);
+      expect(readout('1 ft'), findsNothing);
+    });
+
+    testWidgets('ends the warning when it is clearly higher', (tester) async {
+      await refuse(tester);
+      await enter(tester, '4870');
+
+      expect(find.text(strings.levelTooLow), findsNothing);
+      expect(readout('10 ft'), findsOneWidget);
+    });
+  });
+
   // With a gauge level 10 ft over the floor, and with none.
   for (final (name, gauge, after) in [
     ('the gauge takes over', 4870.0, readout('10 ft')),

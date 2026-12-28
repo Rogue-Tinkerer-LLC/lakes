@@ -301,7 +301,6 @@ class _DepthScreenState extends State<DepthScreen> {
     setState(() {
       _saved = level;
       _note = null;
-      _tooShallowSince = null;
     });
     widget.onLevelChanged(level);
   }
