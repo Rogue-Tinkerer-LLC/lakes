@@ -1083,18 +1083,23 @@ void main() {
     testWidgets('keeps the edges near the view, and none after a drag', (
       tester,
     ) async {
+      // Tall enough that a drag leaves pieces far behind.
+      lake = lakeOf([
+        for (var row = 0; row < 1600; row++)
+          [for (var col = 0; col < 300; col++) col >= 280 ? null : 1700 - col],
+      ]);
       await show(tester);
       await fixAt(tester);
       final picture = cellsOf(tester).picture;
       final finger = await tester.startGesture(tester.getCenter(cells));
-      for (var step = 0; step < 80; step++) {
-        // Up and down by 600 px.
-        await finger.moveBy(Offset(0, step % 20 < 10 ? 60 : -60));
+      final seen = <CellsPicture>{};
+      for (var step = 0; step < 20; step++) {
+        await finger.moveBy(const Offset(0, -60));
         await tester.pump(const Duration(milliseconds: 16));
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 10)),
         );
-        expect(cellsOf(tester).edges.length, lessThanOrEqualTo(24));
+        seen.addAll(cellsOf(tester).edges);
       }
       expect(cellsOf(tester).picture, same(picture));
 
@@ -1106,6 +1111,26 @@ void main() {
       final CellsPainter(:view, :edges) = cellsOf(tester);
       expect(edges, isNotEmpty);
       final size = tester.getSize(cells);
+      Rect area(CellsPicture picture) {
+        final frame = picture.frame;
+        return Rect.fromLTWH(
+          frame.left.toDouble(),
+          frame.top.toDouble(),
+          frame.width.toDouble(),
+          frame.height.toDouble(),
+        );
+      }
+
+      // What a picture for this view would take in, at 2 px to a cell.
+      final wanted = Rect.fromCenter(
+        center: Offset(view.center.col, view.center.row) * 2,
+        width: picture!.frame.width.toDouble(),
+        height: picture.frame.height.toDouble(),
+      );
+      expect(seen.where((edge) => !area(edge).overlaps(wanted)), isNotEmpty);
+      for (final edge in edges) {
+        expect(area(edge).overlaps(wanted), isTrue, reason: '${area(edge)}');
+      }
       for (final corner in [
         Offset.zero,
         size.topRight(Offset.zero),
@@ -1113,18 +1138,12 @@ void main() {
         size.bottomRight(Offset.zero),
       ]) {
         final (:row, :col) = view.toGrid(corner, size);
-        bool holds(CellsPicture picture) {
-          final frame = picture.frame;
-          final at = Offset(col, row) * 2;
-          return Rect.fromLTWH(
-            frame.left.toDouble(),
-            frame.top.toDouble(),
-            frame.width.toDouble(),
-            frame.height.toDouble(),
-          ).contains(at);
-        }
-
-        expect([picture!, ...edges].any(holds), isTrue, reason: '$corner');
+        final at = Offset(col, row) * 2;
+        expect(
+          [picture, ...edges].any((held) => area(held).contains(at)),
+          isTrue,
+          reason: '$corner',
+        );
       }
 
       await finger.up();
