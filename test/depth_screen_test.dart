@@ -391,6 +391,18 @@ void main() {
       await tester.pump();
     }
 
+    testWidgets('warns that standing uphill reads too deep', (tester) async {
+      await show(tester);
+
+      expect(
+        find.text(
+          "To set at water's edge, stand where the water meets the land. "
+          'Standing uphill from the water makes the depth read too deep.',
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('fills the field with the ground here', (tester) async {
       await show(tester);
       await fixAt(tester, 2);

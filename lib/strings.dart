@@ -68,7 +68,8 @@ const levelHeading = 'Water level';
 const levelLabel = 'Water level (ft)';
 const setAtEdge = "Set at water's edge";
 const edgeInstruction =
-    "To set at water's edge, stand where the water meets the land.";
+    "To set at water's edge, stand where the water meets the land. Standing "
+    'uphill from the water makes the depth read too deep.';
 const setFromGps = 'Set from GPS';
 const gpsNotStarted =
     'Set from GPS needs 2 minutes of GPS height readings taken on the water, '
