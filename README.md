@@ -69,6 +69,6 @@ Please ask questions, report problems, and suggest changes on the
 
 ## License
 
-Copyright 2026 Rogue Tinkerer LLC
+Copyright 2026 Rogue Tinkerer, LLC
 
 Licensed under the [Apache License, Version 2.0](LICENSE).

@@ -12,7 +12,7 @@
 
 ## 1. Agreement
 
-These terms are between you and Rogue Tinkerer LLC, a Colorado limited liability company ("we", "us"). They cover the Lake Pueblo app for Android and iPhone (the "App"). By using the App you accept these terms. If you do not accept them, please do not use the App.
+These terms are between you and Rogue Tinkerer, LLC, a Colorado limited liability company ("we", "us"). They cover the Lake Pueblo app for Android and iPhone (the "App"). By using the App you accept these terms. If you do not accept them, please do not use the App.
 
 If you are under 18, please use the App only with a parent or guardian who accepts these terms.
 
@@ -141,6 +141,6 @@ These terms are governed by the laws of the State of Colorado, United States. If
 
 ## 13. Contact
 
-The App is published by Rogue Tinkerer LLC. Please ask questions about these terms on the project's issues page:
+The App is published by Rogue Tinkerer, LLC. Please ask questions about these terms on the project's issues page:
 
 https://github.com/Rogue-Tinkerer-LLC/pueblo/issues

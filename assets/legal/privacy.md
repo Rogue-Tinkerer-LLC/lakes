@@ -48,6 +48,6 @@ If a later version changes any of this, this page will change with it, and so wi
 
 ## Contact
 
-The app is published by Rogue Tinkerer LLC. Please ask questions about this policy on the project's issues page:
+The app is published by Rogue Tinkerer, LLC. Please ask questions about this policy on the project's issues page:
 
 https://github.com/Rogue-Tinkerer-LLC/pueblo/issues
