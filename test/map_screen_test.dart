@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -223,51 +224,196 @@ void main() {
   }
 
   group('the main screen', () {
-    /// The screen from its top down, where the map is not all in view until it
-    /// is scrolled to.
+    ScrollPosition scroll(WidgetTester tester) =>
+        tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+
+    /// The one line of it, all in view between the title and [bottom], with
+    /// nothing over it.
+    Rect expectCaution(WidgetTester tester, double bottom) {
+      final caution = find.text(strings.caution, skipOffstage: false);
+      expect(caution, findsOneWidget);
+      expect(caution.hitTestable(), findsOneWidget);
+      final rect = tester.getRect(caution);
+      expect(
+        rect.top,
+        greaterThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom),
+      );
+      expect(rect.bottom, lessThanOrEqualTo(bottom));
+      expect(tester.takeException(), isNull);
+      return rect;
+    }
+
+    /// Goes to the end, and expects the caution to stay where it is, over none
+    /// of the depth at first, nor of the map in the end.
+    Future<void> expectPinned(WidgetTester tester, double bottom) async {
+      final position = scroll(tester);
+      expect(position.maxScrollExtent, greaterThan(0));
+      position.jumpTo(0);
+      await tester.pump();
+      final at = expectCaution(tester, bottom);
+      expect(at.bottom + 8, closeTo(bottom, 0.01));
+      for (final part in [0.5, 1.0]) {
+        position.jumpTo(position.maxScrollExtent * part);
+        await tester.pump();
+        expect(expectCaution(tester, bottom), at, reason: '$part');
+      }
+      expect(
+        tester.getRect(find.byType(DepthMap)).bottom,
+        closeTo(at.top - 8, 0.01),
+      );
+    }
+
     for (final (size, fitsTo) in [
       (const Size(320, 640), 0.0),
       (const Size(360, 800), 1.3),
       (const Size(393, 852), 1.3),
       (const Size(412, 915), 1.6),
     ]) {
-      for (final scale in [1.0, 1.3, 1.6, 2.0]) {
-        testWidgets('ends with the caution and the map at $size and scale '
+      for (final scale in [1.0, 1.3, 1.5, 1.6, 2.0]) {
+        testWidgets('has the caution in view, and the map, at $size and scale '
             '$scale', (tester) async {
           await show(tester, size: size, scale: scale);
           compass.add(225);
           await fixAt(tester, speedMps: 5);
-          expect(tester.takeException(), isNull);
+          // Down to the bar for gestures.
+          final bottom = size.height - 24;
+          final caution = expectCaution(tester, bottom);
 
-          Rect rectOf(Finder finder) => tester.getRect(finder);
-          final map = find.byType(DepthMap, skipOffstage: false);
-          final caution = find.text(strings.caution, skipOffstage: false);
-          final level = find.widgetWithText(
-            LabeledRow,
-            strings.levelLabel,
-            skipOffstage: false,
-          );
-          expect(rectOf(level).bottom, lessThanOrEqualTo(rectOf(caution).top));
-          expect(rectOf(caution).bottom + 8, rectOf(map).top);
-          expect(rectOf(map).left, 0);
-          expect(rectOf(map).width, size.width);
-
-          final position = tester
-              .state<ScrollableState>(find.byType(Scrollable).first)
-              .position;
           if (scale <= fitsTo) {
-            expect(position.maxScrollExtent, 0);
+            expect(scroll(tester).maxScrollExtent, 0);
+            final level = tester.getRect(
+              find.widgetWithText(LabeledRow, strings.levelLabel),
+            );
+            final map = tester.getRect(find.byType(DepthMap));
+            expect(level.bottom + 8, caution.top);
+            expect(caution.bottom + 8, map.top);
+            expect(map.bottom, bottom);
           } else {
-            position.jumpTo(position.maxScrollExtent);
-            await settle(tester);
+            final depth = find.descendant(
+              of: find.byType(FittedBox),
+              matching: find.text('5 ft'),
+            );
+            expect(
+              tester.getRect(depth).bottom,
+              lessThanOrEqualTo(caution.top),
+            );
+            await expectPinned(tester, bottom);
           }
-          // Down to the bar for gestures, with the caution still over it.
-          expect(rectOf(map).bottom, closeTo(size.height - 24, 0.01));
-          expect(caution.hitTestable(), findsOneWidget);
+          await settle(tester);
+          final map = tester.getRect(find.byType(DepthMap));
+          expect((map.left, map.width), (0, size.width));
           expect(tester.getSize(cells).height, greaterThan(100));
         });
       }
     }
+
+    for (final (name, scale) in [('fits', 1.0), ('scrolls', 2.0)]) {
+      testWidgets('has the caution without a map, where it $name', (
+        tester,
+      ) async {
+        Future<void> check() => scale == 1
+            ? Future.sync(() {
+                expect(scroll(tester).maxScrollExtent, 0);
+                final caution = expectCaution(tester, 776);
+                final map = tester.getRect(find.byType(DepthMap));
+                expect(caution.bottom + 8, map.top);
+              })
+            : expectPinned(tester, 776);
+
+        await show(tester, scale: scale);
+        expect(find.text(strings.waitingForGps), findsOneWidget);
+        await check();
+        for (var second = 0; second <= 5; second++) {
+          now = noon.add(Duration(seconds: second));
+          await fixAt(tester, col: 80, speedMps: 10);
+        }
+        expect(
+          find.text(strings.levelTooLow, skipOffstage: false),
+          findsNWidgets(2),
+        );
+        await check();
+
+        await tester.pumpWidget(const SizedBox());
+        location = StreamController();
+        await show(tester, level: false, scale: scale);
+        await fixAt(tester);
+        await check();
+      });
+    }
+
+    testWidgets('has the caution over the keyboard, with the field over it', (
+      tester,
+    ) async {
+      for (final scale in [1.0, 2.0]) {
+        await tester.pumpWidget(const SizedBox());
+        location = StreamController();
+        await show(tester, scale: scale);
+        await fixAt(tester);
+        final before = tester.getRect(
+          find.text(strings.caution, skipOffstage: false),
+        );
+        final field = find.byType(TextField, skipOffstage: false);
+        await tester.ensureVisible(field);
+        await tester.tap(field);
+        await tester.pump();
+        tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+        tester.view.padding = const FakeViewPadding(top: 32);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+
+        final at = expectCaution(tester, 500);
+        expect(
+          tester.getRect(find.byType(EditableText)).bottom,
+          lessThanOrEqualTo(at.top),
+        );
+        await expectPinned(tester, 500);
+
+        // Back where it was.
+        tester.view.viewInsets = FakeViewPadding.zero;
+        tester.view.padding = const FakeViewPadding(top: 32, bottom: 24);
+        await tester.pump();
+        scroll(tester).jumpTo(0);
+        await tester.pump();
+        expect(tester.getRect(find.text(strings.caution)), before);
+      }
+    });
+
+    testWidgets('the caution stays put as a finger scrolls past the end', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        scale: 2,
+        theme: darkTheme.copyWith(platform: defaultTargetPlatform),
+      );
+      final at = expectCaution(tester, 776);
+      final reached = <double>[];
+      final finger = await tester.startGesture(const Offset(180, 600));
+      for (var step = 0; step < 20; step++) {
+        await finger.moveBy(Offset(0, step < 4 ? 60 : -90));
+        await tester.pump(const Duration(milliseconds: 16));
+        // A moving screen takes no taps, so this is only about the place.
+        final now = tester.getRect(find.text(strings.caution));
+        expect(now, rectMoreOrLessEquals(at), reason: '$step');
+        reached.add(scroll(tester).pixels);
+      }
+      // An iPhone goes past both ends, and comes back.
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
+        expect(reached.reduce(min), lessThan(0));
+        expect(
+          reached.reduce(max),
+          greaterThan(scroll(tester).maxScrollExtent),
+        );
+      }
+      await finger.up();
+      for (var frame = 0; frame < 60; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        final now = tester.getRect(find.text(strings.caution));
+        expect(now, rectMoreOrLessEquals(at), reason: 'let go, $frame');
+      }
+      await tester.pumpAndSettle();
+      expect(expectCaution(tester, 776), rectMoreOrLessEquals(at));
+    }, variant: TargetPlatformVariant.mobile());
 
     testWidgets('the keyboard does not change the size of the map', (
       tester,

@@ -74,7 +74,7 @@ void main() {
   /// Every text of the body below the depth, which has rows and short lines.
   void expectOneLineEach(WidgetTester tester) {
     final texts = find.descendant(
-      of: find.byType(CustomScrollView),
+      of: find.byType(SingleChildScrollView),
       matching: find.byType(RichText),
     );
     var rows = 0;

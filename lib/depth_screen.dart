@@ -11,6 +11,7 @@ import 'info_button.dart';
 import 'lake.dart';
 import 'level.dart';
 import 'location.dart';
+import 'main_layout.dart';
 import 'map_page.dart';
 import 'menu_drawer.dart';
 import 'strings.dart' as strings;
@@ -392,12 +393,6 @@ class _DepthScreenState extends State<DepthScreen> {
     builder: (_, _) => MapPage(map: _depthMap(), reading: _read()),
   );
 
-  /// All that the rows leave of the [height] they share, but no less than fits
-  /// some map over its key. The rest then scrolls.
-  double _mapHeight(BuildContext context, double height, double rows) =>
-      // The key grows with the text.
-      max(height - rows, 120 + MediaQuery.textScalerOf(context).scale(70));
-
   @override
   Widget build(BuildContext context) {
     final level = _level;
@@ -408,8 +403,7 @@ class _DepthScreenState extends State<DepthScreen> {
     // An entered level in use shows in an emptied field, not the gauge's.
     final hinted = hasText ? gauge : saved ?? gauge;
 
-    // The keyboard goes over the map, which would else be painted again for
-    // each of its steps. Not inside the Scaffold, which hides these.
+    // Not inside the Scaffold, which hides these.
     final keyboard = max(
       0.0,
       MediaQuery.viewInsetsOf(context).bottom -
@@ -537,35 +531,26 @@ class _DepthScreenState extends State<DepthScreen> {
                     ],
                   ),
                 ),
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
-                  child: Text(
-                    strings.caution,
-                    style: _smallStyle,
-                    textAlign: TextAlign.center,
-                  ),
-                ),
               ],
             );
-            return CustomScrollView(
-              slivers: [
-                SliverToBoxAdapter(child: rows),
-                SliverLayoutBuilder(
-                  builder: (context, sliver) => SliverToBoxAdapter(
-                    child: SizedBox(
-                      height: _mapHeight(
-                        context,
-                        constraints.maxHeight + keyboard,
-                        sliver.precedingScrollExtent,
-                      ),
-                      child: _depthMap(
-                        onOpen: () => Navigator.of(context)
-                            .push(MaterialPageRoute<void>(builder: _mapPage)),
-                      ),
-                    ),
-                  ),
+            return MainLayout(
+              keyboard: keyboard,
+              // Fits some map over its key, which grows with the text.
+              minMapHeight: 120 + MediaQuery.textScalerOf(context).scale(70),
+              rows: rows,
+              caution: const Padding(
+                padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
+                child: Text(
+                  strings.caution,
+                  style: _smallStyle,
+                  textAlign: TextAlign.center,
                 ),
-              ],
+              ),
+              map: _depthMap(
+                onOpen: () =>
+                    Navigator.of(context)
+                        .push(MaterialPageRoute<void>(builder: _mapPage)),
+              ),
             );
           },
         ),
