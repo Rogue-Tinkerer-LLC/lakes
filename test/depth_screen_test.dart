@@ -157,7 +157,12 @@ void main() {
 
   testWidgets('says why there is no fix', (tester) async {
     await show(tester, savedLevel: typed);
-    expect(find.text(strings.waitingForGps), findsOneWidget);
+    expect(
+      find.text(
+        'Waiting for GPS. The depth will show once there is a position.',
+      ),
+      findsOneWidget,
+    );
 
     for (final (reason, text) in [
       (NoFixReason.locationOff, strings.locationOff),
@@ -180,14 +185,29 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     expect(find.text('21 ft'), findsNothing);
-    expect(find.text(strings.waitingForGps), findsOneWidget);
+    expect(
+      find.text(
+        'No recent GPS position, so there is no depth. The last one was 16 '
+        'seconds ago.',
+      ),
+      findsOneWidget,
+    );
+
+    now = now.add(const Duration(minutes: 2));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('was 2 minutes ago.'), findsOneWidget);
   });
 
   testWidgets('shows no depth without a level', (tester) async {
     await show(tester);
     await fixAt(tester, 0);
 
-    expect(find.text(strings.needsLevel), findsOneWidget);
+    expect(
+      find.text(
+        'There is no current water level, so there is no depth. Set one below.',
+      ),
+      findsOneWidget,
+    );
     expect(find.text(strings.noLevel), findsOneWidget);
   });
 
@@ -202,14 +222,25 @@ void main() {
     await show(tester, savedLevel: typed);
     await fixAt(tester, 4);
 
-    expect(find.text('No reading'), findsOneWidget);
+    expect(
+      find.text(
+        'The survey does not cover this spot, so there is no depth here.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('shows no depth for a very rough position', (tester) async {
     await show(tester, savedLevel: typed);
     await fixAt(tester, 0, accuracyM: 500);
 
-    expect(find.text(strings.poorAccuracy), findsOneWidget);
+    expect(
+      find.text(
+        'GPS is too rough here to give a depth. It is only accurate to 1641 '
+        'ft.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('says a level over 7 days old is not used', (tester) async {
@@ -491,7 +522,14 @@ void main() {
       expect(find.text(strings.levelTooLow), findsNothing);
       await fixAt(tester, 3, speedMps: 10);
     }
-    expect(find.text(strings.levelTooLow), findsOneWidget);
+    expect(
+      find.text(
+        'The level in use looks too low, so no depth is shown. The boat is '
+        'moving over ground the app reads as dry or under 2 ft. Check the '
+        'level.',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Dry or very shallow'), findsNothing);
     expect(stored, isEmpty);
 

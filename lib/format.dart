@@ -17,6 +17,10 @@ String formatAge(Duration age) {
   return _ago(age.inDays, 'day');
 }
 
+/// Like [formatAge], but counts the seconds too.
+String formatFixAge(Duration age) =>
+    age.inMinutes < 1 ? _ago(age.inSeconds, 'second') : formatAge(age);
+
 /// Rounded up to ten seconds, since it is only an estimate.
 String formatTimeLeft(Duration left) =>
     '${(left.inSeconds / 10).ceil() * 10} seconds';

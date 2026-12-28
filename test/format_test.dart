@@ -23,6 +23,12 @@ void main() {
     expect(wholeMph(13.6), 30);
   });
 
+  test('formatFixAge counts seconds, then follows formatAge', () {
+    expect(formatFixAge(const Duration(seconds: 1)), '1 second ago');
+    expect(formatFixAge(const Duration(seconds: 59)), '59 seconds ago');
+    expect(formatFixAge(const Duration(minutes: 3)), '3 minutes ago');
+  });
+
   test('formatTimeLeft rounds up to ten seconds', () {
     expect(formatTimeLeft(const Duration(seconds: 120)), '120 seconds');
     expect(formatTimeLeft(const Duration(seconds: 81)), '90 seconds');

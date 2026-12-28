@@ -16,7 +16,10 @@ String credit(String publisher, int year, String license) =>
     'Survey data: $publisher, $year. $license.';
 
 // In place of the depth.
-const waitingForGps = 'Waiting for GPS';
+const waitingForGps =
+    'Waiting for GPS. The depth will show once there is a position.';
+String lostGps(String age) =>
+    'No recent GPS position, so there is no depth. The last one was $age.';
 const locationOff = 'Location is off. Turn it on in Settings to see the depth.';
 const permissionDenied =
     'This app needs your location to look up the depth. Allow it in Settings. '
@@ -24,12 +27,15 @@ const permissionDenied =
 const approximateOnly =
     'This app needs your precise location to look up the depth. Allow precise '
     'location in Settings.';
-const poorAccuracy = 'GPS is too rough here to give a depth.';
+String poorAccuracy(int feet) =>
+    'GPS is too rough here to give a depth. It is only accurate to $feet ft.';
 const levelTooLow =
-    'The level in use looks too low. The boat is moving over ground the app '
-    'reads as dry or under 2 ft. Check the level.';
-const needsLevel = 'No water level yet';
-const noReading = 'No reading';
+    'The level in use looks too low, so no depth is shown. The boat is moving '
+    'over ground the app reads as dry or under 2 ft. Check the level.';
+const needsLevel =
+    'There is no current water level, so there is no depth. Set one below.';
+const noReading =
+    'The survey does not cover this spot, so there is no depth here.';
 const dryOrVeryShallow = 'Dry or very shallow';
 const underOneFoot = 'Less than 1 ft';
 String feet(int feet) => '$feet ft';

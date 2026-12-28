@@ -56,6 +56,8 @@ class _DepthScreenState extends State<DepthScreen> {
   SavedLevel? _saved;
   String? _note;
   Fix? _fix;
+
+  /// When the last fix came, kept after the fix itself is dropped.
   DateTime? _fixArrived;
   NoFixReason _noFixReason = NoFixReason.waiting;
   DateTime? _tooShallowSince;
@@ -89,7 +91,9 @@ class _DepthScreenState extends State<DepthScreen> {
   void _onTick() {
     setState(() {
       final arrived = _fixArrived;
-      if (arrived != null && widget.now().difference(arrived) > maxFixAge) {
+      if (_fix != null &&
+          arrived != null &&
+          widget.now().difference(arrived) > maxFixAge) {
         _dropFix(NoFixReason.waiting);
       }
     });
@@ -117,7 +121,6 @@ class _DepthScreenState extends State<DepthScreen> {
 
   void _dropFix(NoFixReason reason) {
     _fix = null;
-    _fixArrived = null;
     _tooShallowSince = null;
     _noFixReason = reason;
   }
@@ -338,20 +341,29 @@ class _DepthScreenState extends State<DepthScreen> {
     if (fix == null) {
       return [
         _Message(switch (_noFixReason) {
-          NoFixReason.waiting => strings.waitingForGps,
+          NoFixReason.waiting => switch (_fixArrived) {
+            null => strings.waitingForGps,
+            final arrived => strings.lostGps(
+              formatFixAge(widget.now().difference(arrived)),
+            ),
+          },
           NoFixReason.locationOff => strings.locationOff,
           NoFixReason.permissionDenied => strings.permissionDenied,
           NoFixReason.approximateOnly => strings.approximateOnly,
         }),
       ];
     }
-    if (_isPoor(fix)) return const [_Message(strings.poorAccuracy)];
+    if (fix.accuracyM case final accuracyM? when _isPoor(fix)) {
+      return [
+        _Message(strings.poorAccuracy((accuracyM * feetPerMetre).ceil())),
+      ];
+    }
     if (levelLooksTooLow(_tooShallowSince, fix.time)) {
       return const [_Message(strings.levelTooLow)];
     }
     final depth = depthOver(floorFt, level?.feet);
     if (depth == null) return const [_Message(strings.needsLevel)];
-    if (depth is NoReading) return const [_BigText(strings.noReading)];
+    if (depth is NoReading) return const [_Message(strings.noReading)];
     final nearby = widget.lake.floor.floorRangeFt(
       fix.lat,
       fix.lon,
