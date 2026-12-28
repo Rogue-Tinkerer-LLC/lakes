@@ -327,6 +327,27 @@ void main() {
     expect(find.textContaining('was 2 minutes ago.'), findsOneWidget);
   });
 
+  testWidgets('drops an old depth after the clock is set back', (tester) async {
+    await show(tester, savedLevel: typed);
+    await fixAt(tester, 0, speedMps: 8.94);
+    now = noon.add(const Duration(seconds: 20));
+    await tester.pump(const Duration(seconds: 1));
+    now = noon.subtract(const Duration(hours: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('was 0 seconds ago.'), findsOneWidget);
+
+    // Set back while the depth is still up.
+    await fixAt(tester, 0, speedMps: 8.94);
+    expect(depth('21 ft'), findsOneWidget);
+    now = now.subtract(const Duration(hours: 1));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(depth('21 ft'), findsNothing);
+    expect(row(strings.speedLabel), findsNothing);
+    expect(row(strings.positionLabel), findsNothing);
+    expect(find.textContaining('was 0 seconds ago.'), findsOneWidget);
+  });
+
   testWidgets('shows no depth without a level', (tester) async {
     await show(tester);
     await fixAt(tester, 0);

@@ -147,9 +147,10 @@ class _DepthScreenState extends State<DepthScreen> {
   void _onTick() {
     setState(() {
       final arrived = _fixArrived;
+      // Either way, since the clock can be set back.
       if (_fix != null &&
           arrived != null &&
-          widget.now().difference(arrived) > maxFixAge) {
+          widget.now().difference(arrived).abs() > maxFixAge) {
         _dropFix(NoFixReason.waiting);
       }
       _dropOldText();
@@ -488,7 +489,12 @@ class _DepthScreenState extends State<DepthScreen> {
           NoFixReason.waiting => switch (_fixArrived) {
             null => strings.waitingForGps,
             final arrived => strings.lostGps(
-              formatFixAge(widget.now().difference(arrived)),
+              // Not below zero, when the clock has been set back.
+              formatFixAge(
+                Duration(
+                  seconds: max(0, widget.now().difference(arrived).inSeconds),
+                ),
+              ),
             ),
           },
           NoFixReason.locationOff => strings.locationOff,
