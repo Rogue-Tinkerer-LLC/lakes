@@ -128,7 +128,7 @@ String steepBank(int spread) =>
     'or more. Try again on a gentler spot.';
 
 // Where the level in use came from.
-String typedLevel(String age) => 'Typed $age';
+String typedLevel(String age) => 'Entered $age';
 String detectedLevel(String age) => "Set at the water's edge $age";
 String setGpsLevel(String age) => 'Rough, set from GPS $age';
 const liveGpsLevel = 'Rough, using the GPS level';

@@ -139,7 +139,7 @@ void main() {
     expectRow('Shallowest', '11 ft within 20 ft');
     expect(find.textContaining('GPS accuracy is poor'), findsNothing);
     expect(find.widgetWithText(TextField, '4861.7'), findsOneWidget);
-    expect(find.text('Typed 2 days ago'), findsOneWidget);
+    expect(find.text('Entered 2 days ago'), findsOneWidget);
     expectRow('Speed', '20 mph');
     expectRow('Heading', '274° W');
     expectRow('Accuracy', '20 ft');
@@ -299,7 +299,7 @@ void main() {
     await fixAt(tester, 0);
     await setPhoneHeight(tester, '13');
 
-    expect(find.text('Typed just now'), findsOneWidget);
+    expect(find.text('Entered just now'), findsOneWidget);
     expect(depth('21 ft'), findsOneWidget);
     expect(stored, isEmpty);
   });
@@ -317,7 +317,7 @@ void main() {
     expectRow('GPS level', 'None yet');
 
     await sitOnTheLake(tester);
-    expect(find.text('Typed 2 minutes ago'), findsOneWidget);
+    expect(find.text('Entered 2 minutes ago'), findsOneWidget);
     expectRow('GPS level', '~4,861 ft');
   });
 
@@ -333,7 +333,7 @@ void main() {
       expect(find.text('No level in use'), findsOneWidget);
 
       await tester.pump(const Duration(milliseconds: 1));
-      expect(find.text('Typed just now'), findsOneWidget);
+      expect(find.text('Entered just now'), findsOneWidget);
       expect(depth('30 ft'), findsOneWidget);
       expect(find.widgetWithText(TextField, '4,870.5'), findsOneWidget);
       expect(stored.single!.feet, 4870.5);
@@ -361,7 +361,7 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pump();
 
-      expect(find.text('Typed just now'), findsOneWidget);
+      expect(find.text('Entered just now'), findsOneWidget);
       expect(stored, hasLength(1));
       await tester.pump(typingPause);
       expect(stored, hasLength(1));
@@ -373,7 +373,7 @@ void main() {
       await tester.tap(find.text('Lake Pueblo'));
       await tester.pump();
 
-      expect(find.text('Typed just now'), findsOneWidget);
+      expect(find.text('Entered just now'), findsOneWidget);
       expect(stored, hasLength(1));
     });
 
@@ -407,7 +407,7 @@ void main() {
       await tester.enterText(levelField, '4870');
       await tester.pump(typingPause);
       expect(find.text(range), findsNothing);
-      expect(find.text('Typed just now'), findsOneWidget);
+      expect(find.text('Entered just now'), findsOneWidget);
       expect(depth('30 ft'), findsOneWidget);
     });
 
