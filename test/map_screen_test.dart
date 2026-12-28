@@ -1520,6 +1520,29 @@ void main() {
       expect(find.text('7 ft'), findsOneWidget);
     });
 
+    testWidgets('a pinch that the message cut short comes to rest', (
+      tester,
+    ) async {
+      await show(tester);
+      await fixAt(tester);
+      final center = tester.getCenter(cells);
+      const from = Offset(40, 0);
+      final left = await tester.startGesture(center - from);
+      final right = await tester.startGesture(center + from);
+      await left.moveTo(center - from * 1.25);
+      await right.moveTo(center + from * 1.25);
+      await tester.pump();
+      expect(cellsOf(tester).view.pxPerCell, closeTo(2.5, 0.01));
+
+      await speedOverGround(tester);
+      expect(cells, findsNothing);
+      await left.up();
+      await right.up();
+      await fixAt(tester);
+
+      expect(cellsOf(tester).view.pxPerCell, 2);
+    });
+
     testWidgets('for a rough position, the map is there without the boat', (
       tester,
     ) async {

@@ -148,7 +148,13 @@ class _DepthMapState extends State<DepthMap>
   void didUpdateWidget(DepthMap oldWidget) {
     super.didUpdateWidget(oldWidget);
     // Whatever a finger was doing ended with the map.
-    if (widget.levelFt == null) _pinched = _dragged = false;
+    if (widget.levelFt == null) {
+      _pinched = _dragged = false;
+      // No finger will lift from it to bring a pinch to a whole level.
+      if (_view case final view?) {
+        _view = MapView(center: view.center, zoom: view.zoom);
+      }
+    }
     _follow();
   }
 
