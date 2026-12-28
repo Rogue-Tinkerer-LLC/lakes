@@ -40,15 +40,17 @@ void main() {
     WidgetTester tester,
     SavedLevel? savedLevel, {
     SavedLevel? gauge,
+    Size size = const Size(360, 740),
+    ThemeData? theme,
   }) async {
     location = StreamController();
     compass = StreamController();
-    tester.view.physicalSize = const Size(360, 740);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        theme: lightTheme,
+        theme: theme ?? lightTheme,
         home: DepthScreen(
           lake: lake,
           location: location.stream,
@@ -374,4 +376,106 @@ void main() {
     expect(rects, hasLength(5));
     expect(rects.values.toSet(), hasLength(1), reason: '$rects');
   });
+
+  /// What is cut off, or broken inside a word.
+  List<String> cutTexts(WidgetTester tester) => [
+    for (final element in find.byType(RichText).evaluate())
+      if (element.renderObject! as RenderParagraph case final paragraph
+          when paragraph.didExceedMaxLines ||
+              paragraph.getMinIntrinsicWidth(double.infinity) >
+                  paragraph.size.width + 0.5)
+        paragraph.text.toPlainText(),
+  ];
+
+  /// Whether all of the field's text is inside the field.
+  bool fieldShowsAll(WidgetTester tester) {
+    final editable = tester.state<EditableTextState>(find.byType(EditableText));
+    final render = editable.renderEditable;
+    final boxes = render.getBoxesForSelection(
+      TextSelection(
+        baseOffset: 0,
+        extentOffset: editable.textEditingValue.text.length,
+      ),
+    );
+    return boxes.isNotEmpty &&
+        boxes.every(
+          (box) => box.left >= -0.5 && box.right <= render.size.width + 0.5,
+        );
+  }
+
+  for (final width in [320.0, 360.0, 412.0]) {
+    for (final scale in [1.0, 1.3, 1.6, 2.0, 2.5, 3.0, 3.12]) {
+      testWidgets('nothing is cut at width $width and scale $scale', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        now = noon;
+        final size = Size(width, 740);
+        final wrong = <String>[];
+
+        void check(String state) {
+          wrong.addAll([
+            for (final text in cutTexts(tester)) '$state: "$text"',
+          ]);
+          final error = tester.takeException();
+          if (error != null) wrong.add('$state: $error');
+        }
+
+        for (final (name, theme) in [
+          ('light', lightTheme),
+          ('dark', darkTheme),
+        ]) {
+          await tester.pumpWidget(const SizedBox());
+          await show(
+            tester,
+            null,
+            gauge: SavedLevel(4898.7, LevelSource.usgs, noon),
+            size: size,
+            theme: theme,
+          );
+          compass.add(257);
+          await fix(tester, speedMps: 0);
+          expect(find.text('4898.7'), findsOneWidget);
+          expect(find.text('257° W (magnetic)'), findsOneWidget);
+          check('$name hint');
+
+          final field = find.byType(TextField);
+          await tester.ensureVisible(field);
+          await tester.pump();
+          await tester.enterText(field, '4898.7');
+          await tester.pump(typingPause);
+          await tester.pumpAndSettle();
+          if (!fieldShowsAll(tester)) wrong.add('$name: typing cut');
+          check('$name typing');
+
+          FocusManager.instance.primaryFocus?.unfocus();
+          await tester.pump();
+          await tester.pumpWidget(const SizedBox());
+          await show(
+            tester,
+            SavedLevel(4898.7, LevelSource.typed, noon),
+            size: size,
+            theme: theme,
+          );
+          await fix(tester, speedMps: 30);
+          if (!fieldShowsAll(tester)) wrong.add('$name: entered cut');
+          check('$name entered');
+
+          final unit = find.descendant(of: field, matching: find.text('ft'));
+          final clear = find.byTooltip('Clear the water level');
+          await tester.ensureVisible(clear);
+          await tester.pump();
+          expect(unit.hitTestable(), findsOneWidget);
+          final target = tester.getSize(clear);
+          expect(target.shortestSide, greaterThanOrEqualTo(48));
+          await tester.tap(clear);
+          await tester.pump();
+          expect(find.text('4898.7'), findsNothing);
+        }
+
+        expect(wrong, isEmpty);
+      });
+    }
+  }
 }

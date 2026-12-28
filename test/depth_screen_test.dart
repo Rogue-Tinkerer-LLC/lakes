@@ -219,7 +219,13 @@ void main() {
     await fixAt(tester, 0);
 
     expect(find.text('Enter the water level.'), findsOneWidget);
-    expect(find.byType(FittedBox), findsNothing);
+    // No large reading.
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is Text && widget.style?.fontSize == 112,
+      ),
+      findsNothing,
+    );
     expect(row(strings.shallowestLabel), findsNothing);
   });
 
@@ -507,7 +513,9 @@ void main() {
     /// Everything in the column between the two horizontal rules.
     List<Widget> betweenTheRules(WidgetTester tester) {
       final column = tester.widget<Column>(
-        find.ancestor(of: levelField, matching: find.byType(Column)).first,
+        find
+            .ancestor(of: row('Water level'), matching: find.byType(Column))
+            .first,
       );
       final rules = [
         for (final (i, child) in column.children.indexed)

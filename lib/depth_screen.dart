@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -254,7 +255,13 @@ class _DepthScreenState extends State<DepthScreen> {
         : lake.floor.floorFt(fix.lat, fix.lon);
 
     return Scaffold(
-      appBar: AppBar(title: const Text(strings.mainTitle)),
+      appBar: AppBar(
+        // Smaller on a narrow phone, rather than cut short.
+        title: const FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(strings.mainTitle),
+        ),
+      ),
       drawer: MenuDrawer(about: (_) => AboutPage(lake: widget.lake)),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -282,6 +289,15 @@ class _DepthScreenState extends State<DepthScreen> {
               LabeledRow(
                 label: strings.levelLabel,
                 info: strings.levelInfo,
+                valueWidth: (context) =>
+                    wordWidth(
+                      context,
+                      lake.maxLevelFt.toStringAsFixed(1),
+                      Theme.of(context).textTheme.bodyLarge?.merge(_valueStyle),
+                    ) +
+                    wordWidth(context, strings.ft, _valueStyle) +
+                    kMinInteractiveDimension +
+                    _fieldPadding,
                 child: Semantics(
                   container: true,
                   label: strings.levelLabel,
@@ -341,40 +357,45 @@ class _DepthScreenState extends State<DepthScreen> {
               if (_note case final note?) _Notice(note),
               const Divider(height: 24),
               if (fix?.speedMps case final speedMps?)
-                LabeledRow(
-                  label: strings.speedLabel,
-                  child: _Value(strings.speed(wholeMph(speedMps))),
+                _valueRow(
+                  strings.speedLabel,
+                  strings.speed(wholeMph(speedMps)),
                 ),
               if (heading != null)
-                LabeledRow(
-                  label: strings.headingLabel,
+                _valueRow(
+                  strings.headingLabel,
                   info: strings.headingInfo,
-                  child: _Value(
-                    heading.fromCourse
-                        ? formatHeading(heading.degrees)
-                        : strings.magneticHeading(
-                            formatHeading(heading.degrees),
-                          ),
-                  ),
+                  heading.fromCourse
+                      ? formatHeading(heading.degrees)
+                      : strings.magneticHeading(formatHeading(heading.degrees)),
                 ),
               if (fix != null)
                 LabeledRow(
                   label: strings.positionLabel,
+                  valueWidth: (context) => max(
+                    wordWidth(context, formatLatitude(fix.lat), _valueStyle),
+                    wordWidth(context, formatLongitude(fix.lon), _valueStyle),
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    // The largest text can be wider than the screen.
                     children: [
-                      _Value(formatLatitude(fix.lat)),
-                      _Value(formatLongitude(fix.lon)),
+                      for (final coordinate in [
+                        formatLatitude(fix.lat),
+                        formatLongitude(fix.lon),
+                      ])
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: _Value(coordinate),
+                        ),
                     ],
                   ),
                 ),
               if (fix?.accuracyM case final accuracyM?)
-                LabeledRow(
-                  label: strings.accuracyLabel,
+                _valueRow(
+                  strings.accuracyLabel,
                   info: strings.accuracyInfo,
-                  child: _Value(
-                    strings.feet((accuracyM * feetPerMetre).ceil()),
-                  ),
+                  strings.feet((accuracyM * feetPerMetre).ceil()),
                 ),
             ],
           ),
@@ -431,16 +452,14 @@ class _DepthScreenState extends State<DepthScreen> {
     return [
       _BigText(_describeDepth(depth)),
       if (shallowest != null)
-        LabeledRow(
-          label: strings.shallowestLabel,
+        _valueRow(
+          strings.shallowestLabel,
           info: strings.shallowestInfo,
-          child: _Value(
-            strings.shallowest(
-              shallowest is DryOrVeryShallow
-                  ? strings.dry
-                  : _describeDepth(shallowest),
-              radiusFt,
-            ),
+          strings.shallowest(
+            shallowest is DryOrVeryShallow
+                ? strings.dry
+                : _describeDepth(shallowest),
+            radiusFt,
           ),
         ),
       if (fix.accuracyM case final accuracyM? when accuracyM > maxNearbyRadiusM)
@@ -477,6 +496,16 @@ const _bigSize = 112.0;
 const _bigHeight = 1.1;
 const _smallStyle = TextStyle(fontSize: 16);
 const _valueStyle = TextStyle(fontSize: 18);
+
+/// What the level field holds beside its number, its unit, and its icon.
+const _fieldPadding = 20.0;
+
+LabeledRow _valueRow(String label, String value, {String? info}) => LabeledRow(
+  label: label,
+  info: info,
+  valueWidth: (context) => wordWidth(context, value, _valueStyle),
+  child: _Value(value),
+);
 
 class _Value extends StatelessWidget {
   const _Value(this.text);
