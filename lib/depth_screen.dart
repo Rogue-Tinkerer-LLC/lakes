@@ -339,11 +339,6 @@ class _DepthScreenState extends State<DepthScreen> {
                         ),
                 ),
               ),
-              LabeledRow(
-                label: strings.rawHeightLabel,
-                info: strings.rawHeightInfo,
-                child: _Value(_describeRawHeight(fix)),
-              ),
             ],
           ),
         ),
@@ -440,21 +435,6 @@ String _fieldText(SavedLevel? level) =>
     level == null ? '' : _levelFeet(level.feet, level.source);
 
 bool _isPoor(Fix fix) => (fix.accuracyM ?? 0) > worstAccuracyM;
-
-String _describeRawHeight(Fix? fix) {
-  final height = fix?.height;
-  if (height == null) return strings.noRawHeight;
-  final accuracyM = fix?.heightAccuracyM;
-  return switch (height.kind) {
-    HeightKind.ellipsoidal => strings.rawEllipsoidal,
-    HeightKind.meanSeaLevel => strings.rawMeanSeaLevel,
-  }(
-    height.metres.toStringAsFixed(1),
-    accuracyM == null
-        ? strings.noVerticalAccuracy
-        : strings.verticalAccuracy(accuracyM.toStringAsFixed(1)),
-  );
-}
 
 String _describeDepth(Depth depth) => switch (depth) {
   NoReading() => strings.noReading,

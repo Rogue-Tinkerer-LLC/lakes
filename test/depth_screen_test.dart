@@ -66,7 +66,6 @@ void main() {
     double? speedMps,
     double? courseDeg,
     Height? height,
-    double? heightAccuracyM,
   }) async {
     location.add(
       GotFix(
@@ -78,7 +77,6 @@ void main() {
           speedMps: speedMps,
           courseDeg: courseDeg,
           height: height,
-          heightAccuracyM: heightAccuracyM,
         ),
       ),
     );
@@ -312,28 +310,6 @@ void main() {
     await sitOnTheLake(tester);
     expectRow('Level in use', '4861.7 ft, typed 2 minutes ago');
     expectRow('GPS level', 'About 4861 ft, rough. Steady to 4 ft over 2 min.');
-  });
-
-  testWidgets('shows the raw GPS height and its kind', (tester) async {
-    await show(tester, savedLevel: typed);
-    expectRow('Raw GPS height', 'None right now');
-
-    await fixAt(
-      tester,
-      0,
-      height: const Height.ellipsoidal(1463.27),
-      heightAccuracyM: 4.5,
-    );
-    expectRow(
-      'Raw GPS height',
-      '1463.3 m, ellipsoidal, vertical accuracy 4.5 m',
-    );
-
-    await fixAt(tester, 0, height: const Height.meanSeaLevel(1482.9));
-    expectRow(
-      'Raw GPS height',
-      '1482.9 m, above mean sea level, vertical accuracy not reported',
-    );
   });
 
   testWidgets('uses and stores a typed level', (tester) async {
@@ -596,7 +572,6 @@ void main() {
       strings.headingLabel: strings.headingInfo,
       strings.accuracyLabel: strings.accuracyInfo,
       strings.gpsLevelLabel: strings.gpsLevelInfo,
-      strings.rawHeightLabel: strings.rawHeightInfo,
     };
     expect(find.byType(InfoButton), findsNWidgets(infos.length));
     for (final MapEntry(key: label, value: text) in infos.entries) {

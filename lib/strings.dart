@@ -203,15 +203,3 @@ const gpsLevelInfo =
 String gpsEstimate(int feet, int spread, int minutes) =>
     'About $feet ft, rough. Steady to $spread ft over $minutes min.';
 const noGpsEstimate = 'Not enough readings on the water yet';
-const rawHeightLabel = 'Raw GPS height';
-const rawHeightInfo =
-    'The height the phone reports, in meters, before the app converts it. '
-    'Android measures it from the ellipsoid and iPhone from sea level. The '
-    'two are about 61 ft apart here.';
-String rawEllipsoidal(String metres, String accuracy) =>
-    '$metres m, ellipsoidal, $accuracy';
-String rawMeanSeaLevel(String metres, String accuracy) =>
-    '$metres m, above mean sea level, $accuracy';
-String verticalAccuracy(String metres) => 'vertical accuracy $metres m';
-const noVerticalAccuracy = 'vertical accuracy not reported';
-const noRawHeight = 'None right now';
