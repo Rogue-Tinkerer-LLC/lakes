@@ -29,10 +29,9 @@ The lake floor comes from a 2023 Bureau of Reclamation survey that is stored in 
 
 - **A level you type.** This is usually a published gauge reading.
 - **A level you set at the water's edge.** The App uses the surveyed ground height where the phone is.
-- **A level you set from GPS.** This saves the App's GPS altitude estimate at that moment. **It is an estimate, not a measured level.** Saving it does not make it any more accurate.
-- **An automatic estimate from GPS altitude.** The App uses this when no fresh level is set.
+- **An automatic estimate from GPS altitude.** The App uses this when no fresh level is set. **It is an estimate, not a measured level.**
 
-A level you type or set is used for up to 7 days. The two GPS levels are equally rough, and they are the least accurate by a wide margin.
+A level you type or set is used for up to 7 days. The GPS level is rough, and it is the least accurate by a wide margin.
 
 The App is **not**:
 
@@ -130,7 +129,7 @@ An error in the water level moves every depth on the lake by the same amount. A 
 | A level set away from the water's edge | Unmeasured, because it depends on where you stand. Standing up the bank sets the level too high and **reads deep**. Setting it afloat makes it too low by the depth under you. The App refuses only when it already has a GPS level, and that level is more than 15 ft above the lake floor under the phone. | The height you are above or below the waterline |
 | Waves, wakes, and wind | Unmeasured. A trough takes water away for a moment. | 3 ft (assumed) |
 
-**A level from GPS altitude, whether automatic or saved with "Set from GPS":**
+**A level from GPS altitude:**
 
 | Source of error | Measured or published | Pessimistic figure |
 | --- | --- | --- |
@@ -141,7 +140,7 @@ An error in the water level moves every depth on the lake by the same amount. A 
 | Phone height above the water | You enter this, from 0 to 30 ft. It starts at 3 ft. A wrong entry moves the level foot for foot. If the phone is 8 ft up and the entry says 3 ft, every depth **reads deep** by 5 ft. An entry that is too high reads shallow by the same rule. | **30 ft** |
 | Height references | Android measures from one reference and iPhone from another. They are ~61 ft apart here. The App converts each one to within ~1 ft. Apple says some readings may, rarely, use an older reference that differs by up to ~16 ft (5 m). | 16 ft on iPhone, 1 ft on Android |
 
-The phone height only affects a level from GPS. Correcting it later does not change a level you already saved with "Set from GPS". Please set the level again.
+The phone height only affects a level from GPS.
 
 The App does not show how steady its GPS readings were. **Steady readings do not measure how far the level is from the truth.** The real error can be many times larger.
 
@@ -173,12 +172,12 @@ These are estimates made by adding up the rows above. They are not guarantees.
 | Situation | How wrong the depth can be |
 | --- | --- |
 | **Ordinary day, good level.** A fresh, correct level that you typed or set at the water's edge, open sky, gentle floor. | Up to **~10 ft** |
-| **Ordinary day, GPS level.** The same, with an automatic level or one saved with "Set from GPS", and the right phone height. | Up to **~45 ft** |
+| **Ordinary day, GPS level.** The same, with an automatic level and the right phone height. | Up to **~45 ft** |
 | **Bad case, good level.** Weak GPS, steep floor, or a level several days old. | **~50 ft** |
 | **Bad case, wrong level or GPS level.** | **More than 100 ft**, which is as much as the deepest water in the lake |
 | **Rocks, trees, debris, a fault, or a bug** | **Any amount.** The App can show deep water where there is none. |
 
-**A level set from GPS is as rough as the automatic one.** Please do not read it as a measured level.
+**A level from GPS altitude is rough.** Please do not read it as a measured level.
 
 **The shallow end is the one to believe.** Plan on the smallest depth the App shows, then assume there may be less. Never treat a deep reading as proof that the water is deep.
 
