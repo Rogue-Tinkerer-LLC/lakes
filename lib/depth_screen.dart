@@ -235,10 +235,10 @@ class _DepthScreenState extends State<DepthScreen> {
 
   bool get _isTyping => _typing?.isActive ?? false;
 
-  void _useLevel(SavedLevel? level, {String? note}) {
+  void _useLevel(SavedLevel? level) {
     setState(() {
       _saved = level;
-      _note = note;
+      _note = null;
       _tooShallowSince = null;
     });
     widget.onLevelChanged(level);
@@ -260,6 +260,7 @@ class _DepthScreenState extends State<DepthScreen> {
         _field.text.isNotEmpty) {
       _field.clear();
       _saved = null;
+      _note = null;
       widget.onLevelChanged(null);
     }
   }
@@ -292,9 +293,10 @@ class _DepthScreenState extends State<DepthScreen> {
     final lake = widget.lake;
     final feet = parseFeet(_field.text, lake.minLevelFt, lake.maxLevelFt);
     if (feet == null) {
-      _useLevel(
-        null,
-        note: strings.levelOutOfRange(
+      // The level in use stays until a good one replaces it, since a bad one
+      // may only be half typed.
+      setState(
+        () => _note = strings.levelOutOfRange(
           lake.minLevelFt.toStringAsFixed(1),
           lake.maxLevelFt.toStringAsFixed(1),
         ),

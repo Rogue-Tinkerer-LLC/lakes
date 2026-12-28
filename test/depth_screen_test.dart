@@ -855,26 +855,85 @@ void main() {
       expect(stored, isEmpty);
     });
 
-    testWidgets('leaves no level for a bad one', (tester) async {
+    testWidgets('keeps the saved level through a bad one', (tester) async {
       await show(tester, savedLevel: typed);
       await fixAt(tester, 0);
-      for (final text in ['486', '4899', '48.61.7']) {
-        stored.clear();
+      for (final text in ['48', '486', '4899', '48.61.7']) {
         await tester.enterText(levelField, text);
         await tester.pump(typingPause);
 
         expect(find.text(range), findsOneWidget);
-        expect(find.text('Enter the water level.'), findsOneWidget);
-        expect(find.textContaining('Entered'), findsNothing);
+        expect(find.text('Entered just now'), findsOneWidget);
+        expect(depth('21 ft'), findsOneWidget);
         expect(find.widgetWithText(TextField, text), findsOneWidget);
-        expect(stored, [null]);
+        expect(stored, isEmpty);
       }
 
-      await tester.enterText(levelField, '4870');
+      await tester.enterText(levelField, '4850.2');
       await tester.pump(typingPause);
       expect(find.text(range), findsNothing);
-      expect(find.text('Entered just now'), findsOneWidget);
-      expect(depth('30 ft'), findsOneWidget);
+      expect(depth('10 ft'), findsOneWidget);
+      expect(stored.single!.feet, 4850.2);
+    });
+
+    for (final (name, finish) in [
+      (
+        'done',
+        (WidgetTester tester) =>
+            tester.testTextInput.receiveAction(TextInputAction.done),
+      ),
+      (
+        'left',
+        (WidgetTester tester) =>
+            tester.tap(find.text('Lake Pueblo Depth Finder')),
+      ),
+    ]) {
+      for (final paused in [false, true]) {
+        testWidgets('puts the saved level back over a bad one when $name, '
+            '${paused ? 'after' : 'before'} a pause', (tester) async {
+          await show(tester, savedLevel: typed);
+          await tester.enterText(levelField, '48');
+          if (paused) await tester.pump(typingPause);
+          await finish(tester);
+          await tester.pump();
+
+          expect(find.widgetWithText(TextField, '4861.7'), findsOneWidget);
+          // Says why the typing went.
+          expect(find.text(range), findsOneWidget);
+          await tester.pump(typingPause);
+          expect(stored, isEmpty);
+        });
+      }
+    }
+
+    testWidgets('keeps the gauge in use through a bad one', (tester) async {
+      final gauge = SavedLevel(4861.7, LevelSource.usgs, noon);
+      await show(tester, savedGaugeLevel: gauge);
+      await fixAt(tester, 0);
+      await tester.enterText(levelField, '48');
+      await tester.pump(typingPause);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+
+      expect(find.widgetWithText(TextField, '48'), findsOneWidget);
+      expect(find.text(range), findsOneWidget);
+      expect(find.text('USGS gauge, just now'), findsOneWidget);
+      expect(depth('21 ft'), findsOneWidget);
+      expect(stored, isEmpty);
+    });
+
+    testWidgets('drops a saved level that ends under a bad one', (
+      tester,
+    ) async {
+      await show(tester, savedLevel: typed);
+      await tester.enterText(levelField, '48');
+      await tester.pump(typingPause);
+      now = noon.add(const Duration(days: 8));
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(stored, [null]);
+      expect(find.widgetWithText(TextField, '48'), findsNothing);
+      expect(find.text(range), findsNothing);
     });
 
     testWidgets('leaves no level when emptied', (tester) async {
@@ -1243,8 +1302,9 @@ void main() {
       await tester.enterText(levelField, '9');
       await tester.pump(typingPause);
       expect(find.text('Enter 4751.7 to 4898.7 ft.'), findsOneWidget);
-      expect(find.text('USGS gauge, just now'), findsOneWidget);
-      expect(depth('21 ft'), findsOneWidget);
+      expect(find.text('Entered just now'), findsOneWidget);
+      expect(depth('30 ft'), findsOneWidget);
+      expect(stored, hasLength(1));
 
       await tester.enterText(levelField, '');
       await tester.pump(typingPause);
