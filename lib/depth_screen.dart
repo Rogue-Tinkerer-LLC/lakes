@@ -361,12 +361,17 @@ class _DepthScreenState extends State<DepthScreen> {
                       minHeight:
                           MediaQuery.textScalerOf(context).scale(_bigSize) *
                               _bigHeight +
-                          kMinInteractiveDimension +
-                          8,
+                          stackedRowHeight(
+                            context,
+                            label: strings.shallowestLabel,
+                            value: _keepUnits(_widestShallowest),
+                            valueStyle: _valueStyle,
+                            width: constraints.maxWidth - 32,
+                          ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: _depthLines(fix, floorFt, level, labelWidth),
+                      children: _depthLines(fix, floorFt, level),
                     ),
                   ),
                   const Divider(height: 24),
@@ -499,11 +504,9 @@ class _DepthScreenState extends State<DepthScreen> {
     final label = [
       width * 2 / 5,
       labelWidth(context, strings.levelLabel, info: true),
-      labelWidth(context, strings.shallowestLabel, info: true),
       labelWidth(context, strings.positionLabel, info: false),
     ].reduce(max);
     final widest = [
-      value(strings.shallowest(strings.underOneFoot, 98)),
       value(
             widget.lake.maxLevelFt.toStringAsFixed(1),
             Theme.of(context).textTheme.bodyLarge!.merge(_valueStyle),
@@ -516,12 +519,7 @@ class _DepthScreenState extends State<DepthScreen> {
     return label + widest > width ? null : label;
   }
 
-  List<Widget> _depthLines(
-    Fix? fix,
-    double? floorFt,
-    LevelInUse? level,
-    double? labelWidth,
-  ) {
+  List<Widget> _depthLines(Fix? fix, double? floorFt, LevelInUse? level) {
     if (fix == null) {
       return [
         _Message(switch (_noFixReason) {
@@ -569,7 +567,8 @@ class _DepthScreenState extends State<DepthScreen> {
       if (shallowest != null)
         _valueRow(
           strings.shallowestLabel,
-          labelWidth: labelWidth,
+          // Too long to share a line with its label, so it has its own.
+          labelWidth: null,
           info: strings.shallowestInfo,
           strings.shallowest(
             shallowest is DryOrVeryShallow
@@ -614,6 +613,9 @@ String _describeDepth(Depth depth) => switch (depth) {
   DepthFeet(:final feet) => strings.feet(feet),
 };
 
+/// The longest the Shallow value gets.
+final _widestShallowest = strings.shallowest(strings.underOneFoot, 98);
+
 const _bigSize = 112.0;
 const _bigHeight = 1.1;
 const _smallStyle = TextStyle(fontSize: 16);
@@ -631,11 +633,12 @@ LabeledRow _valueRow(
   label: label,
   info: info,
   labelWidth: labelWidth,
-  // A value under its label can wrap, but not between a number and its unit.
-  child: _Value(
-    labelWidth == null ? value.replaceAll(' ft', '\u00A0ft') : value,
-  ),
+  child: _Value(labelWidth == null ? _keepUnits(value) : value),
 );
+
+/// For a value under its label, which can wrap, but not between a number and
+/// its unit.
+String _keepUnits(String value) => value.replaceAll(' ft', '\u00A0ft');
 
 class _Value extends StatelessWidget {
   const _Value(this.text);

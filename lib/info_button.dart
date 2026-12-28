@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'strings.dart' as strings;
@@ -31,7 +33,16 @@ class InfoButton extends StatelessWidget {
 }
 
 /// The width [text] needs in [style] to stay on one line.
-double textWidth(BuildContext context, String text, TextStyle? style) {
+double textWidth(BuildContext context, String text, TextStyle? style) =>
+    _measure(context, text, style).width;
+
+/// The size of [text] in [style], wrapped to [maxWidth].
+Size _measure(
+  BuildContext context,
+  String text,
+  TextStyle? style, {
+  double maxWidth = double.infinity,
+}) {
   final painter = TextPainter(
     text: TextSpan(
       text: text,
@@ -45,10 +56,10 @@ double textWidth(BuildContext context, String text, TextStyle? style) {
     ),
     textDirection: Directionality.of(context),
     textScaler: MediaQuery.textScalerOf(context),
-  )..layout();
-  final width = painter.width;
+  )..layout(maxWidth: maxWidth);
+  final size = painter.size;
   painter.dispose();
-  return width;
+  return size;
 }
 
 const _labelStyle = TextStyle(fontSize: 16);
@@ -58,6 +69,26 @@ const _labelStyle = TextStyle(fontSize: 16);
 double labelWidth(BuildContext context, String label, {required bool info}) =>
     textWidth(context, label, _labelStyle) +
     (info ? kMinInteractiveDimension : 8);
+
+/// The height of a [LabeledRow] with a circled i and its value below, [width]
+/// wide, holding [value].
+double stackedRowHeight(
+  BuildContext context, {
+  required String label,
+  required String value,
+  required TextStyle valueStyle,
+  required double width,
+}) =>
+    max(
+      kMinInteractiveDimension,
+      _measure(context, label, _labelStyle).height,
+    ) +
+    _stackedSpacing +
+    _measure(context, value, valueStyle, maxWidth: width).height +
+    _stackedGap;
+
+const _stackedSpacing = 4.0;
+const _stackedGap = 16.0;
 
 /// A label, with its [info] behind a circled i, and a value or a form field.
 class LabeledRow extends StatelessWidget {
@@ -110,10 +141,10 @@ class LabeledRow extends StatelessWidget {
       );
     }
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: _stackedGap),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 4,
+        spacing: _stackedSpacing,
         children: [
           // As tall as a circled i, so that rows without one are spaced alike.
           ConstrainedBox(

@@ -175,8 +175,8 @@ void main() {
     await show(tester, SavedLevel(4861.7, LevelSource.typed, set));
     compass.add(225);
     await fix(tester, speedMps: 0);
-    expect(find.text('0 ft within 98 ft'), findsNothing);
-    expect(find.text('Under 1 ft within 98 ft'), findsOneWidget);
+    expect(find.text('0\u00a0ft within 98\u00a0ft'), findsNothing);
+    expect(find.text('Under 1\u00a0ft within 98\u00a0ft'), findsOneWidget);
     expect(find.text('225° SW'), findsOneWidget);
     expectOneLineEach(tester);
 
@@ -439,6 +439,47 @@ void main() {
     return stacked;
   }
 
+  for (final width in [360.0, 412.0]) {
+    testWidgets('only the Shallow value spans a $width screen', (tester) async {
+      now = noon;
+      await show(tester, typed, size: Size(width, 800));
+      await fix(tester, speedMps: 0);
+
+      expect(stackedRows(tester), {
+        'Shallow': true,
+        'Water level': false,
+        'Speed': false,
+        'Position': false,
+      });
+      final value = tester.getRect(find.textContaining('within'));
+      expect(value.left, 16);
+      expect(value.right, width - 16);
+    });
+  }
+
+  testWidgets('a wrapped Shallow value does not move the rows', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    now = noon;
+    final tops = <double>{};
+    // Dry, and the longer "Under 1 ft".
+    for (final level in [4839.0, 4861.7]) {
+      await tester.pumpWidget(const SizedBox());
+      await show(
+        tester,
+        SavedLevel(level, LevelSource.typed, noon),
+        size: const Size(320, 740),
+      );
+      await fix(tester, speedMps: 0);
+      tops.add(tester.getTopLeft(find.text('Water level')).dy);
+      expect(
+        tester.getRect(find.textContaining('within')).bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(Divider).first).top),
+      );
+    }
+    expect(tops, hasLength(1));
+  });
+
   testWidgets('stacked rows are evenly spaced', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -475,7 +516,9 @@ void main() {
           final error = tester.takeException();
           if (error != null) wrong.add('$state: $error');
           final stacked = stackedRows(tester);
-          expect(stacked, hasLength(greaterThan(3)));
+          expect(stacked, hasLength(greaterThan(3)), reason: state);
+          // The Shallow value always has the row to itself.
+          expect(stacked.remove('Shallow'), isNot(false));
           expect(stacked.values.toSet(), hasLength(1), reason: '$stacked');
           if (width == 360 && scale == 1) {
             expect(stacked.values, everyElement(isFalse));
