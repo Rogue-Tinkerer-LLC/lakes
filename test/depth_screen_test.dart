@@ -159,9 +159,9 @@ void main() {
     expectHeading('267° W');
     expectRow('Position', '38°16\'12.0"N');
     expectRow('Position', '104°46\'48.0"W');
-    expectRow('Accuracy', '20 ft');
+    expect(find.text('Accuracy'), findsNothing);
     final tops = [
-      for (final label in ['Speed', 'Position', 'Accuracy'])
+      for (final label in ['Speed', 'Position'])
         tester.getTopLeft(row(label)).dy,
     ];
     expect(tops, orderedEquals([...tops]..sort()));
@@ -175,6 +175,19 @@ void main() {
     expect(depth('9 ft'), findsOneWidget);
     expectRow('Shallow', 'Dry within 20 ft');
   });
+
+  // The search always counts the cell the boat is in.
+  for (final (accuracyM, feet) in [(0.0, 0), (1.0, 3), (2.0, 7)]) {
+    testWidgets('shows Shallow with a fix good to $accuracyM m', (
+      tester,
+    ) async {
+      await show(tester, savedLevel: typed);
+      await fixAt(tester, 0, accuracyM: accuracyM);
+
+      expect(depth('21 ft'), findsOneWidget);
+      expectRow('Shallow', '21 ft within $feet ft');
+    });
+  }
 
   testWidgets('says when GPS accuracy is past the search', (tester) async {
     await show(tester, savedLevel: typed);
@@ -1388,7 +1401,7 @@ void main() {
 
   group('the keyboard stays away', () {
     final title = find.text('Lake Pueblo Depth Finder');
-    final accuracy = find.byTooltip('Explain ${strings.accuracyLabel}');
+    final shallow = find.byTooltip('Explain ${strings.shallowestLabel}');
 
     bool fieldFocused(WidgetTester tester) => tester
         .widget<EditableText>(
@@ -1428,11 +1441,7 @@ void main() {
       await fixAt(tester, 0, accuracyM: 6);
       await tester.pumpAndSettle();
 
-      for (final label in [
-        strings.shallowestLabel,
-        strings.levelLabel,
-        strings.accuracyLabel,
-      ]) {
+      for (final label in [strings.shallowestLabel, strings.levelLabel]) {
         await tapField(tester);
         await tester.tap(title);
         await tester.pumpAndSettle();
@@ -1446,18 +1455,16 @@ void main() {
       await fixAt(tester, 0, accuracyM: 6);
       await tester.pumpAndSettle();
 
-      for (final label in [strings.shallowestLabel, strings.accuracyLabel]) {
-        await read(tester, find.byTooltip('Explain $label'));
-        expectNoKeyboard(tester, reason: label);
-      }
+      await read(tester, shallow);
+      expectNoKeyboard(tester);
     });
 
     testWidgets('after a circled i tapped while typing', (tester) async {
-      await show(tester);
+      await show(tester, savedLevel: typed);
       await fixAt(tester, 0, accuracyM: 6);
       await tapField(tester);
       await tester.enterText(levelField, '4870');
-      await read(tester, accuracy);
+      await read(tester, shallow);
 
       expectNoKeyboard(tester);
       expect(stored.single!.feet, 4870);
@@ -1499,7 +1506,6 @@ void main() {
     final infos = {
       strings.shallowestLabel: strings.shallowestInfo,
       strings.levelLabel: strings.levelInfo,
-      strings.accuracyLabel: strings.accuracyInfo,
     };
     expect(find.byType(InfoButton), findsNWidgets(infos.length));
     for (final MapEntry(key: label, value: text) in infos.entries) {

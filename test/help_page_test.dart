@@ -16,7 +16,6 @@ const entries = [
   (strings.helpNoLevelTitle, strings.helpNoLevel),
   (strings.helpDepthTitle, strings.helpDepth),
   (strings.shallowestLabel, strings.shallowestInfo),
-  (strings.accuracyLabel, strings.accuracyInfo),
   (strings.compassTitle, strings.compassInfo),
   (strings.helpBottomTitle, strings.helpBottom),
   (strings.helpPositionTitle, strings.helpPosition),
@@ -80,6 +79,8 @@ void main() {
 
     // The link comes last, so the whole page was built.
     expect(find.text(issues), findsOneWidget);
+    // A removed row, though "accuracy" is still a fair word elsewhere.
+    expect(find.text('Accuracy'), findsNothing);
     expectNoneRemoved(
       tester
           .widgetList<RichText>(find.byType(RichText))
@@ -92,7 +93,6 @@ void main() {
     const dialogs = {
       'levelInfo': strings.levelInfo,
       'shallowestInfo': strings.shallowestInfo,
-      'accuracyInfo': strings.accuracyInfo,
       'compassInfo': strings.compassInfo,
     };
     // A new one must be added above.
@@ -102,6 +102,13 @@ void main() {
 
     expect(declared, unorderedEquals(dialogs.keys));
     expectNoneRemoved(dialogs.values);
+  });
+
+  test('the Shallow text says where its distance comes from', () {
+    expect(
+      strings.shallowestInfo,
+      contains('how close the phone thinks its GPS position is, up to 98 ft'),
+    );
   });
 
   testWidgets('fits a narrow phone with large text', (tester) async {

@@ -287,7 +287,7 @@ void main() {
 
     final footer = find.text('Estimate only. Not for navigation.');
     expect(
-      tester.getBottomLeft(find.text('Accuracy')).dy,
+      tester.getBottomLeft(find.text('Position')).dy,
       lessThanOrEqualTo(tester.getTopLeft(footer).dy),
     );
     final dial = tester.getRect(find.byType(Compass));
@@ -447,11 +447,11 @@ void main() {
     await fix(tester, speedMps: 0);
 
     final rows = [
-      for (final label in ['Speed', 'Position', 'Accuracy'])
+      for (final label in ['Speed', 'Position'])
         find.widgetWithText(LabeledRow, label),
     ];
     final labels = {
-      for (final (i, label) in ['Speed', 'Position', 'Accuracy'].indexed)
+      for (final (i, label) in ['Speed', 'Position'].indexed)
         tester.getCenter(find.text(label)).dy - tester.getTopLeft(rows[i]).dy,
     };
     expect(labels, hasLength(1));

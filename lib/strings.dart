@@ -111,9 +111,9 @@ const shallowestLabel = 'Shallow';
 String shallowest(String depth, int radius) => '$depth within $radius ft';
 const dry = 'Dry';
 const shallowestInfo =
-    'The least depth the survey shows within the GPS accuracy around you, but '
-    'no farther than 98 ft away. The boat may be outside that circle. Plan on '
-    'this number, not the larger one.';
+    'The least depth the survey shows within the distance given. That distance '
+    'is how close the phone thinks its GPS position is, up to 98 ft. The boat '
+    'can be farther off than that. Plan on this number, not the larger one.';
 String wideAccuracy(int accuracy, int radius) =>
     'GPS accuracy is poor: $accuracy ft. The boat could be outside the '
     '$radius ft searched for the shallowest spot.';
@@ -185,8 +185,4 @@ const compassInfo =
     'it moves. Do not steer by it.';
 String heading(String spoken) => 'Heading $spoken';
 const noHeading = 'No heading';
-const accuracyLabel = 'Accuracy';
-const accuracyInfo =
-    'How close the phone thinks its GPS position is. The boat can be farther off '
-    'than this.';
 const positionLabel = 'Position';

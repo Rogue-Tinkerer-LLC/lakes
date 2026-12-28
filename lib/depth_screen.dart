@@ -455,13 +455,6 @@ class _DepthScreenState extends State<DepthScreen> {
                         ],
                       ),
                     ),
-                  if (fix?.accuracyM case final accuracyM?)
-                    _valueRow(
-                      strings.accuracyLabel,
-                      labelWidth: labelWidth,
-                      info: strings.accuracyInfo,
-                      strings.feet((accuracyM * feetPerMetre).ceil()),
-                    ),
                   if (!pinCompass) ...[const SizedBox(height: 24), compass],
                 ],
               ),
@@ -502,7 +495,6 @@ class _DepthScreenState extends State<DepthScreen> {
       width * 2 / 5,
       labelWidth(context, strings.levelLabel, info: true),
       labelWidth(context, strings.shallowestLabel, info: true),
-      labelWidth(context, strings.accuracyLabel, info: true),
       labelWidth(context, strings.positionLabel, info: false),
     ].reduce(max);
     final widest = [
