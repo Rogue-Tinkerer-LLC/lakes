@@ -151,8 +151,10 @@ void main() {
 
     test('is the point itself when no cell center is inside', () {
       final range = row.floorRangeFt(latOf(0), lonOf(1.4), 0.5)!;
+      final here = row.floorFt(latOf(0), lonOf(1.4));
 
-      expect(range.min, range.max);
+      expect(range.min, here);
+      expect(range.max, here);
     });
 
     test('skips cells with no data', () {
