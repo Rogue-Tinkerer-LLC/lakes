@@ -47,7 +47,12 @@ class _PhoneHeightFieldState extends State<PhoneHeightField> {
   }
 
   void _onTyped(String text) {
-    final feet = parseFeet(text, minPhoneHeightFt, maxPhoneHeightFt);
+    // A height never has a thousands separator, so a comma is a decimal one.
+    final feet = parseFeet(
+      text.replaceAll(',', '.'),
+      minPhoneHeightFt,
+      maxPhoneHeightFt,
+    );
     setState(() {
       _outOfRange = feet == null;
       _inUseFt = feet ?? _inUseFt;

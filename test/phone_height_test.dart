@@ -73,6 +73,25 @@ void main() {
       }
     });
 
+    testWidgets('reads a comma as the decimal separator', (tester) async {
+      await type(tester, '2,5');
+      expect(changes, [2.5]);
+      expect(find.text(message), findsNothing);
+
+      await type(tester, '0,5');
+      expect(changes, [0.5]);
+      expect(find.text(message), findsNothing);
+    });
+
+    testWidgets('turns down more than one separator', (tester) async {
+      for (final text in ['2,5,1', '1.234,5', '1,234.5', '2,,5']) {
+        await type(tester, text);
+
+        expect(changes, isEmpty, reason: text);
+        expect(find.text(message), findsOneWidget, reason: text);
+      }
+    });
+
     testWidgets('names the last good entry as the one in use', (tester) async {
       await type(tester, '7');
       await tester.enterText(find.byType(TextField), '99');
