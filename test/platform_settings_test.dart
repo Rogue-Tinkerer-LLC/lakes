@@ -98,4 +98,15 @@ void main() {
       matches(RegExp(r'<key>ITSAppUsesNonExemptEncryption</key>\s*<false/>')),
     );
   });
+
+  test('git ignores the Android signing key', () {
+    const secrets = [
+      'android/key.properties',
+      'android/app/upload-keystore.jks',
+      'android/app/upload.keystore',
+    ];
+    final ignored = Process.runSync('git', ['check-ignore', ...secrets]);
+
+    expect((ignored.stdout as String).trim().split('\n'), secrets);
+  });
 }
