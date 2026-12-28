@@ -85,13 +85,13 @@ String wideAccuracy(int accuracy, int radius) =>
     '$radius ft searched for the shallowest spot.';
 
 // Setting the level.
-const levelLabel = 'Water level (ft)';
+const levelLabel = 'Water level';
 const levelInfo =
-    "Type today's water level and press Use, or use one of the two Set "
-    'buttons. The level is good for 7 days. Without one, GPS gives a rough '
-    'level after a few minutes in water at least 10 ft deep.';
-const useLevel = 'Use';
-const clearLevel = 'Clear';
+    "Type today's water level, or use one of the two Set buttons. It is used "
+    'for 7 days. Leave it blank to use the rough GPS level, which takes a few '
+    'minutes in water at least 10 ft deep.';
+const ft = 'ft';
+const clearLevel = 'Clear the water level';
 const setAtEdge = "Set at water's edge";
 const edgeInfo =
     'Stand where the water meets the land, then press the button. The level '
@@ -111,8 +111,7 @@ String gpsNotReady(String timeLeft) =>
 String gpsLevelOutOfRange(int feet) =>
     'GPS puts the level at $feet ft, which this lake cannot reach. The level '
     'was not changed.';
-String levelOutOfRange(String min, String max) =>
-    'Enter a level from $min to $max ft.';
+String levelOutOfRange(String min, String max) => 'Enter $min to $max ft.';
 const detectNeedsGps = 'No good GPS position yet. Try again in a moment.';
 const detectOffGrid =
     'The survey does not cover this spot. This button only works standing at '
@@ -127,17 +126,13 @@ String steepBank(int spread) =>
     'The bank is steep here, so this level could be off by $spread ft '
     'or more. Try again on a gentler spot.';
 
-// The level in use.
-const levelInUseLabel = 'Level in use';
-String typedLevel(String feet, String age) => '$feet ft, typed $age';
-String detectedLevel(String feet, String age) =>
-    "$feet ft, set at the water's edge $age";
-String setGpsLevel(String feet, String age) =>
-    '$feet ft, rough, set from GPS $age';
-String gpsLevel(String feet) => 'About $feet ft, rough, from GPS';
-const noLevel = 'None yet';
-String staleLevel(String feet, String age) =>
-    'None. The saved level, $feet ft, was set $age. It is too old to use.';
+// Where the level in use came from.
+String typedLevel(String age) => 'Typed $age';
+String detectedLevel(String age) => "Set at the water's edge $age";
+String setGpsLevel(String age) => 'Rough, set from GPS $age';
+const liveGpsLevel = 'Rough, using the GPS level';
+const noLevel = 'No level in use';
+String staleLevel(String age) => 'Set $age, too old to use';
 
 // Settings.
 const phoneHeightLabel = 'Phone height above water (ft)';
@@ -151,12 +146,13 @@ String phoneHeightOutOfRange(String min, String max, String inUse) =>
 const helpLevelTitle = 'Setting the water level';
 const helpTypeTitle = 'Type it';
 const helpType =
-    'The best choice when you can look up the published level. Type it and '
-    'press Use. A typing mistake or an old level makes every depth wrong.';
+    'The best choice when you can look up the published level. The app uses it '
+    'as you type. A typing mistake or an old level makes every depth wrong.';
 const helpNoLevelTitle = 'If you do not set a level';
 const helpNoLevel =
-    'GPS gives a rough level after a few minutes in water at least 10 ft '
-    'deep. A level you set is used for 7 days. After that the app asks again.';
+    'Leave the level blank and the app uses the rough GPS level. That takes a '
+    'few minutes in water at least 10 ft deep. A level you set is used for 7 '
+    'days. After that, please set it again.';
 const helpReadingsTitle = 'What the readings mean';
 const helpDepthTitle = 'Depth';
 const helpDepth =

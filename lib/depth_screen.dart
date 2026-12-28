@@ -18,6 +18,7 @@ import 'strings.dart' as strings;
 // Provisional.
 const maxFixAge = Duration(seconds: 15);
 const worstAccuracyM = 100.0;
+const typingPause = Duration(milliseconds: 600);
 
 class DepthScreen extends StatefulWidget {
   const DepthScreen({
@@ -52,9 +53,13 @@ class DepthScreen extends StatefulWidget {
 class _DepthScreenState extends State<DepthScreen> {
   late final _estimator = LevelEstimator(widget.lake);
   late final TextEditingController _field;
+  final _fieldFocus = FocusNode();
   late final StreamSubscription<LocationUpdate> _location;
   late final StreamSubscription<double> _compass;
   late final Timer _tick;
+
+  /// Runs while the field holds typing that is not in use yet.
+  Timer? _typing;
 
   SavedLevel? _saved;
   String? _note;
@@ -72,6 +77,8 @@ class _DepthScreenState extends State<DepthScreen> {
     super.initState();
     _saved = widget.savedLevel;
     _field = TextEditingController(text: _fieldText(_saved));
+    _fieldFocus.addListener(_onFieldFocus);
+    _dropOldText();
     _location = widget.location.listen(_onLocation);
     // Many readings a second, so these wait for the next fix or tick to show.
     _compass = widget.compass.listen(
@@ -85,9 +92,11 @@ class _DepthScreenState extends State<DepthScreen> {
   @override
   void dispose() {
     _tick.cancel();
+    _typing?.cancel();
     _compass.cancel();
     _location.cancel();
     _field.dispose();
+    _fieldFocus.dispose();
     super.dispose();
   }
 
@@ -99,6 +108,7 @@ class _DepthScreenState extends State<DepthScreen> {
           widget.now().difference(arrived) > maxFixAge) {
         _dropFix(NoFixReason.waiting);
       }
+      _dropOldText();
     });
   }
 
@@ -132,15 +142,40 @@ class _DepthScreenState extends State<DepthScreen> {
 
   LevelInUse? get _level => levelInUse(_saved, _estimate, widget.now());
 
-  void _setLevel(SavedLevel? level, {String? note}) {
-    FocusScope.of(context).unfocus();
+  bool get _isTyping => _typing?.isActive ?? false;
+
+  void _useLevel(SavedLevel? level, {String? note}) {
     setState(() {
       _saved = level;
-      _field.text = _fieldText(level);
       _note = note;
       _tooShallowSince = null;
     });
     widget.onLevelChanged(level);
+  }
+
+  /// Uses a level that one of the buttons worked out, and shows it.
+  void _setLevel(SavedLevel level, {String? note}) {
+    _typing?.cancel();
+    FocusScope.of(context).unfocus();
+    _field.text = _fieldText(level);
+    _useLevel(level, note: note);
+  }
+
+  void _clearLevel() {
+    _typing?.cancel();
+    _field.clear();
+    _useLevel(null);
+  }
+
+  /// The field only ever shows a level in use, so one past its life goes.
+  void _dropOldText() {
+    final saved = _saved;
+    if (saved != null &&
+        !saved.isFresh(widget.now()) &&
+        !_isTyping &&
+        _field.text.isNotEmpty) {
+      _field.clear();
+    }
   }
 
   void _setPhoneHeight(double feet) {
@@ -148,19 +183,40 @@ class _DepthScreenState extends State<DepthScreen> {
     widget.onPhoneHeightChanged(feet);
   }
 
+  /// Waits for a pause, so that half a number is not taken for a bad one.
+  void _onTyped(String _) {
+    _typing?.cancel();
+    setState(() => _typing = Timer(typingPause, _useTyped));
+  }
+
+  void _onFieldFocus() {
+    if (!_fieldFocus.hasFocus) _finishTyping();
+  }
+
+  /// Leaves the level alone when nothing was typed, so its age and source stay.
+  void _finishTyping() {
+    if (_isTyping) _useTyped();
+  }
+
   void _useTyped() {
+    _typing?.cancel();
+    if (_field.text.trim().isEmpty) {
+      _useLevel(null);
+      return;
+    }
     final lake = widget.lake;
     final feet = parseFeet(_field.text, lake.minLevelFt, lake.maxLevelFt);
     if (feet == null) {
-      setState(
-        () => _note = strings.levelOutOfRange(
+      _useLevel(
+        null,
+        note: strings.levelOutOfRange(
           lake.minLevelFt.toStringAsFixed(1),
           lake.maxLevelFt.toStringAsFixed(1),
         ),
       );
       return;
     }
-    _setLevel(SavedLevel(feet, LevelSource.typed, widget.now()));
+    _useLevel(SavedLevel(feet, LevelSource.typed, widget.now()));
   }
 
   void _setAtWatersEdge() {
@@ -205,6 +261,7 @@ class _DepthScreenState extends State<DepthScreen> {
     final level = _level;
     final estimate = _estimate;
     final lake = widget.lake;
+    final hasText = _field.text.isNotEmpty;
     final heading = chooseHeading(
       speedMps: fix?.speedMps,
       courseDeg: fix?.courseDeg,
@@ -239,39 +296,34 @@ class _DepthScreenState extends State<DepthScreen> {
                   label: strings.levelLabel,
                   child: TextField(
                     controller: _field,
+                    focusNode: _fieldFocus,
                     style: _valueStyle,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    onSubmitted: (_) => _useTyped(),
+                    onChanged: _onTyped,
+                    onSubmitted: (_) => _finishTyping(),
                     // The iPhone's number pad has no key that closes it.
                     onTapOutside: (_) => FocusScope.of(context).unfocus(),
-                    decoration: const InputDecoration(
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      border: const OutlineInputBorder(),
                       isDense: true,
+                      suffixText: hasText ? strings.ft : null,
+                      suffixIcon: hasText
+                          ? IconButton(
+                              icon: const Icon(Icons.cancel_outlined),
+                              color: Theme.of(context).colorScheme.error,
+                              tooltip: strings.clearLevel,
+                              onPressed: _clearLevel,
+                            )
+                          : null,
                     ),
                   ),
                 ),
               ),
-              Wrap(
-                alignment: WrapAlignment.end,
-                spacing: 8,
-                children: [
-                  TextButton(
-                    onPressed: () => _setLevel(null),
-                    child: const Text(strings.clearLevel, style: _valueStyle),
-                  ),
-                  OutlinedButton(
-                    onPressed: _useTyped,
-                    child: const Text(strings.useLevel, style: _valueStyle),
-                  ),
-                ],
-              ),
+              Text(_describeLevel(level), style: _smallStyle),
               if (_note case final note?) _Notice(note),
-              LabeledRow(
-                label: strings.levelInUseLabel,
-                child: _Value(_describeLevel(level)),
-              ),
+              const SizedBox(height: 8),
               _SetButton(
                 label: strings.setAtEdge,
                 info: strings.edgeInfo,
@@ -407,18 +459,16 @@ class _DepthScreenState extends State<DepthScreen> {
       final saved = _saved;
       if (saved == null) return strings.noLevel;
       return strings.staleLevel(
-        _levelFeet(saved.feet, saved.source),
         formatAge(widget.now().difference(saved.setAt)),
       );
     }
-    final feet = _levelFeet(level.feet, level.source);
-    final age = formatAge(level.age ?? Duration.zero);
+    final age = level.age;
+    if (age == null) return strings.liveGpsLevel;
     return switch (level.source) {
-      LevelSource.typed => strings.typedLevel(feet, age),
-      LevelSource.detected => strings.detectedLevel(feet, age),
-      LevelSource.gps when level.age != null => strings.setGpsLevel(feet, age),
-      LevelSource.gps => strings.gpsLevel(feet),
-    };
+      LevelSource.typed => strings.typedLevel,
+      LevelSource.detected => strings.detectedLevel,
+      LevelSource.gps => strings.setGpsLevel,
+    }(formatAge(age));
   }
 }
 
