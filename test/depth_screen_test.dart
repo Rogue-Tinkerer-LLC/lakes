@@ -831,6 +831,44 @@ void main() {
       expect(lookups, hasLength(2));
     });
 
+    group('a lookup overtaken by a later one', () {
+      final newer = SavedLevel(
+        4861.7,
+        LevelSource.usgs,
+        noon.add(const Duration(minutes: 5)),
+      );
+
+      /// Leaves the first lookup running, and the second one answered.
+      Future<Completer<SavedLevel?>> overtake(WidgetTester tester) async {
+        await show(tester);
+        now = noon.add(const Duration(minutes: 6));
+        await comeBack(tester);
+        expect(lookups, hasLength(2));
+        await answer(tester, newer);
+        expectOnlyTheRow(tester, '4861.7');
+        return lookups.first;
+      }
+
+      testWidgets('cannot fail it', (tester) async {
+        final first = await overtake(tester);
+        first.complete(null);
+        await tester.pump();
+        await tester.pump();
+
+        expectOnlyTheRow(tester, '4861.7');
+      });
+
+      testWidgets('cannot replace its level', (tester) async {
+        final first = await overtake(tester);
+        first.complete(SavedLevel(4860, LevelSource.state, noon));
+        await tester.pump();
+        await tester.pump();
+
+        expectOnlyTheRow(tester, '4861.7');
+        expect(storedGauge, [newer]);
+      });
+    });
+
     testWidgets('is not asked again while the app stays open', (tester) async {
       await show(tester);
       await answer(tester, null);

@@ -124,9 +124,10 @@ class _DepthScreenState extends State<DepthScreen> {
   Future<void> _askGauge() async {
     final asked = _gaugeAsked;
     if (asked != null && widget.now().difference(asked) < gaugeInterval) return;
-    _gaugeAsked = widget.now();
+    final started = _gaugeAsked = widget.now();
     final level = await widget.fetchGaugeLevel();
-    if (!mounted) return;
+    // A later lookup knows better, whichever of them ends last.
+    if (!mounted || _gaugeAsked != started) return;
     setState(() {
       _gaugeFailed = level == null;
       if (level == null) return;
