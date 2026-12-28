@@ -79,6 +79,10 @@ class _AboutPageState extends State<AboutPage> {
                     ),
                   ),
                   const Divider(height: 32),
+                  const LinkTile(
+                    title: strings.sourceCodeLabel,
+                    url: strings.sourceCodeUrl,
+                  ),
                   LinkTile(
                     title: strings.credit(
                       lake.publisher,
@@ -97,10 +101,6 @@ class _AboutPageState extends State<AboutPage> {
                     url: strings.stateStationUrl,
                   ),
                   Text(strings.stateDisclaimer, style: theme.bodySmall),
-                  const LinkTile(
-                    title: strings.sourceCodeLabel,
-                    url: strings.sourceCodeUrl,
-                  ),
                 ],
               ),
             ),

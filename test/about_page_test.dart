@@ -21,8 +21,11 @@ void main() {
     ),
   );
 
-  Future<void> show(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(360, 740);
+  Future<void> show(
+    WidgetTester tester, {
+    Size size = const Size(360, 740),
+  }) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -159,10 +162,30 @@ void main() {
     );
   });
 
+  testWidgets('orders the links, each note under its own', (tester) async {
+    // Tall enough that the list builds every row at once.
+    await show(tester, size: const Size(360, 3000));
+
+    final tops = [
+      for (final text in [
+        strings.sourceCodeLabel,
+        'Survey data: Bureau of Reclamation, 2023. CC0-1.0.',
+        strings.usgsCredit,
+        strings.usgsNote,
+        strings.stateCredit,
+        strings.stateDisclaimer,
+      ])
+        tester.getTopLeft(find.text(text)).dy,
+    ];
+
+    expect(tops, orderedEquals([...tops]..sort()));
+  });
+
   testWidgets('links to the data and the source code', (tester) async {
     final launcher = FakeLauncher();
     UrlLauncherPlatform.instance = launcher;
     await show(tester);
+    await tap(tester, 'Source code');
     await tap(tester, 'Survey data: Bureau of Reclamation, 2023. CC0-1.0.');
     // Checked before the list scrolls it away.
     expect(find.text('https://example.com/survey'), findsOneWidget);
@@ -175,13 +198,12 @@ void main() {
       'Water level data: Colorado Division of Water Resources, station '
       'PUERESCO, from U.S. Geological Survey gauge 07099350.',
     );
-    await tap(tester, 'Source code');
 
     expect(launcher.launched, [
+      'https://github.com/Rogue-Tinkerer-LLC/pueblo',
       'https://example.com/survey',
       'https://waterdata.usgs.gov/monitoring-location/USGS-07099350/',
       'https://dwr.state.co.us/Tools/Stations/PUERESCO',
-      'https://github.com/Rogue-Tinkerer-LLC/pueblo',
     ]);
   });
 
@@ -190,7 +212,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await show(tester);
     await tester.scrollUntilVisible(
-      find.text('Source code'),
+      find.text(strings.stateDisclaimer),
       200,
       scrollable: find.byType(Scrollable).first,
     );
