@@ -136,16 +136,24 @@ void main() {
     await fixAt(tester, 0, accuracyM: 6, speedMps: 8.94, courseDeg: 274);
 
     expect(depth('21 ft'), findsOneWidget);
-    expectRow('Shallowest within 20 ft', '11 ft');
+    expectRow('Shallowest', '11 ft within 20 ft');
     expect(find.textContaining('GPS accuracy is poor'), findsNothing);
     expect(find.widgetWithText(TextField, '4861.7'), findsOneWidget);
     expect(find.text('Typed 2 days ago'), findsOneWidget);
     expectRow('Speed', '20 mph');
     expectRow('Heading', '274° W');
-    expectRow('GPS accuracy', '20 ft');
+    expectRow('Accuracy', '20 ft');
     expectRow('Position', '38°16\'12.0"N');
     expectRow('Position', '104°46\'48.0"W');
     expect(find.textContaining('Lake floor'), findsNothing);
+  });
+
+  testWidgets('says when a spot nearby is dry', (tester) async {
+    await show(tester, savedLevel: SavedLevel(4849, LevelSource.typed, noon));
+    await fixAt(tester, 0, accuracyM: 6);
+
+    expect(depth('9 ft'), findsOneWidget);
+    expectRow('Shallowest', 'Dry within 20 ft');
   });
 
   testWidgets('says when GPS accuracy is past the search', (tester) async {
@@ -155,11 +163,11 @@ void main() {
         'searched for the shallowest spot.';
 
     await fixAt(tester, 0, accuracyM: 30);
-    expect(find.text('Shallowest within 98 ft'), findsOneWidget);
+    expect(find.textContaining('within 98 ft'), findsOneWidget);
     expect(find.textContaining('GPS accuracy is poor'), findsNothing);
 
     await fixAt(tester, 0, accuracyM: 60);
-    expect(find.text('Shallowest within 98 ft'), findsOneWidget);
+    expect(find.textContaining('within 98 ft'), findsOneWidget);
     expect(find.text(warning), findsOneWidget);
   });
 
@@ -615,10 +623,7 @@ void main() {
 
       await sitOnTheLake(tester, seconds: 85);
       expect(enabled(tester), isFalse);
-      expect(
-        find.text('Set from GPS needs about 40 seconds more on the water.'),
-        findsOneWidget,
-      );
+      expect(find.text('About 40 seconds more on the water'), findsOneWidget);
     });
 
     testWidgets('fills the field with the GPS level', (tester) async {
@@ -718,7 +723,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final infos = {
-      'Shallowest within 20 ft': strings.shallowestInfo,
+      strings.shallowestLabel: strings.shallowestInfo,
       strings.levelLabel: strings.levelInfo,
       strings.setAtEdge: strings.edgeInfo,
       strings.setFromGps: strings.setFromGpsInfo,

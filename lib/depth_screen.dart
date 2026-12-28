@@ -446,9 +446,16 @@ class _DepthScreenState extends State<DepthScreen> {
       _BigText(_describeDepth(depth)),
       if (shallowest != null)
         LabeledRow(
-          label: strings.shallowestLabel(radiusFt),
+          label: strings.shallowestLabel,
           info: strings.shallowestInfo,
-          child: _Value(_describeDepth(shallowest)),
+          child: _Value(
+            strings.shallowest(
+              shallowest is DryOrVeryShallow
+                  ? strings.dry
+                  : _describeDepth(shallowest),
+              radiusFt,
+            ),
+          ),
         ),
       if (fix.accuracyM case final accuracyM? when accuracyM > maxNearbyRadiusM)
         _Notice(

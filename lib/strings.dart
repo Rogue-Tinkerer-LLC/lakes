@@ -72,10 +72,12 @@ const needsLevel = 'Set the water level below to show the depth.';
 const noReading =
     'The survey does not cover this spot, so there is no depth here.';
 const dryOrVeryShallow = 'Dry or very shallow';
-const underOneFoot = 'Less than 1 ft';
+const underOneFoot = 'Under 1 ft';
 String feet(int feet) => '$feet ft';
 
-String shallowestLabel(int radius) => 'Shallowest within $radius ft';
+const shallowestLabel = 'Shallowest';
+String shallowest(String depth, int radius) => '$depth within $radius ft';
+const dry = 'Dry';
 const shallowestInfo =
     'The least depth the survey shows within the GPS accuracy around you, but '
     'no farther than 98 ft away. The boat may be outside that circle. Plan on '
@@ -105,10 +107,8 @@ const setFromGpsInfo =
     'Use it only when you have no better level.';
 const _gpsRough =
     'The result is rough, because GPS height can be off by tens of feet.';
-const gpsNotStarted =
-    'Set from GPS needs 2 minutes on water at least 10 ft deep.';
-String gpsNotReady(String timeLeft) =>
-    'Set from GPS needs about $timeLeft more on the water.';
+const gpsNotStarted = 'Needs 2 minutes over 10 ft of water';
+String gpsNotReady(String timeLeft) => 'About $timeLeft more on the water';
 String gpsLevelOutOfRange(int feet) =>
     'GPS puts the level at $feet ft, which this lake cannot reach. The level '
     'was not changed.';
@@ -159,7 +159,6 @@ const helpDepthTitle = 'Depth';
 const helpDepth =
     'The water level minus the lake floor at your GPS position, rounded down '
     'to a whole foot. It is worked out from a survey, not measured.';
-const helpShallowestTitle = 'Shallowest nearby';
 const helpUnknownTitle = 'What the app cannot know';
 const helpBottomTitle = 'What is on the bottom now';
 const helpBottom =
@@ -186,9 +185,9 @@ const headingInfo =
     'north. A heading marked magnetic is where the phone points, from '
     'magnetic north. Do not steer by it.';
 String magneticHeading(String heading) => '$heading (magnetic)';
-const accuracyLabel = 'GPS accuracy';
+const accuracyLabel = 'Accuracy';
 const accuracyInfo =
-    'How close the phone thinks its position is. The boat can be farther off '
+    'How close the phone thinks its GPS position is. The boat can be farther off '
     'than this.';
 const positionLabel = 'Position';
 

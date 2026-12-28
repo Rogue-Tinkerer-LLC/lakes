@@ -50,7 +50,7 @@ class LabeledRow extends StatelessWidget {
     child: Row(
       children: [
         Expanded(
-          flex: 5,
+          flex: 2,
           child: Row(
             children: [
               Flexible(
@@ -60,8 +60,7 @@ class LabeledRow extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(width: 8),
-        Expanded(flex: 6, child: child),
+        Expanded(flex: 3, child: child),
       ],
     ),
   );

@@ -22,7 +22,7 @@ class HelpPage extends StatelessWidget {
             _Entry(strings.phoneHeightLabel, strings.phoneHeightInfo),
             _Section(strings.helpReadingsTitle),
             _Entry(strings.helpDepthTitle, strings.helpDepth),
-            _Entry(strings.helpShallowestTitle, strings.shallowestInfo),
+            _Entry(strings.shallowestLabel, strings.shallowestInfo),
             _Entry(strings.headingLabel, strings.headingInfo),
             _Entry(strings.accuracyLabel, strings.accuracyInfo),
             _Entry(strings.gpsLevelLabel, strings.gpsLevelInfo),
