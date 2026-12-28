@@ -139,7 +139,7 @@ void main() {
   testWidgets('always shows the name and a caution', (tester) async {
     await show(tester);
 
-    expect(find.text('Lake Pueblo Depth Finder'), findsOneWidget);
+    expect(find.text('Lake Pueblo Map and Depth Finder'), findsOneWidget);
     expect(
       find.text('Estimate only. Not for navigation.').hitTestable(),
       findsOneWidget,
@@ -769,7 +769,7 @@ void main() {
     testWidgets('uses it at once when the field is left', (tester) async {
       await show(tester);
       await tester.enterText(levelField, '4870');
-      await tester.tap(find.text('Lake Pueblo Depth Finder'));
+      await tester.tap(find.text('Lake Pueblo Map and Depth Finder'));
       await tester.pump();
 
       expect(find.text('Entered just now'), findsOneWidget);
@@ -783,7 +783,7 @@ void main() {
       ('4861', 4861.0, '4861.0'),
     ]) {
       Future<void> leave(WidgetTester tester) async {
-        await tester.tap(find.text('Lake Pueblo Depth Finder'));
+        await tester.tap(find.text('Lake Pueblo Map and Depth Finder'));
         await tester.pump();
       }
 
@@ -833,7 +833,7 @@ void main() {
     testWidgets('leaves a bad one as it was typed', (tester) async {
       await show(tester);
       await tester.enterText(levelField, '9,999.99');
-      await tester.tap(find.text('Lake Pueblo Depth Finder'));
+      await tester.tap(find.text('Lake Pueblo Map and Depth Finder'));
       await tester.pump();
 
       expect(find.widgetWithText(TextField, '9,999.99'), findsOneWidget);
@@ -849,7 +849,7 @@ void main() {
       await tester.tap(levelField);
       await tester.pump();
       await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.tap(find.text('Lake Pueblo Depth Finder'));
+      await tester.tap(find.text('Lake Pueblo Map and Depth Finder'));
       // The next tick shows the new age.
       await tester.pump(const Duration(seconds: 1));
 
@@ -887,7 +887,7 @@ void main() {
       (
         'left',
         (WidgetTester tester) =>
-            tester.tap(find.text('Lake Pueblo Depth Finder')),
+            tester.tap(find.text('Lake Pueblo Map and Depth Finder')),
       ),
     ]) {
       for (final paused in [false, true]) {
@@ -985,7 +985,7 @@ void main() {
         (
           'left',
           (WidgetTester tester) =>
-              tester.tap(find.text('Lake Pueblo Depth Finder')),
+              tester.tap(find.text('Lake Pueblo Map and Depth Finder')),
         ),
       ]) {
         testWidgets('puts the saved level back when the text is $way, '
@@ -1615,7 +1615,7 @@ void main() {
   }
 
   group('the keyboard stays away', () {
-    final title = find.text('Lake Pueblo Depth Finder');
+    final title = find.text('Lake Pueblo Map and Depth Finder');
     final shallow = find.byTooltip('Explain ${strings.shallowestLabel}');
 
     bool fieldFocused(WidgetTester tester) => tester
