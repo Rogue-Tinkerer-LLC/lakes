@@ -27,7 +27,7 @@ void main() {
     });
   });
 
-  test('location is only ever used while the app is open', () {
+  test('neither platform declares background location', () {
     expect(manifest, contains('android.permission.ACCESS_FINE_LOCATION'));
     expect(manifest, isNot(contains('ACCESS_BACKGROUND_LOCATION')));
     expect(plistString('NSLocationWhenInUseUsageDescription'), isNotEmpty);
