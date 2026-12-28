@@ -7,6 +7,7 @@ import 'package:lakes/map_bands.dart';
 import 'package:lakes/map_colors.dart';
 import 'package:lakes/map_floor.dart';
 import 'package:lakes/map_image.dart';
+import 'package:lakes/map_view.dart';
 
 import 'fixtures.dart';
 
@@ -124,41 +125,70 @@ void main() {
     }
   });
 
-  test('a stipple never makes a depth look deeper', () {
-    // The middle of the row sets the fine bands.
-    for (final middle in [15, 40, 57, 80, 105]) {
-      final depths = [
-        for (var feet = 3; feet <= 110; feet++) feet,
-        for (var i = 0; i < 60; i++) middle,
-        for (var feet = 110; feet >= 3; feet--) feet,
-      ];
-      final painted = paint([for (final feet in depths) value(feet + 0.5)]);
-      final bands = painted.bands!;
-      var stippledDepths = 0;
-      for (final (cell, feet) in depths.indexed) {
-        final own = shadeAt(feet, bands);
-        final colors = painted.cell(cell).toSet();
-        expect(colors, contains(own), reason: '$feet ft of $bands');
-        for (final color in colors) {
-          expect(
-            color.computeLuminance(),
-            greaterThanOrEqualTo(own.computeLuminance()),
-            reason: '$feet ft of $bands',
-          );
+  for (final levelFt in [4820.3, level, 4898.7]) {
+    test('a stipple never makes a depth look deeper at $levelFt ft', () {
+      // Each depth is a square of this many pixels.
+      const side = 8;
+      // The middle of the row sets the fine bands.
+      for (final middle in [15, 40, 57, 80, 105]) {
+        final depths = [
+          for (var feet = 3; feet <= 110; feet++) feet,
+          for (var i = 0; i < 60; i++) middle,
+          for (var feet = 110; feet >= 3; feet--) feet,
+        ];
+        for (var zoom = MapView.maxZoom; isStippled(zoom); zoom--) {
+          final cells = zoom < 0 ? side << -zoom : side >> zoom;
+          final row = [
+            for (final feet in depths)
+              for (var i = 0; i < cells; i++)
+                ((levelFt - feet - 0.5 - 4700) * 10).round(),
+          ];
+          final floor = lakeOf(List.filled(cells, row)).floor;
+          final width = depths.length * side;
+          final painted = paintCells(floor, LakeOverview.of(floor), (
+            zoom: zoom,
+            left: 0,
+            top: 0,
+            width: width,
+            height: side,
+            levelFt: levelFt,
+            colors: MapColors.dark,
+          ));
+          final bands = painted.bands!;
+          var stippledDepths = 0;
+          for (final (i, feet) in depths.indexed) {
+            final reason = '$feet ft of $bands at zoom $zoom';
+            final own = shadeAt(feet, bands);
+            final square = [
+              for (var y = 0; y < side; y++)
+                for (var x = i * side; x < (i + 1) * side; x++)
+                  color(painted.pixels[y * width + x]),
+            ];
+            final colors = square.toSet();
+            expect(colors, contains(own), reason: reason);
+            for (final color in colors) {
+              expect(
+                color.computeLuminance(),
+                greaterThanOrEqualTo(own.computeLuminance()),
+                reason: reason,
+              );
+            }
+            // At least half of it is, or the edge of the band would look
+            // blurred.
+            expect(
+              square.where((color) => color == own).length,
+              greaterThanOrEqualTo(side * side ~/ 2),
+              reason: reason,
+            );
+            if (colors.length > 1) stippledDepths++;
+            // The bands that are the same in every view.
+            if (feet < 10) expect(colors, {own}, reason: reason);
+          }
+          expect(stippledDepths, greaterThan(0), reason: '$bands');
         }
-        // At least half of it is, or the edge of the band would look blurred.
-        expect(
-          painted.cell(cell).where((color) => color == own).length,
-          greaterThanOrEqualTo(32),
-          reason: '$feet ft of $bands',
-        );
-        if (colors.length > 1) stippledDepths++;
-        // The bands that are the same in every view.
-        if (feet < 10) expect(colors, {own});
       }
-      expect(stippledDepths, greaterThan(0), reason: '$bands');
-    }
-  });
+    });
+  }
 
   test('zoomed far out, the bands are plain', () {
     Set<Color> colorsAt(int zoom) {
