@@ -110,7 +110,7 @@ A position error matters little over flat floor and a lot over steep floor. This
 Three limits in the App add to this:
 
 - It still shows a depth when the phone reports an accuracy as poor as 328 ft (100 m).
-- The "shallowest" depth looks no farther than 98 ft (30 m) from you, however poor the GPS is.
+- The "Shallow" depth looks no farther than 98 ft (30 m) from you, however poor the GPS is.
 - It keeps showing the last position for up to 15 seconds after the GPS goes quiet. A boat at 30 mph travels 660 ft in that time.
 
 ### 3.5 The water level
