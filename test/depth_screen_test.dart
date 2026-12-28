@@ -285,9 +285,47 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Set 9 days ago, too old to use'), findsOneWidget);
     expect(find.text('4861.7'), findsNothing);
-    expect(stored, isEmpty);
     expect(find.text('Awaiting calibration.'), findsOneWidget);
     expect(find.text(strings.gpsNotStarted), findsOneWidget);
+  });
+
+  testWidgets('forgets a level that ends while open, once', (tester) async {
+    await show(tester, savedLevel: typed);
+    now = noon.add(const Duration(days: 7));
+    await tester.pump(const Duration(seconds: 1));
+    expect(stored, isEmpty);
+
+    now = now.add(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(stored, [null]);
+  });
+
+  testWidgets('forgets a level that ended while closed', (tester) async {
+    now = noon.add(const Duration(days: 8));
+    final gauge = SavedLevel(4860.2, LevelSource.usgs, now);
+    await show(tester, savedLevel: typed, savedGaugeLevel: gauge);
+
+    expect(stored, [null]);
+    // The gauge level stays, and is in use.
+    expect(find.text('4860.2'), findsOneWidget);
+    expect(storedGauge, isEmpty);
+  });
+
+  testWidgets('leaves typing alone when the old level ends', (tester) async {
+    await show(tester, savedLevel: typed);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.enterText(levelField, '48');
+    now = noon.add(const Duration(days: 8));
+    // A tick, but not yet the pause that ends the typing.
+    await tester.pump(const Duration(milliseconds: 550));
+
+    expect(find.widgetWithText(TextField, '48'), findsOneWidget);
+    expect(stored, isEmpty);
+
+    await tester.enterText(levelField, '4870');
+    await tester.pump(typingPause);
+    expect(stored.single!.feet, 4870);
   });
 
   /// Sits on the lake for [seconds], long enough at 60 for a GPS level.

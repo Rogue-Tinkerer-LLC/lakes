@@ -203,7 +203,8 @@ class _DepthScreenState extends State<DepthScreen> {
     _useLevel(null);
   }
 
-  /// The field only ever shows a level in use, so one past its life goes.
+  /// The field only ever shows a level in use, so one past its life goes,
+  /// from storage too.
   void _dropOldText() {
     final saved = _saved;
     if (saved != null &&
@@ -211,6 +212,7 @@ class _DepthScreenState extends State<DepthScreen> {
         !_isTyping &&
         _field.text.isNotEmpty) {
       _field.clear();
+      widget.onLevelChanged(null);
     }
   }
 
