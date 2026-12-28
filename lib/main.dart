@@ -13,6 +13,7 @@ import 'licenses.dart';
 import 'location.dart';
 import 'phone_height.dart';
 import 'strings.dart' as strings;
+import 'theme.dart';
 
 const _lakeFolder = 'assets/lakes/pueblo';
 
@@ -28,8 +29,8 @@ Future<void> main() async {
   runApp(
     MaterialApp(
       title: strings.appName,
-      theme: ThemeData(colorScheme: _blackOnWhite),
-      darkTheme: ThemeData(colorScheme: _whiteOnBlack),
+      theme: lightTheme,
+      darkTheme: darkTheme,
       home: TermsGate(
         agreement: agreement,
         start: () {
@@ -56,24 +57,3 @@ Future<Lake> loadLake(AssetBundle bundle, String folder) async {
   final bytes = grid.buffer.asUint8List(grid.offsetInBytes, grid.lengthInBytes);
   return Isolate.run(() => Lake.decode(json, bytes));
 }
-
-const _blackOnWhite = ColorScheme.light(
-  primary: Colors.black,
-  surface: Colors.white,
-  onSurface: Colors.black,
-  onSurfaceVariant: Colors.black,
-  outline: Colors.black,
-);
-
-const _whiteOnBlack = ColorScheme.dark(
-  primary: Colors.white,
-  surface: Colors.black,
-  onSurface: Colors.white,
-  onSurfaceVariant: Colors.white,
-  outline: Colors.white,
-  // A menu or dialog must stand out from the black behind it.
-  surfaceContainerLow: _nearBlack,
-  surfaceContainerHigh: _nearBlack,
-);
-
-const _nearBlack = Color(0xFF262626);

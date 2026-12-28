@@ -426,6 +426,37 @@ void main() {
     });
   });
 
+  group('the hint', () {
+    String hint(WidgetTester tester) =>
+        tester.widget<TextField>(levelField).decoration!.hintText!;
+
+    testWidgets('shows the GPS level the depth uses', (tester) async {
+      await show(tester);
+      expect(hint(tester), 'No GPS level');
+      expect(find.text('No GPS level'), findsOneWidget);
+
+      await sitOnTheLake(tester);
+      expect(hint(tester), '~4,861 ft');
+      expect(tester.widget<TextField>(levelField).controller!.text, isEmpty);
+      expect(depth('21 ft'), findsOneWidget);
+      expect(stored, isEmpty);
+    });
+
+    testWidgets('gives way to text and comes back', (tester) async {
+      await show(tester);
+      await sitOnTheLake(tester);
+      await tapText(tester, 'Set from GPS');
+      await tester.pump();
+      expect(find.widgetWithText(TextField, '4861'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Clear the water level'));
+      await tester.pump();
+      expect(find.widgetWithText(TextField, '4861'), findsNothing);
+      expect(find.text('Rough, using the GPS level'), findsOneWidget);
+      expect(hint(tester), '~4,861 ft');
+    });
+  });
+
   group('the clear icon', () {
     final clear = find.byTooltip('Clear the water level');
 

@@ -308,6 +308,9 @@ class _DepthScreenState extends State<DepthScreen> {
                     decoration: InputDecoration(
                       border: const OutlineInputBorder(),
                       isDense: true,
+                      hintText: estimate == null
+                          ? strings.noGpsLevel
+                          : formatGpsLevel(estimate.feet),
                       suffixText: hasText ? strings.ft : null,
                       suffixIcon: hasText
                           ? IconButton(

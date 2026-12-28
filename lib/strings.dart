@@ -88,8 +88,9 @@ String wideAccuracy(int accuracy, int radius) =>
 const levelLabel = 'Water level';
 const levelInfo =
     "Type today's water level, or use one of the two Set buttons. It is used "
-    'for 7 days. Leave it blank to use the rough GPS level, which takes a few '
-    'minutes in water at least 10 ft deep.';
+    'for 7 days. Leave it blank to use the rough GPS level, shown in fainter '
+    'text. That takes a few minutes in water at least 10 ft deep.';
+const noGpsLevel = 'No GPS level';
 const ft = 'ft';
 const clearLevel = 'Clear the water level';
 const setAtEdge = "Set at water's edge";
