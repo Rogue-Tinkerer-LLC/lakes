@@ -216,6 +216,43 @@ void main() {
     await expectCalm(tester);
   });
 
+  Future<void> resume(WidgetTester tester) async {
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump();
+  }
+
+  for (final (name, away) in [('in view', false), ('while away', true)]) {
+    testWidgets('holds through a later lookup after a level ends $name', (
+      tester,
+    ) async {
+      await show(tester);
+      await answer(tester, gauge);
+      if (away) {
+        tester.binding
+          ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+          ..handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      }
+      now = noon.add(const Duration(days: 8));
+      if (!away) {
+        await tester.pump(const Duration(seconds: 1));
+        expectAlarmed();
+      }
+      await resume(tester);
+      expect(lookups, hasLength(2));
+      for (var tick = 0; tick < 3; tick++) {
+        await tester.pump(const Duration(seconds: 1));
+        expectAlarmed();
+      }
+    });
+  }
+
   group('without a level, the panel', () {
     final field = find.byType(TextField);
 

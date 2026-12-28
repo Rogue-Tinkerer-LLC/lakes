@@ -82,7 +82,9 @@ class _DepthScreenState extends State<DepthScreen> {
 
   /// Whether the last lookup failed. One still running has not.
   bool _gaugeFailed = false;
-  bool _lookingUp = false;
+
+  /// Whether any lookup has ended. A later one that runs takes nothing back.
+  bool _lookedUp = false;
   String? _note;
   final _noteKey = GlobalKey();
 
@@ -162,12 +164,11 @@ class _DepthScreenState extends State<DepthScreen> {
       return;
     }
     final started = _gaugeAsked = widget.now();
-    _lookingUp = true;
     final level = await widget.fetchGaugeLevel();
     // A later lookup knows better, whichever of them ends last.
     if (!mounted || _gaugeAsked != started) return;
     setState(() {
-      _lookingUp = false;
+      _lookedUp = true;
       _gaugeFailed = level == null;
       if (level != null) _gauge = level;
       _askLevel();
@@ -289,7 +290,7 @@ class _DepthScreenState extends State<DepthScreen> {
 
   /// Whether there can be no depth until the user gives a level. Not while the
   /// first lookup may still bring one.
-  bool get _needsLevel => _level == null && (!_lookingUp || _gaugeFailed);
+  bool get _needsLevel => _level == null && _lookedUp;
 
   bool get _isTyping => _typing?.isActive ?? false;
 
