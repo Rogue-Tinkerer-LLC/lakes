@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -97,6 +98,51 @@ void main() {
       rows++;
     }
     expect(rows, greaterThan(5));
+  }
+
+  /// The right edge of the words themselves, not of the box that holds them.
+  double inkRight(WidgetTester tester, String text) {
+    final paragraph = tester.renderObject<RenderParagraph>(
+      find.descendant(of: find.text(text), matching: find.byType(RichText)),
+    );
+    // Word by word, since a wrapped line keeps the space it broke at.
+    final right = RegExp(r'\S+')
+        .allMatches(text)
+        .expand(
+          (word) => paragraph.getBoxesForSelection(
+            TextSelection(baseOffset: word.start, extentOffset: word.end),
+          ),
+        )
+        .map((box) => box.right)
+        .reduce(max);
+    return paragraph.localToGlobal(Offset(right, 0)).dx;
+  }
+
+  for (final scale in [1.0, 2.0]) {
+    for (final (level, line) in [
+      (SavedLevel(4861.7, LevelSource.typed, noon), 'Entered just now'),
+      (null, 'No level in use'),
+      (
+        SavedLevel(4861.7, LevelSource.typed, DateTime(2000)),
+        'Set ${noon.difference(DateTime(2000)).inDays} days ago, '
+            'too old to use',
+      ),
+    ]) {
+      testWidgets('"$line" ends where the field does at scale $scale', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        now = noon;
+        await show(tester, level);
+
+        expect(
+          inkRight(tester, line),
+          closeTo(tester.getTopRight(find.byType(TextField)).dx, 1),
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
   }
 
   final set = noon.subtract(const Duration(minutes: 59));

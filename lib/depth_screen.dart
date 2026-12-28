@@ -324,7 +324,11 @@ class _DepthScreenState extends State<DepthScreen> {
                   ),
                 ),
               ),
-              Text(_describeLevel(level), style: _smallStyle),
+              Text(
+                _describeLevel(level),
+                style: _smallStyle,
+                textAlign: TextAlign.right,
+              ),
               if (_note case final note?) _Notice(note),
               const SizedBox(height: 8),
               _SetButton(
