@@ -13,6 +13,7 @@ import 'level.dart';
 import 'location.dart';
 import 'main_layout.dart';
 import 'map_page.dart';
+import 'map_readout.dart';
 import 'menu_drawer.dart';
 import 'strings.dart' as strings;
 
