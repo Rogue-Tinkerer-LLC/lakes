@@ -115,6 +115,8 @@ void main() {
       final fix = fixFromApple(position(reported: true));
 
       expect(fix.time, noon);
+      expect(fix.lat, 38.27);
+      expect(fix.lon, -104.78);
       expect(fix.accuracyM, 4);
       expect(fix.speedMps, 9);
       expect(fix.courseDeg, 274);
