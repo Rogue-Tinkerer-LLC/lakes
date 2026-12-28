@@ -211,6 +211,8 @@ void main() {
     }
     await tester.pump();
     expect(lookups, hasLength(2));
+    // Past a tick, which draws the button again.
+    await tester.pump(const Duration(seconds: 1));
     expectAlarmed();
     await answer(tester, SavedLevel(4860, LevelSource.usgs, now));
     await expectCalm(tester);
