@@ -22,16 +22,6 @@ const typingPause = Duration(milliseconds: 600);
 
 const gaugeInterval = Duration(minutes: 5);
 
-/// Where the map is: on the main screen, on its own page, or both.
-enum MapPlacement { main, page, both }
-
-const _map = String.fromEnvironment('MAP');
-const _placement = _map == 'main'
-    ? MapPlacement.main
-    : _map == 'page'
-    ? MapPlacement.page
-    : MapPlacement.both;
-
 class DepthScreen extends StatefulWidget {
   const DepthScreen({
     super.key,
@@ -44,7 +34,6 @@ class DepthScreen extends StatefulWidget {
     required this.fetchGaugeLevel,
     required this.onGaugeLevelChanged,
     this.now = DateTime.now,
-    this.map = _placement,
   });
 
   final Lake lake;
@@ -62,7 +51,6 @@ class DepthScreen extends StatefulWidget {
   final Future<SavedLevel?> Function() fetchGaugeLevel;
   final ValueChanged<SavedLevel> onGaugeLevelChanged;
   final DateTime Function() now;
-  final MapPlacement map;
 
   @override
   State<DepthScreen> createState() => _DepthScreenState();
@@ -404,7 +392,7 @@ class _DepthScreenState extends State<DepthScreen> {
         ),
       ),
       drawer: MenuDrawer(
-        map: widget.map == MapPlacement.main ? null : _mapPage,
+        map: _mapPage,
         about: (_) => AboutPage(lake: widget.lake),
       ),
       body: SafeArea(
@@ -441,28 +429,22 @@ class _DepthScreenState extends State<DepthScreen> {
                       ),
                     ),
                   ),
-                  if (widget.map != MapPlacement.page)
-                    // From edge to edge.
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: SizedBox(
-                        height: mapHeight,
-                        child: _depthMap(
-                          onOpen: widget.map == MapPlacement.main
-                              ? null
-                              : () => Navigator.of(context).push(
-                                  MaterialPageRoute<void>(builder: _mapPage),
-                                ),
-                        ),
+                  // From edge to edge.
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: SizedBox(
+                      height: mapHeight,
+                      child: _depthMap(
+                        onOpen: () => Navigator.of(context)
+                            .push(MaterialPageRoute<void>(builder: _mapPage)),
                       ),
                     ),
+                  ),
                   Padding(
                     padding: _sides,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (widget.map == MapPlacement.page)
-                          const Divider(height: 24),
                         LabeledRow(
                           label: strings.levelLabel,
                           info: strings.levelInfo,

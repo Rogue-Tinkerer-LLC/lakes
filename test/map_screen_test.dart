@@ -44,19 +44,17 @@ void main() {
     now = noon;
   });
 
-  Widget screen({MapPlacement map = MapPlacement.both, bool level = true}) =>
-      DepthScreen(
-        lake: lake,
-        location: location.stream,
-        compass: compass.stream,
-        savedLevel: level ? typed : null,
-        onLevelChanged: (_) {},
-        savedGaugeLevel: null,
-        fetchGaugeLevel: () async => null,
-        onGaugeLevelChanged: (_) {},
-        now: () => now,
-        map: map,
-      );
+  Widget screen({bool level = true}) => DepthScreen(
+    lake: lake,
+    location: location.stream,
+    compass: compass.stream,
+    savedLevel: level ? typed : null,
+    onLevelChanged: (_) {},
+    savedGaugeLevel: null,
+    fetchGaugeLevel: () async => null,
+    onGaugeLevelChanged: (_) {},
+    now: () => now,
+  );
 
   /// Lets the pictures of the cells come, which takes real time.
   Future<void> settle(WidgetTester tester) async {
@@ -70,7 +68,6 @@ void main() {
 
   Future<void> show(
     WidgetTester tester, {
-    MapPlacement map = MapPlacement.both,
     bool level = true,
     Size size = const Size(360, 800),
     ThemeData? theme,
@@ -86,9 +83,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: theme ?? darkTheme,
-        home: RepaintBoundary(
-          child: screen(map: map, level: level),
-        ),
+        home: RepaintBoundary(child: screen(level: level)),
       ),
     );
     await settle(tester);
@@ -181,7 +176,7 @@ void main() {
     testWidgets('shallow is lighter than deep in the $name theme', (
       tester,
     ) async {
-      await show(tester, theme: theme, map: MapPlacement.main);
+      await show(tester, theme: theme);
       await fixAt(tester, col: 175, accuracyM: 1);
       final pixel = await pixels(tester);
       double brightness(double col) =>
@@ -261,29 +256,6 @@ void main() {
       expect(tester.getTopLeft(find.byType(DepthMap)).dy, lessThan(top));
       expect(cellsOf(tester).view.center, center);
       expect(find.byType(MapPage), findsNothing);
-    });
-
-    testWidgets('alone, has a map that moves and no page', (tester) async {
-      await show(tester, map: MapPlacement.main);
-      await fixAt(tester);
-      final top = tester.getTopLeft(find.byType(DepthMap)).dy;
-      final center = cellsOf(tester).view.center;
-
-      await tester.drag(find.byType(DepthMap), const Offset(0, -60));
-      await settle(tester);
-
-      expect(tester.getTopLeft(find.byType(DepthMap)).dy, top);
-      expect(cellsOf(tester).view.center.row, greaterThan(center.row));
-      await tester.tap(find.byTooltip('Open navigation menu'));
-      await tester.pumpAndSettle();
-      expect(find.widgetWithText(ListTile, 'Map'), findsNothing);
-    });
-
-    testWidgets('has no map when that is only on its page', (tester) async {
-      await show(tester, map: MapPlacement.page);
-      expect(find.byType(DepthMap), findsNothing);
-      await openPage(tester);
-      expect(find.byType(DepthMap), findsOneWidget);
     });
   });
 

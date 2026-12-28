@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sonar/compass.dart';
+import 'package:sonar/depth_map.dart';
 import 'package:sonar/depth_screen.dart';
 import 'package:sonar/info_button.dart';
 import 'package:sonar/level.dart';
@@ -51,8 +52,6 @@ void main() {
           fetchGaugeLevel: () async => null,
           onGaugeLevelChanged: (_) {},
           now: () => now,
-          // The map has tests of its own.
-          map: MapPlacement.page,
         ),
       ),
     );
@@ -194,7 +193,8 @@ void main() {
     now = noon;
     await show(tester, null);
     await fix(tester, speedMps: 0);
-    expect(find.text('Enter the water level.'), findsOneWidget);
+    // In place of the depth, and in place of the map.
+    expect(find.text('Enter the water level.'), findsNWidgets(2));
     expectOneLineEach(tester);
 
     await tester.enterText(find.byType(TextField), '9');
@@ -281,27 +281,26 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('everything fits a 360 by 800 screen', (tester) async {
+  testWidgets('the rows down to the level fit a 360 by 800 screen', (
+    tester,
+  ) async {
     now = noon;
     await show(tester, typed);
     tester.view.physicalSize = const Size(360, 800);
     // A status bar, and the bar for gestures.
     tester.view.padding = const FakeViewPadding(top: 32, bottom: 24);
+    tester.view.viewPadding = const FakeViewPadding(top: 32, bottom: 24);
     compass.add(225);
     await fix(tester, speedMps: 0);
 
     final footer = find.text('Estimate only. Not for navigation.');
     expect(
-      tester.getBottomLeft(find.text('Position')).dy,
+      tester.getBottomLeft(find.text('Entered just now')).dy,
       lessThanOrEqualTo(tester.getTopLeft(footer).dy),
     );
     final dial = tester.getRect(find.byType(Compass));
     expect(tester.getBottomLeft(footer).dy, lessThanOrEqualTo(dial.top));
     expect(dial.bottom, lessThanOrEqualTo(800 - 24));
-    final scrolling = tester.state<ScrollableState>(
-      find.byType(Scrollable).first,
-    );
-    expect(scrolling.position.maxScrollExtent, 0);
   });
 
   testWidgets('nothing overflows above the rows with large text', (
@@ -479,7 +478,7 @@ void main() {
       tops.add(tester.getTopLeft(find.text('Water level')).dy);
       expect(
         tester.getRect(find.textContaining('within')).bottom,
-        lessThanOrEqualTo(tester.getRect(find.byType(Divider).first).top),
+        lessThanOrEqualTo(tester.getRect(find.byType(DepthMap)).top),
       );
     }
     expect(tops, hasLength(1));

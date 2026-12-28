@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sonar/about_page.dart';
 import 'package:sonar/compass.dart';
+import 'package:sonar/depth_map.dart';
 import 'package:sonar/depth_screen.dart';
 import 'package:sonar/format.dart';
 import 'package:sonar/heading.dart';
@@ -73,8 +74,6 @@ void main() {
           },
           onGaugeLevelChanged: storedGauge.add,
           now: () => now,
-          // The map has tests of its own.
-          map: MapPlacement.page,
         ),
       ),
     );
@@ -113,6 +112,14 @@ void main() {
   /// The large reading, not the same number in a row.
   Finder depth(String text) =>
       find.descendant(of: find.byType(FittedBox), matching: find.text(text));
+
+  /// In place of the depth. The map asks for it too.
+  final asksForLevel = find.byElementPredicate(
+    (element) =>
+        element.widget is Text &&
+        (element.widget as Text).data == 'Enter the water level.' &&
+        element.findAncestorWidgetOfExactType<DepthMap>() == null,
+  );
 
   void expectRow(String label, String value) => expect(
     find.descendant(of: row(label), matching: find.text(value)),
@@ -613,7 +620,7 @@ void main() {
     await show(tester);
     await fixAt(tester, 0);
 
-    expect(find.text('Enter the water level.'), findsOneWidget);
+    expect(asksForLevel, findsOneWidget);
     // No large reading.
     expect(
       find.byWidgetPredicate(
@@ -664,7 +671,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.textContaining('days ago'), findsNothing);
     expect(find.text('4861.7'), findsNothing);
-    expect(find.text('Enter the water level.'), findsOneWidget);
+    expect(asksForLevel, findsOneWidget);
   });
 
   testWidgets('forgets a level that ends while open, once', (tester) async {
@@ -729,7 +736,7 @@ void main() {
       await tester.enterText(levelField, '4,870.5');
       await tester.pump(typingPause - const Duration(milliseconds: 1));
       expect(stored, isEmpty);
-      expect(find.text('Enter the water level.'), findsOneWidget);
+      expect(asksForLevel, findsOneWidget);
 
       await tester.pump(const Duration(milliseconds: 1));
       expect(find.text('Entered just now'), findsOneWidget);
@@ -1206,23 +1213,19 @@ void main() {
       await tester.pump();
     }
 
-    /// Everything in the column between the two horizontal rules.
-    List<Widget> betweenTheRules(WidgetTester tester) {
+    /// Everything in the column between the map and the horizontal rule.
+    List<Widget> aboveTheRule(WidgetTester tester) {
       final column = tester.widget<Column>(
         find
             .ancestor(of: row('Water level'), matching: find.byType(Column))
             .first,
       );
-      final rules = [
-        for (final (i, child) in column.children.indexed)
-          if (child is Divider) i,
-      ];
-      expect(rules, hasLength(2));
-      return column.children.sublist(rules.first + 1, rules.last);
+      final rule = column.children.indexWhere((child) => child is Divider);
+      return column.children.sublist(0, rule);
     }
 
     void expectOnlyTheRow(WidgetTester tester, String level) {
-      expect(betweenTheRules(tester), [tester.widget(row('Water level'))]);
+      expect(aboveTheRule(tester), [tester.widget(row('Water level'))]);
       expect(hint(tester), level);
       expect(find.text(level), findsOneWidget);
       expect(tester.widget<TextField>(levelField).controller!.text, isEmpty);
@@ -1231,7 +1234,7 @@ void main() {
 
     /// No hint and no line, but still the unit.
     void expectAnEmptyRow(WidgetTester tester) {
-      expect(betweenTheRules(tester), [tester.widget(row('Water level'))]);
+      expect(aboveTheRule(tester), [tester.widget(row('Water level'))]);
       final field = tester.widget<TextField>(levelField);
       expect(field.decoration!.hintText, isNull);
       expect(field.controller!.text, isEmpty);
@@ -1242,29 +1245,30 @@ void main() {
     }
 
     void expectTheRowAndLine(WidgetTester tester, String line) {
-      expect(betweenTheRules(tester), [tester.widget(row('Water level'))]);
+      expect(aboveTheRule(tester), [tester.widget(row('Water level'))]);
       expectRow('Water level', line);
     }
 
-    testWidgets('leaves one row between the rules', (tester) async {
+    testWidgets('leaves one row between the map and the rule', (tester) async {
       await show(tester);
       await fixAt(tester, 0);
       expectAnEmptyRow(tester);
-      expect(find.text('Enter the water level.'), findsOneWidget);
+      expect(asksForLevel, findsOneWidget);
 
       await answer(tester, read);
 
       expectOnlyTheRow(tester, '4861.7');
-      expect(find.text('Enter the water level.'), findsNothing);
+      expect(asksForLevel, findsNothing);
       expect(depth('21 ft'), findsOneWidget);
       expect(storedGauge, [read]);
       expect(stored, isEmpty);
 
-      // The same gap above the row as below it.
-      final rules = find.byType(Divider);
       final gauge = tester.getRect(row('Water level'));
-      expect(gauge.top, tester.getRect(rules.at(0)).bottom);
-      expect(gauge.bottom, tester.getRect(rules.at(1)).top);
+      expect(
+        gauge.top,
+        greaterThanOrEqualTo(tester.getRect(find.byType(DepthMap)).bottom),
+      );
+      expect(gauge.bottom, tester.getRect(find.byType(Divider)).top);
     });
 
     testWidgets('shows a saved level at once, and holds still', (tester) async {
@@ -1333,7 +1337,7 @@ void main() {
       await answer(tester, null);
 
       expectAnEmptyRow(tester);
-      expect(find.text('Enter the water level.'), findsOneWidget);
+      expect(asksForLevel, findsOneWidget);
       expect(storedGauge, isEmpty);
     });
 
@@ -1343,7 +1347,7 @@ void main() {
       await fixAt(tester, 0);
 
       expectAnEmptyRow(tester);
-      expect(find.text('Enter the water level.'), findsOneWidget);
+      expect(asksForLevel, findsOneWidget);
     });
 
     testWidgets('a level goes after 7 days with the app open', (tester) async {
@@ -1551,8 +1555,8 @@ void main() {
 
   // With a gauge level 10 ft over the floor, and with none.
   for (final (name, gauge, after) in [
-    ('the gauge takes over', 4870.0, '10 ft'),
-    ('there is none', null, strings.enterLevel),
+    ('the gauge takes over', 4870.0, find.text('10 ft')),
+    ('there is none', null, asksForLevel),
   ]) {
     testWidgets('drops the too low warning when its level ends and $name', (
       tester,
@@ -1577,7 +1581,7 @@ void main() {
       now = now.add(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));
       expect(find.text(strings.levelTooLow), findsNothing);
-      expect(find.text(after), findsOneWidget);
+      expect(after, findsOneWidget);
     });
   }
 
