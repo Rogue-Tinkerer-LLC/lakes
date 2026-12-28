@@ -107,7 +107,7 @@ class _DepthScreenState extends State<DepthScreen> {
         case GotFix(:final fix):
           _fix = fix;
           _fixArrived = widget.now();
-          _estimator.add(fix);
+          _estimator.add(fix, _phoneHeightFt);
           _tooShallowSince = tooShallowSince(
             _tooShallowSince,
             time: fix.time,
@@ -269,7 +269,10 @@ class _DepthScreenState extends State<DepthScreen> {
               if (_note case final note?) _Line(note),
               const _Line(strings.edgeInstruction),
               if (estimate == null)
-                _Line(strings.gpsNotReady(formatTimeLeft(_estimator.timeLeft))),
+                _Line(switch (_estimator.timeLeft) {
+                  null => strings.gpsNotStarted,
+                  final left => strings.gpsNotReady(formatTimeLeft(left)),
+                }),
               const SizedBox(height: 8),
               PhoneHeightField(
                 feet: _phoneHeightFt,

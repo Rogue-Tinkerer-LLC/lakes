@@ -18,6 +18,10 @@ class LevelEstimator {
   static const minFixesPerMinute = 10;
   static const worstHeightAccuracyM = 30.0;
 
+  /// The least water a fix must find under the phone to count. The survey
+  /// covers dry ground too, where the phone would pass for a much higher lake.
+  static const minWaterFt = 10.0;
+
   /// The steadiest to claim. Minutes that agree with each other can
   /// still share the same GPS error, which the spread between them cannot see.
   static const minSpreadFt = 4.0;
@@ -33,11 +37,14 @@ class LevelEstimator {
   double _sumFt = 0;
   int _count = 0;
 
-  void add(Fix fix) {
+  void add(Fix fix, double phoneAboveWaterFt) {
     final height = fix.height;
     if (height == null) return;
     if ((fix.heightAccuracyM ?? 0) > worstHeightAccuracyM) return;
-    if (_lake.floor.floorFt(fix.lat, fix.lon) == null) return;
+    final floorFt = _lake.floor.floorFt(fix.lat, fix.lon);
+    if (floorFt == null) return;
+    final phoneFt = _lake.heights.toDatumFt(height, fix.lat, fix.lon);
+    if (phoneFt - phoneAboveWaterFt - floorFt < minWaterFt) return;
     final last = _last;
     if (last != null && !fix.time.isAfter(last)) return;
     _last = fix.time;
@@ -53,19 +60,18 @@ class LevelEstimator {
     }
     _minutes.removeWhere((m) => fix.time.difference(m.start) > _memory);
 
-    _sumFt += _lake.heights.toDatumFt(height, fix.lat, fix.lon);
+    _sumFt += phoneFt;
     _count++;
   }
 
-  /// How much more data the first estimate needs, if every minute is good.
-  Duration get timeLeft {
-    if (_minutes.length >= minMinutes) return Duration.zero;
+  /// How much more data the first estimate needs, if every minute is good, or
+  /// null when no fix has counted yet.
+  Duration? get timeLeft {
     final start = _start;
     final last = _last;
-    final soFar = start == null || last == null
-        ? Duration.zero
-        : last.difference(start);
-    return _minute * (minMinutes - _minutes.length) - soFar;
+    if (start == null || last == null) return null;
+    if (_minutes.length >= minMinutes) return Duration.zero;
+    return _minute * (minMinutes - _minutes.length) - last.difference(start);
   }
 
   LevelEstimate? estimate(double phoneAboveWaterFt) {

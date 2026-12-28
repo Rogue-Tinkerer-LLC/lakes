@@ -34,6 +34,7 @@ void main() {
           height: height == null ? phoneOver(4861.7) : height(second),
           heightAccuracyM: heightAccuracyM,
         ),
+        phoneAboveWaterFt,
       );
     }
   }
@@ -51,7 +52,7 @@ void main() {
 
     test('counts down to the first estimate', () {
       final estimator = LevelEstimator(lake);
-      expect(estimator.timeLeft, const Duration(minutes: 2));
+      expect(estimator.timeLeft, isNull);
 
       feed(estimator, from: 0, to: 31);
       expect(estimator.timeLeft, const Duration(seconds: 90));
@@ -139,6 +140,77 @@ void main() {
         estimator.estimate(phoneAboveWaterFt)!.spreadFt,
         closeTo(14.826, 0.001),
       );
+    });
+
+    group('over land and water', () {
+      // Floors of 4800, 4856.7, and 4880 ft. The lake is at 4861.7 ft.
+      final shore = lakeOf([
+        [1000, 1567, 1800],
+      ]);
+      const deep = 0.0;
+      const fiveFeet = 1.0;
+      const land = 2.0;
+
+      test('gives nothing for a session all on land', () {
+        final estimator = LevelEstimator(shore);
+        feed(
+          estimator,
+          from: 0,
+          to: 1200,
+          col: land,
+          height: (_) => phoneOver(4880),
+        );
+
+        expect(estimator.estimate(phoneAboveWaterFt), isNull);
+        expect(estimator.timeLeft, isNull);
+      });
+
+      test('takes the water level after time on land', () {
+        final estimator = LevelEstimator(shore);
+        feed(
+          estimator,
+          from: 0,
+          to: 180,
+          col: land,
+          height: (_) => phoneOver(4880),
+        );
+        feed(estimator, from: 180, to: 781, col: deep);
+
+        final estimate = estimator.estimate(phoneAboveWaterFt)!;
+        expect(estimate.feet, closeTo(4861.7, 0.001));
+        expect(estimate.minutes, 10);
+      });
+
+      test('leaves out fixes over 5 ft of water', () {
+        final estimator = LevelEstimator(shore);
+        feed(
+          estimator,
+          from: 0,
+          to: 600,
+          col: fiveFeet,
+          height: (_) => phoneOver(4863),
+        );
+        expect(estimator.estimate(phoneAboveWaterFt), isNull);
+
+        feed(estimator, from: 600, to: 721, col: deep);
+        final estimate = estimator.estimate(phoneAboveWaterFt)!;
+        expect(estimate.feet, closeTo(4861.7, 0.001));
+        expect(estimate.minutes, 2);
+      });
+
+      test('counts fixes from 10 ft of water up', () {
+        for (final (waterFt, counts) in [(9.9, false), (10.1, true)]) {
+          final estimator = LevelEstimator(shore);
+          feed(
+            estimator,
+            from: 0,
+            to: 121,
+            height: (_) => phoneOver(4800 + waterFt),
+          );
+
+          expect(estimator.estimate(phoneAboveWaterFt) != null, counts);
+        }
+      });
     });
 
     test('ignores fixes off the grid', () {

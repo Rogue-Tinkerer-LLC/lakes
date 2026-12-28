@@ -305,7 +305,10 @@ void main() {
 
   testWidgets('shows the GPS level beside a set one', (tester) async {
     await show(tester, savedLevel: typed);
-    expect(find.text('GPS level: not enough data yet'), findsOneWidget);
+    expect(
+      find.text('GPS level: not enough readings on the water yet'),
+      findsOneWidget,
+    );
 
     await sitOnTheLake(tester);
     expect(find.text('Level 4861.7 ft, typed 2 minutes ago'), findsOneWidget);
@@ -441,6 +444,20 @@ void main() {
       expect(stored, isEmpty);
     });
 
+    testWidgets('works after waiting on higher ground', (tester) async {
+      await show(tester);
+      for (var second = 0; second <= 120; second++) {
+        now = noon.add(Duration(seconds: second));
+        // 4903 ft, so 3 ft above the ground there.
+        await fixAt(tester, 3, height: const Height.meanSeaLevel(1494.6));
+      }
+      expect(find.text(strings.gpsNotStarted), findsOneWidget);
+      await fixAt(tester, 2);
+      await detect(tester);
+
+      expect(stored.single!.feet, closeTo(4860, 0.001));
+    });
+
     testWidgets('still works on shore with a GPS level', (tester) async {
       await show(tester);
       await sitOnTheLake(tester);
@@ -460,14 +477,15 @@ void main() {
     testWidgets('waits for 2 minutes of data and says so', (tester) async {
       await show(tester);
       expect(enabled(tester), isFalse);
-      expect(find.text(strings.gpsNotReady('120 seconds')), findsOneWidget);
+      expect(find.text(strings.gpsNotStarted), findsOneWidget);
 
       await sitOnTheLake(tester, seconds: 85);
       expect(enabled(tester), isFalse);
       expect(
         find.text(
-          'Set from GPS needs 2 minutes of GPS height readings on the lake. '
-          'About 40 seconds to go.',
+          'Set from GPS needs 2 minutes of GPS height readings taken on the '
+          'water, where it is at least 10 ft deep. About 40 seconds still '
+          'needed.',
         ),
         findsOneWidget,
       );
@@ -477,7 +495,7 @@ void main() {
       await show(tester);
       await sitOnTheLake(tester);
       expect(enabled(tester), isTrue);
-      expect(find.textContaining('to go.'), findsNothing);
+      expect(find.textContaining('still needed'), findsNothing);
       await tapText(tester, 'Set from GPS');
       await tester.pump();
 

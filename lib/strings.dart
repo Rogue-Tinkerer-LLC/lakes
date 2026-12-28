@@ -59,7 +59,7 @@ String _rough(int spread, int minutes) =>
     '$spread ft over $minutes min.';
 const noLevel =
     "Type today's water level, or use one of the two Set buttons. After a few "
-    'minutes on the lake, GPS will give a rough one.';
+    'minutes in water at least 10 ft deep, GPS will give a rough one.';
 String staleLevel(String feet, String age) =>
     'The saved level, $feet ft, was set $age. It is too old to use.';
 
@@ -70,9 +70,11 @@ const setAtEdge = "Set at water's edge";
 const edgeInstruction =
     "To set at water's edge, stand where the water meets the land.";
 const setFromGps = 'Set from GPS';
+const gpsNotStarted =
+    'Set from GPS needs 2 minutes of GPS height readings taken on the water, '
+    'where it is at least 10 ft deep.';
 String gpsNotReady(String timeLeft) =>
-    'Set from GPS needs 2 minutes of GPS height readings on the lake. About '
-    '$timeLeft to go.';
+    '$gpsNotStarted About $timeLeft still needed.';
 String gpsLevelOutOfRange(int feet) =>
     'GPS puts the level at $feet ft, which this lake cannot reach. The level '
     'was not changed.';
@@ -110,7 +112,7 @@ String floorHere(String feet) => 'Lake floor here: $feet ft elevation';
 const gpsCheckHeading = 'GPS height check';
 String gpsEstimate(int feet, int spread, int minutes) =>
     'GPS level about $feet ft. ${_rough(spread, minutes)}';
-const noGpsEstimate = 'GPS level: not enough data yet';
+const noGpsEstimate = 'GPS level: not enough readings on the water yet';
 String rawEllipsoidal(String metres, String accuracy) =>
     'Raw GPS height: $metres m, ellipsoidal, $accuracy';
 String rawMeanSeaLevel(String metres, String accuracy) =>
