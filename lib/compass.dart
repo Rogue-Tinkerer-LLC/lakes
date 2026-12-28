@@ -24,14 +24,17 @@ class _CompassState extends State<Compass> {
   /// short way around.
   late double? _turn = widget.heading;
 
+  /// Where the dial is on its way to [_turn].
+  double _drawn = 0;
+
   @override
   void didUpdateWidget(Compass oldWidget) {
     super.didUpdateWidget(oldWidget);
     final heading = widget.heading;
-    final turn = _turn;
-    _turn = heading == null || turn == null
+    if (heading == oldWidget.heading) return;
+    _turn = heading == null || _turn == null
         ? heading
-        : turn + turnBetween(turn, heading);
+        : _drawn + turnBetween(_drawn, heading);
   }
 
   @override
@@ -70,8 +73,10 @@ class _CompassState extends State<Compass> {
               TweenAnimationBuilder(
                 tween: Tween(end: turn),
                 duration: const Duration(milliseconds: 250),
-                builder: (context, degrees, _) =>
-                    CustomPaint(painter: painter(degrees)),
+                builder: (context, degrees, _) {
+                  _drawn = degrees;
+                  return CustomPaint(painter: painter(degrees));
+                },
               ),
             Align(
               alignment: Alignment.bottomCenter,

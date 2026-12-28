@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sonar/compass.dart';
+import 'package:sonar/heading.dart';
 import 'package:sonar/theme.dart';
 
 import 'fixtures.dart';
@@ -68,6 +69,35 @@ void main() {
       await tester.pumpAndSettle();
       expect(dial(tester), closeTo(degrees, 1e-9));
     }
+  });
+
+  for (final (gap, first, second) in [
+    (20, 170.0, 340.0),
+    (200, 170.0, 340.0),
+  ]) {
+    testWidgets('goes the short way from where it is after $gap ms', (
+      tester,
+    ) async {
+      await show(tester, 0);
+      await show(tester, first);
+      await tester.pump(Duration(milliseconds: gap));
+      final from = dial(tester)!;
+      final short = turnBetween(from, second);
+      expect((second - from).abs(), greaterThan(180));
+
+      await show(tester, second);
+      await tester.pumpAndSettle();
+      expect(dial(tester)! - from, closeTo(short, 1e-9));
+    });
+  }
+
+  testWidgets('a rebuild does not hold up a turn', (tester) async {
+    await show(tester, 0);
+    await show(tester, 90);
+    await tester.pump(const Duration(milliseconds: 200));
+    await show(tester, 90);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(dial(tester), 90);
   });
 
   testWidgets('without a heading it is blank, not north', (tester) async {
