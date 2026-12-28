@@ -86,7 +86,9 @@ class SavedLevel {
   final LevelSource source;
   final DateTime setAt;
 
-  bool isFresh(DateTime now) => now.difference(setAt) <= maxLevelAge;
+  /// The age counts in either direction: a date far ahead was set by a wrong
+  /// clock, and a small clock correction must not drop a level.
+  bool isFresh(DateTime now) => now.difference(setAt).abs() <= maxLevelAge;
 
   String toJson() => jsonEncode({
     'feet': feet,

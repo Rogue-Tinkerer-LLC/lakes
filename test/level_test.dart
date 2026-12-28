@@ -47,6 +47,28 @@ void main() {
     });
   });
 
+  group('a level dated in the future', () {
+    const life = Duration(days: 7);
+    const second = Duration(seconds: 1);
+    const estimate = (feet: 4863.0, minutes: 5);
+    final saved = SavedLevel(4870, LevelSource.typed, noon);
+    DateTime ahead(Duration by) => noon.subtract(by);
+
+    test('is fresh up to 7 days ahead and no further', () {
+      expect(saved.isFresh(noon.add(life)), isTrue);
+      expect(saved.isFresh(noon.add(life + second)), isFalse);
+      expect(saved.isFresh(ahead(life)), isTrue);
+      expect(saved.isFresh(ahead(life + second)), isFalse);
+    });
+
+    test('gives way to GPS when over 7 days ahead', () {
+      const year = Duration(days: 365);
+
+      expect(levelInUse(saved, estimate, ahead(year))!.source, isNull);
+      expect(levelInUse(null, null, ahead(year), gauge: saved), isNull);
+    });
+  });
+
   group('levelInUse with a gauge level', () {
     final gauge = SavedLevel(4860.2, LevelSource.usgs, noon);
     final entered = SavedLevel(4861.7, LevelSource.typed, noon);
