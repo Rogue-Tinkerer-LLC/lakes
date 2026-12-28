@@ -359,10 +359,12 @@ void main() {
     );
   });
 
-  testWidgets('the unit in the field never moves', (tester) async {
-    Rect unit() => tester.getRect(
-      find.descendant(of: find.byType(TextField), matching: find.text('ft')),
+  testWidgets('the unit goes with a number, and never moves', (tester) async {
+    final ft = find.descendant(
+      of: find.byType(TextField),
+      matching: find.text('ft'),
     );
+    Rect unit() => tester.getRect(ft);
     void expectWhole(String text) {
       final hint = tester.renderObject<RenderParagraph>(
         find.descendant(of: find.text(text), matching: find.byType(RichText)),
@@ -377,7 +379,8 @@ void main() {
     now = noon;
     await show(tester, null);
     expectWhole('No GPS level');
-    final rects = {'no GPS level': unit()};
+    expect(ft, findsNothing);
+    final rects = <String, Rect>{};
 
     for (var second = 0; second <= 60; second++) {
       now = noon.add(Duration(seconds: second));
@@ -395,7 +398,22 @@ void main() {
     expect(find.byIcon(Icons.cancel_outlined), findsOneWidget);
     rects['entered'] = unit();
 
-    expect(rects.values.toSet(), hasLength(1), reason: '$rects');
     await tester.pump(typingPause);
+
+    await tester.pumpWidget(const SizedBox());
+    await show(tester, null, gauge: SavedLevel(4861.7, LevelSource.gauge, now));
+    expectWhole('4861.7');
+    rects['gauge hint'] = unit();
+
+    await tester.pumpWidget(const SizedBox());
+    await show(tester, null);
+    expect(ft, findsNothing);
+    await tester.enterText(find.byType(TextField), '4');
+    await tester.pump();
+    rects['typing with no GPS level'] = unit();
+    await tester.pump(typingPause);
+
+    expect(rects, hasLength(5));
+    expect(rects.values.toSet(), hasLength(1), reason: '$rects');
   });
 }

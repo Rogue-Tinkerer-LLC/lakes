@@ -367,15 +367,17 @@ class _DepthScreenState extends State<DepthScreen> {
                       suffixIcon: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            strings.ft,
-                            style: _valueStyle.copyWith(
-                              color: Theme.of(context)
-                                  .inputDecorationTheme
-                                  .hintStyle
-                                  ?.color,
+                          // Not beside the words in place of a number.
+                          if (hasText || gauge != null || estimate != null)
+                            Text(
+                              strings.ft,
+                              style: _valueStyle.copyWith(
+                                color: Theme.of(context)
+                                    .inputDecorationTheme
+                                    .hintStyle
+                                    ?.color,
+                              ),
                             ),
-                          ),
                           SizedBox.square(
                             dimension: kMinInteractiveDimension,
                             child: hasText
