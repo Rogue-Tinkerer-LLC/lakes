@@ -155,9 +155,10 @@ String stateLevel(String age) => 'State gauge, $age';
 const helpLevelTitle = 'Setting the water level';
 const helpAnchorTitle = 'The anchor button';
 const helpAnchor =
-    'Tap the anchor at the top right to see the depth and the water level, or '
-    'to enter a level. Tap it again, or tap the map, to go back. The anchor '
-    'flashes and shows a ! when the app has no water level.';
+    'Tap the anchor at the top right to see the water level or to enter one. '
+    'Tap it again, or tap the map, to go back. A level out of range keeps the '
+    'field open once, to tell you why. When the app has no water level, the '
+    'anchor flashes and shows a !, and the field opens by itself once.';
 const helpGaugeTitle = 'Lake gauge';
 const helpGauge =
     'The app looks up the level when you open it or return to it. It asks the '
@@ -178,8 +179,8 @@ const helpNoLevelTitle = 'Enter the water level';
 const helpNoLevel =
     'This message means the app has no level, so it cannot show a depth or '
     'the map. The About page links to the gauge pages, where you can find '
-    "today's level. Then tap the anchor at the top right, and type it in the "
-    'water level field.';
+    "today's level. Type it in the water level field. If the field is not "
+    'showing, tap the anchor at the top right.';
 const helpReadingsTitle = 'What the readings mean';
 const helpDepthTitle = 'Depth';
 const helpDepth =
