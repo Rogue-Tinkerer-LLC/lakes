@@ -1,4 +1,3 @@
-import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -148,10 +147,3 @@ class _Level {
     return _Level(rows, cols, values);
   }
 }
-
-final _overviews = Expando<Future<LakeOverview>>();
-
-/// Built once for each lake, when first asked for, and apart from the UI, which
-/// it would stall.
-Future<LakeOverview> overviewOf(FloorGrid floor) =>
-    _overviews[floor] ??= Isolate.run(() => LakeOverview.of(floor));

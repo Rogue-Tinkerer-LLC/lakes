@@ -6,12 +6,12 @@ import 'level.dart';
 
 /// Which part of the grid a map shows, and how large. North on the grid is up.
 class MapView {
-  const MapView({required this.center, required this.zoom});
+  const MapView({required this.center, required num zoom}) : exactZoom = zoom;
 
   /// All of the grid, on a phone.
   MapView.whole(FloorGrid floor)
     : center = (row: floor.rows / 2, col: floor.cols / 2),
-      zoom = minZoom;
+      exactZoom = minZoom;
 
   /// Zoom levels are powers of two: at 0 a survey cell is 1 logical pixel.
   static const minZoom = -5;
@@ -19,9 +19,14 @@ class MapView {
   static const maxZoom = 3;
 
   final GridPoint center;
-  final int zoom;
 
-  double get pxPerCell => pow(2, zoom).toDouble();
+  /// Between two levels only while the user pinches.
+  final num exactZoom;
+
+  /// The level this is at or closest to.
+  int get zoom => exactZoom.round();
+
+  double get pxPerCell => pow(2, exactZoom).toDouble();
 
   /// How many cells across one pixel is, at least one.
   int get block => zoom < 0 ? 1 << -zoom : 1;
@@ -40,11 +45,11 @@ class MapView {
       row: center.row - delta.dy / pxPerCell,
       col: center.col - delta.dx / pxPerCell,
     ),
-    zoom: zoom,
+    zoom: exactZoom,
   );
 
-  /// Zooms to the nearest level, keeping what is at [focal] there.
-  MapView zoomedTo(int zoom, Offset focal, Size size) {
+  /// Zoomed, keeping what is at [focal] there.
+  MapView zoomedTo(num zoom, Offset focal, Size size) {
     final fixed = toGrid(focal, size);
     final view = MapView(center: center, zoom: zoom.clamp(minZoom, maxZoom));
     return view.panned(focal - view.toScreen(fixed, size));
@@ -62,7 +67,7 @@ class MapView {
         row: keep(center.row, floor.rows, size.height),
         col: keep(center.col, floor.cols, size.width),
       ),
-      zoom: zoom,
+      zoom: exactZoom,
     );
   }
 }

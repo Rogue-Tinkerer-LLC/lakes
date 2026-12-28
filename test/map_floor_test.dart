@@ -91,9 +91,4 @@ void main() {
       expect(values[37 ~/ block * n + 21 ~/ block], 900);
     }
   });
-
-  test('the overview is built once', () async {
-    final built = await overviewOf(floor);
-    expect(await overviewOf(floor), same(built));
-  });
 }

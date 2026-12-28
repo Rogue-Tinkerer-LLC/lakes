@@ -69,8 +69,8 @@ class DepthBands {
   int get toFt => (first + count) * step;
 
   /// The band a whole-foot depth is in. An edge belongs to the deeper band, as
-  /// depths are rounded down.
-  int bandOf(int depthFt) => depthFt ~/ step - first;
+  /// depths are rounded down. A depth past either end is in the last band there.
+  int bandOf(int depthFt) => (depthFt ~/ step - first).clamp(0, count - 1);
 
   /// The bands for a new view, given that this was the last one. They grow as
   /// soon as a depth is outside them, but do not shrink for a small change, so

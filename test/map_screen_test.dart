@@ -345,7 +345,7 @@ void main() {
 
       await pinch(tester, 2);
       expect(cellsOf(tester).view.zoom, 2);
-      expect(cellsOf(tester).frame!.zoom, 2);
+      expect(cellsOf(tester).picture!.frame.zoom, 2);
       await pinch(tester, 1.2);
       expect(cellsOf(tester).view.zoom, 2);
       await pinch(tester, 0.25);
@@ -353,7 +353,75 @@ void main() {
       expect(find.byTooltip(strings.recenter), findsNothing);
       await pinch(tester, 0.2);
       expect(cellsOf(tester).view.zoom, -2);
-      expect(cellsOf(tester).frame!.zoom, -2);
+      expect(cellsOf(tester).picture!.frame.zoom, -2);
+    });
+
+    testWidgets('has no empty edge while a finger drags or zooms it', (
+      tester,
+    ) async {
+      await show(tester);
+      await openPage(tester);
+      await fixAt(tester);
+      await settle(tester);
+      final map = tester.getRect(cells);
+      Future<void> expectCovered(String when) async {
+        final pixel = await pixels(tester);
+        for (final x in [map.left + 1, map.center.dx, map.right - 2]) {
+          for (final y in [map.top + 120, map.center.dy + 60]) {
+            // More than one, since the hatch has black pixels too.
+            expect(
+              [for (var i = -3; i < 4; i++) pixel(Offset(x, y + i))],
+              contains(isNot(darkTheme.colorScheme.surface)),
+              reason: '$when, at $x, $y',
+            );
+          }
+        }
+      }
+
+      // Faster than any picture could come.
+      final center = tester.getCenter(cells);
+      final finger = await tester.startGesture(center);
+      for (var step = 1; step <= 6; step++) {
+        await finger.moveBy(const Offset(-40, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+        await expectCovered('drag $step');
+      }
+      await finger.up();
+      await settle(tester);
+
+      const from = Offset(120, 0);
+      final left = await tester.startGesture(center - from);
+      final right = await tester.startGesture(center + from);
+      for (var step = 1; step <= 6; step++) {
+        await left.moveTo(center - from * (1 - step * 0.12));
+        await right.moveTo(center + from * (1 - step * 0.12));
+        await tester.pump(const Duration(milliseconds: 16));
+        await expectCovered('pinch $step');
+      }
+      await left.up();
+      await right.up();
+      await settle(tester);
+    });
+
+    testWidgets('a pinch zooms smoothly, then comes to rest at a level', (
+      tester,
+    ) async {
+      await show(tester);
+      await openPage(tester);
+      await fixAt(tester);
+      final center = tester.getCenter(cells);
+      const from = Offset(50, 0);
+      final left = await tester.startGesture(center - from);
+      final right = await tester.startGesture(center + from);
+      await left.moveTo(center - from * 1.25);
+      await right.moveTo(center + from * 1.25);
+      await tester.pump();
+      expect(cellsOf(tester).view.pxPerCell, closeTo(2.5, 0.01));
+
+      await left.up();
+      await right.up();
+      await settle(tester);
+      expect(cellsOf(tester).view.pxPerCell, 2);
     });
 
     testWidgets('a tap gives the depth the app would show there', (
@@ -436,7 +504,7 @@ void main() {
       await show(tester);
       await openPage(tester);
       expect(cellsOf(tester).view.zoom, MapView.minZoom);
-      expect(cellsOf(tester).image, isNotNull);
+      expect(cellsOf(tester).picture?.image, isNotNull);
       expect(marksOf(tester).boat, isNull);
 
       await fixAt(tester, col: 5000);
@@ -459,12 +527,12 @@ void main() {
   testWidgets('no new picture for a tick or a turn', (tester) async {
     await show(tester);
     await fixAt(tester);
-    final image = cellsOf(tester).image;
+    final image = cellsOf(tester).picture?.image;
     compass.add(100);
     now = now.add(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     await settle(tester);
-    expect(cellsOf(tester).image, same(image));
+    expect(cellsOf(tester).picture?.image, same(image));
   });
 
   testWidgets('nothing of the map runs before the terms are agreed to', (

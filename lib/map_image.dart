@@ -25,19 +25,27 @@ typedef MapFrame = ({
 const _shorePx = 2;
 
 /// The pixels of a frame, as red, green, blue, and alpha bytes, and the bands
-/// they are shaded by. With no water in view the bands stay as they [were].
+/// they are shaded by.
+typedef PaintedCells = ({Uint32List pixels, DepthBands? bands});
+
+/// How many cells across a pixel of the frame is, at least one.
+int blockOf(MapFrame frame) => 1 << max(-frame.zoom, 0);
+
+/// Paints a frame. With no water in view the bands stay as they [were], as they
+/// do when told to with [keepBands].
 ///
 /// The [overview] is needed only for blocks as large as it holds.
-({Uint32List pixels, DepthBands? bands}) paintCells(
+PaintedCells paintCells(
   FloorGrid floor,
   LakeOverview? overview,
   MapFrame frame, {
   DepthBands? were,
+  bool keepBands = false,
   BandStyle style = bandStyle,
 }) {
   // Zoomed in, a cell is several pixels. Zoomed out, a pixel is one block.
   final shift = max(frame.zoom, 0);
-  final block = 1 << max(-frame.zoom, 0);
+  final block = blockOf(frame);
   final top = (frame.top - _shorePx) >> shift;
   final left = (frame.left - _shorePx) >> shift;
   final rows = ((frame.top + frame.height - 1 + _shorePx) >> shift) - top + 1;
@@ -76,7 +84,7 @@ const _shorePx = 2;
     if (value < lowest) lowest = value;
   }
   var bands = were;
-  if (highest >= 0) {
+  if (highest >= 0 && !(keepBands && were != null)) {
     final (shallowest, deepest) = (depths[highest], depths[lowest]);
     bands =
         were?.next(shallowest, deepest) ??

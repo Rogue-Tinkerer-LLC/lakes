@@ -14,6 +14,7 @@ import 'map_colors.dart';
 import 'map_floor.dart';
 import 'map_image.dart';
 import 'map_legend.dart';
+import 'map_painter.dart';
 import 'map_view.dart';
 import 'strings.dart' as strings;
 
@@ -46,7 +47,8 @@ class DepthMap extends StatefulWidget {
   State<DepthMap> createState() => _DepthMapState();
 }
 
-class _DepthMapState extends State<DepthMap> {
+class _DepthMapState extends State<DepthMap>
+    with SingleTickerProviderStateMixin {
   /// Null for the whole lake, until there is a boat or the user moves the map.
   MapView? _view;
   bool _following = true;
@@ -54,23 +56,34 @@ class _DepthMapState extends State<DepthMap> {
   /// The place whose depth was asked for.
   GridPoint? _tapped;
 
-  ui.Image? _image;
-  MapFrame? _imageFrame;
+  /// The cells in view, and a wider and coarser picture under it, for where a
+  /// moving view goes before the next one comes.
+  CellsPicture? _picture;
+  CellsPicture? _backdrop;
   DepthBands? _bands;
 
+  /// Kept, so that it is not laid out again for every step of a gesture.
+  Widget _legend = const MapLegend(bands: null);
+
   /// Whether a picture is on its way. One at a time: until it comes, the last
-  /// one is moved along with the view.
+  /// ones are moved along with the view.
   bool _painting = false;
-  LakeOverview? _overview;
 
   // The gesture under way.
   late MapView _startView;
   late Offset _startFocal;
+  Offset _lastFocal = Offset.zero;
   bool _pinched = false;
   bool _dragged = false;
 
+  /// Goes to the nearest level after a pinch.
+  late final AnimationController _snap = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 150),
+  );
+
   /// How far a picture goes past the edges of the map, for the next move.
-  static const _margin = 32;
+  static const _margin = 64;
 
   FloorGrid get _floor => widget.lake.floor;
 
@@ -88,7 +101,9 @@ class _DepthMapState extends State<DepthMap> {
 
   @override
   void dispose() {
-    _image?.dispose();
+    _snap.dispose();
+    _picture?.image.dispose();
+    _backdrop?.image.dispose();
     super.dispose();
   }
 
@@ -100,13 +115,17 @@ class _DepthMapState extends State<DepthMap> {
   void _follow() {
     final boat = _boat;
     if (!_following || boat == null) return;
-    _view = MapView(center: boat, zoom: _view?.zoom ?? MapView.defaultZoom);
+    _view = MapView(
+      center: boat,
+      zoom: _view?.exactZoom ?? MapView.defaultZoom,
+    );
   }
 
   MapView _viewIn(Size size) =>
       (_view ?? MapView.whole(_floor)).within(_floor, size);
 
   void _onScaleStart(ScaleStartDetails details, Size size) {
+    _snap.stop();
     _startView = _viewIn(size);
     _startFocal = details.localFocalPoint;
   }
@@ -123,28 +142,42 @@ class _DepthMapState extends State<DepthMap> {
     setState(() {
       if (_view == null || _dragged) _following = false;
       final zoom = _pinched
-          ? _startView.zoom + (log(details.scale) / ln2).round()
-          : _startView.zoom;
+          ? (_startView.exactZoom + log(details.scale) / ln2).clamp(
+              MapView.minZoom,
+              MapView.maxZoom,
+            )
+          : _startView.exactZoom;
       _view = _following
-          ? MapView(
-              center: _view!.center,
-              zoom: _startView.zoom,
-            ).zoomedTo(zoom, size.center(Offset.zero), size)
+          ? MapView(center: _view!.center, zoom: zoom)
           : _startView
                 .zoomedTo(zoom, _startFocal, size)
                 .panned(focal - _startFocal)
                 .within(_floor, size);
+      _lastFocal = _following ? size.center(Offset.zero) : focal;
     });
   }
 
-  void _onScaleEnd(ScaleEndDetails details, Size size) {
-    // Lifting one finger of two starts a new gesture with the other.
-    if (details.pointerCount > 0) return;
+  void _onAllLifted(Size size) {
     setState(() {
       if (!_pinched && !_dragged) {
         _tapped = _startView.toGrid(_startFocal, size);
       }
       _pinched = _dragged = false;
+    });
+    final from = _view;
+    if (from == null || from.exactZoom == from.zoom) return;
+    final zoom = Tween<double>(
+      begin: from.exactZoom.toDouble(),
+      end: from.zoom.toDouble(),
+    ).animate(_snap);
+    void step() => setState(() {
+      _view = _following
+          ? MapView(center: _view!.center, zoom: zoom.value)
+          : from.zoomedTo(zoom.value, _lastFocal, size).within(_floor, size);
+    });
+    zoom.addListener(step);
+    _snap.forward(from: 0).whenCompleteOrCancel(() {
+      zoom.removeListener(step);
     });
   }
 
@@ -158,69 +191,53 @@ class _DepthMapState extends State<DepthMap> {
   /// out, the shallowest one under the same pixel.
   Depth _depthAt(GridPoint point, MapView view, double levelFt) {
     final block = view.block;
-    final top = (point.row / block).floor();
-    final left = (point.col / block).floor();
-    final overview = _overview;
-    final int value;
-    if (block < LakeOverview.firstBlock) {
-      value = shallowestBlocks(
-        _floor,
-        block: block,
-        top: top,
-        left: left,
-        rows: 1,
-        cols: 1,
-      ).single;
-    } else if (overview != null) {
-      value = overview
-          .window(block: block, top: top, left: left, rows: 1, cols: 1)
-          .single;
-    } else {
-      return const NoReading();
-    }
+    final value = shallowestBlocks(
+      _floor,
+      block: block,
+      top: (point.row / block).floor(),
+      left: (point.col / block).floor(),
+      rows: 1,
+      cols: 1,
+    ).single;
     return depthOver(
       value == noReadingValue ? null : _floor.elevationFt(value),
       levelFt,
     )!;
   }
 
-  /// Whether the last picture will do while a finger moves the map. Painting
-  /// one for every step of a drag would make it stutter.
-  bool _coversDrag(MapFrame frame) {
-    final last = _imageFrame;
-    return _dragged &&
-        last != null &&
-        (frame.left - last.left).abs() <= _margin &&
-        (frame.top - last.top).abs() <= _margin &&
-        frame ==
-            (
-              zoom: last.zoom,
-              left: frame.left,
-              top: frame.top,
-              width: last.width,
-              height: last.height,
-              levelFt: last.levelFt,
-              colors: last.colors,
-            );
-  }
+  bool get _moving => _pinched || _dragged || _snap.isAnimating;
 
-  Future<void> _loadOverview() async {
-    final overview = await overviewOf(_floor);
-    if (mounted) setState(() => _overview = overview);
-  }
-
-  /// Paints the cells in view, unless that is done or under way.
-  Future<void> _paint(MapFrame frame) async {
-    if (_painting || frame == _imageFrame || _coversDrag(frame)) return;
-    if (_overview == null &&
-        1 << max(-frame.zoom, 0) >= LakeOverview.firstBlock) {
-      // Not waited for, since by then the view can be another one.
-      unawaited(_loadOverview());
+  /// Asks for the picture that the view needs most, if it needs one.
+  ///
+  /// None of the work is done here, so that a finger never waits for it: see
+  /// [MapPainter].
+  void _keepPainted(MapView view, Size size, double levelFt, MapColors colors) {
+    if (_painting) return;
+    final frame = _frame(view.center, view.zoom, size, levelFt, colors);
+    final last = _picture?.frame;
+    // Following a finger exactly would only keep the painter busy.
+    final slack = _moving ? _margin ~/ 2 : 0;
+    if (last == null || !_isNear(last, frame, slack)) {
+      unawaited(_paint(frame));
       return;
     }
+    final zoom = max(view.zoom - 2, MapView.minZoom);
+    if (zoom == view.zoom) return;
+    final wide = _frame(view.center, zoom, size, levelFt, colors);
+    final backdrop = _backdrop;
+    if (backdrop == null ||
+        backdrop.bands != _bands ||
+        !_isNear(backdrop.frame, wide, size.shortestSide ~/ 4)) {
+      unawaited(_paint(wide, backdrop: true));
+    }
+  }
+
+  Future<void> _paint(MapFrame frame, {bool backdrop = false}) async {
     _painting = true;
+    final bands = _bands;
     try {
-      final painted = paintCells(_floor, _overview, frame, were: _bands);
+      final painted = await MapPainter.of(_floor)
+          .paint(frame, bands: bands, keepBands: backdrop);
       final done = Completer<ui.Image>();
       ui.decodeImageFromPixels(
         painted.pixels.buffer.asUint8List(),
@@ -235,22 +252,47 @@ class _DepthMapState extends State<DepthMap> {
         return;
       }
       setState(() {
-        _image?.dispose();
-        _image = image;
-        _imageFrame = frame;
-        _bands = painted.bands;
+        final picture = (image: image, frame: frame, bands: painted.bands);
+        if (backdrop) {
+          _backdrop?.image.dispose();
+          _backdrop = picture;
+          return;
+        }
+        _picture?.image.dispose();
+        _picture = picture;
+        if (painted.bands != _bands) {
+          _bands = painted.bands;
+          _legend = MapLegend(bands: _bands);
+        }
       });
     } finally {
       _painting = false;
     }
   }
 
-  MapFrame _frame(MapView view, Size size, double levelFt, MapColors colors) {
+  /// Whether two frames differ by no more than where they are, and that by no
+  /// more than [slack] pixels.
+  static bool _isNear(MapFrame a, MapFrame b, int slack) =>
+      (a.left - b.left).abs() <= slack &&
+      (a.top - b.top).abs() <= slack &&
+      a.zoom == b.zoom &&
+      a.width == b.width &&
+      a.height == b.height &&
+      a.levelFt == b.levelFt &&
+      a.colors == b.colors;
+
+  MapFrame _frame(
+    GridPoint center,
+    int zoom,
+    Size size,
+    double levelFt,
+    MapColors colors,
+  ) {
     final corner =
-        Offset(view.center.col, view.center.row) * view.pxPerCell -
+        Offset(center.col, center.row) * pow(2, zoom).toDouble() -
         size.center(Offset.zero);
     return (
-      zoom: view.zoom,
+      zoom: zoom,
       left: corner.dx.floor() - _margin,
       top: corner.dy.floor() - _margin,
       width: size.width.ceil() + 1 + 2 * _margin,
@@ -280,7 +322,7 @@ class _DepthMapState extends State<DepthMap> {
                 _map(context, constraints.biggest, levelFt),
           ),
         ),
-        MapLegend(bands: _bands),
+        _legend,
       ],
     );
     final onOpen = widget.onOpen;
@@ -302,7 +344,7 @@ class _DepthMapState extends State<DepthMap> {
   Widget _map(BuildContext context, Size size, double levelFt) {
     if (size.isEmpty) return const SizedBox();
     final view = _viewIn(size);
-    unawaited(_paint(_frame(view, size, levelFt, MapColors.of(context))));
+    _keepPainted(view, size, levelFt, MapColors.of(context));
 
     final boat = _boat;
     final fix = widget.fix;
@@ -318,7 +360,11 @@ class _DepthMapState extends State<DepthMap> {
     final colors = Theme.of(context).colorScheme;
     final cells = RepaintBoundary(
       child: CustomPaint(
-        painter: CellsPainter(image: _image, frame: _imageFrame, view: view),
+        painter: CellsPainter(
+          backdrop: _backdrop,
+          picture: _picture,
+          view: view,
+        ),
       ),
     );
     return ClipRect(
@@ -341,7 +387,7 @@ class _DepthMapState extends State<DepthMap> {
                               _onScaleStart(details, size))
                           ..onUpdate = ((details) =>
                               _onScaleUpdate(details, size))
-                          ..onEnd = ((details) => _onScaleEnd(details, size)),
+                          ..onAllLifted = (() => _onAllLifted(size)),
                       ),
                 },
                 child: cells,
@@ -443,6 +489,15 @@ class _DepthMapState extends State<DepthMap> {
 /// scroll. That leaves no room for a tap recognizer, so a touch that does not
 /// move is the tap.
 class _MapGestures extends ScaleGestureRecognizer {
+  /// Unlike [onEnd], comes once for a gesture of any number of fingers.
+  VoidCallback? onAllLifted;
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {
+    super.didStopTrackingLastPointer(pointer);
+    onAllLifted?.call();
+  }
+
   @override
   void addAllowedPointer(PointerDownEvent event) {
     super.addAllowedPointer(event);
@@ -498,43 +553,46 @@ class _AbovePoint extends SingleChildLayoutDelegate {
   bool shouldRelayout(_AbovePoint old) => old.point != point;
 }
 
-/// The last picture of the cells, moved to where the view has them now.
+/// Painted cells, which part of the grid they are, and the bands they show.
+typedef CellsPicture = ({ui.Image image, MapFrame frame, DepthBands? bands});
+
+/// The last pictures of the cells, moved to where the view has them now.
 class CellsPainter extends CustomPainter {
   const CellsPainter({
-    required this.image,
-    required this.frame,
+    required this.backdrop,
+    required this.picture,
     required this.view,
   });
 
-  final ui.Image? image;
-  final MapFrame? frame;
+  final CellsPicture? backdrop;
+  final CellsPicture? picture;
   final MapView view;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final image = this.image;
-    final frame = this.frame;
-    if (image == null || frame == null) return;
-    final pxPerCell = pow(2, frame.zoom);
-    final corner = view.toScreen((
-      row: frame.top / pxPerCell,
-      col: frame.left / pxPerCell,
-    ), size);
-    canvas.drawImageRect(
-      image,
-      Offset.zero & Size(frame.width + 0.0, frame.height + 0.0),
-      corner &
-          Size(frame.width + 0.0, frame.height + 0.0) *
-              (view.pxPerCell / pxPerCell),
-      Paint()..filterQuality = FilterQuality.none,
-    );
+    for (final picture in [?backdrop, ?this.picture]) {
+      final (:image, :frame, bands: _) = picture;
+      final pxPerCell = pow(2, frame.zoom);
+      final from = Size(frame.width.toDouble(), frame.height.toDouble());
+      final corner = view.toScreen((
+        row: frame.top / pxPerCell,
+        col: frame.left / pxPerCell,
+      ), size);
+      canvas.drawImageRect(
+        image,
+        Offset.zero & from,
+        corner & from * (view.pxPerCell / pxPerCell),
+        Paint()..filterQuality = FilterQuality.none,
+      );
+    }
   }
 
   @override
   bool shouldRepaint(CellsPainter old) =>
-      old.image != image ||
+      old.backdrop != backdrop ||
+      old.picture != picture ||
       old.view.center != view.center ||
-      old.view.zoom != view.zoom;
+      old.view.exactZoom != view.exactZoom;
 }
 
 /// The boat with its accuracy and heading, and the place that was tapped.
