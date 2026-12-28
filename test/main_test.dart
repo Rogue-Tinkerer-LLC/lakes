@@ -33,9 +33,11 @@ class _Offline extends HttpOverrides {
 
 void main() {
   test('loadLake reads the grid named by lake.json', () async {
+    // Not the fixtures' name, so a name written into the loader fails here.
+    final json = lakeJson(cols: 2).replaceFirst('floor.gz', 'depths.bin');
     final bundle = _Bundle({
-      'somewhere/lake.json': utf8.encode(lakeJson(cols: 2)),
-      'somewhere/floor.gz': gzipGrid([
+      'somewhere/lake.json': utf8.encode(json),
+      'somewhere/depths.bin': gzipGrid([
         [100, 200],
       ]),
     });
