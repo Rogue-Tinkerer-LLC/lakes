@@ -16,6 +16,7 @@ class HelpPage extends StatelessWidget {
           children: const [
             _Section(strings.helpLevelTitle),
             _Entry(strings.helpGaugeTitle, strings.helpGauge),
+            _Entry(strings.helpLookupTitle, strings.helpLookup),
             _Entry(strings.helpTypeTitle, strings.helpType),
             _Entry(strings.helpNoLevelTitle, strings.helpNoLevel),
             _Section(strings.helpReadingsTitle),

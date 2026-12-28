@@ -119,12 +119,8 @@ String wideAccuracy(int accuracy, int radius) =>
 // Setting the level.
 const levelLabel = 'Water level';
 const levelInfo =
-    'When the app opens, it looks up the level from the U.S. Geological '
-    "Survey's gauge and shows it in fainter text. The State of Colorado is the "
-    'backup. A level you enter replaces it and is used for 7 days.\n\n'
-    'With no connection, the app uses the last gauge level for up to 7 days '
-    "and shows its age. If it has none, enter today's level. Without a level "
-    'there is no depth.';
+    'The app looks up the lake gauge and shows its level in fainter text. A '
+    'level you enter replaces it for 7 days. Without a level there is no depth.';
 const ft = 'ft';
 const clearLevel = 'Clear the water level';
 String levelOutOfRange(String min, String max) => 'Enter $min to $max ft.';
@@ -138,24 +134,24 @@ String stateLevel(String age) => 'State gauge, $age';
 const helpLevelTitle = 'Setting the water level';
 const helpGaugeTitle = 'Lake gauge';
 const helpGauge =
-    "The app looks up today's level when it opens. It comes from the U.S. "
-    "Geological Survey's gauge at Pueblo Reservoir. If that lookup fails, the "
-    'app asks the Colorado Division of Water Resources, which passes on the '
-    'same gauge.\n\n'
-    'The app takes the middle of the last 8 readings. It ignores them when they are far '
-    'from the last 3 days, because the gauge is sometimes wrong.\n\n'
-    'The level shows in the empty water level field in fainter text. A level '
-    'you enter replaces it. Clear the field to go back to the gauge.\n\n'
-    'With no connection, the app uses the last gauge level for up to 7 days '
-    'and shows its age.';
-const helpTypeTitle = 'Type it';
+    'The app looks up the level when you open it or return to it. It asks the '
+    'U.S. Geological Survey, with the State of Colorado as backup. The level '
+    'shows in fainter text in the empty water level field.';
+const helpLookupTitle = 'If the lookup fails';
+const helpLookup =
+    'The app uses the last gauge level for up to 7 days and shows its age. It '
+    'does not use new readings that look wrong. It also cannot use them if the '
+    "phone's clock is far off.";
+const helpTypeTitle = 'Your own level';
 const helpType =
-    'When the app has no gauge level, look up the published one and type it. '
-    'The app uses it as you type. A typing mistake or an old level makes every depth wrong.';
-const helpNoLevelTitle = 'If there is no level';
+    'A level you enter replaces the gauge level and is used for 7 days. Tap the '
+    'X in the field to remove it and go back to the gauge. A typing mistake or '
+    'an old level makes every depth wrong.';
+const helpNoLevelTitle = 'Enter the water level';
 const helpNoLevel =
-    'With no gauge level and a blank field, the app asks you to enter the water '
-    'level instead of showing a depth. A level you enter is used for 7 days.';
+    'This message means the app has no level, so it cannot show a depth. The '
+    "About page links to the gauge pages, where you can find today's level. "
+    'Type it in the water level field.';
 const helpReadingsTitle = 'What the readings mean';
 const helpDepthTitle = 'Depth';
 const helpDepth =
@@ -173,9 +169,9 @@ const helpPosition =
     'lot.';
 const helpWrongLevelTitle = 'Whether the level is right';
 const helpWrongLevel =
-    'If you are moving fast over ground the app reads as dry or under 2 ft, it '
-    'says the level looks too low and hides the depth. It cannot tell when the '
-    'level is too high, which makes every depth read too deep.';
+    'If you move fast where the app reads dry or under 2 ft, it says the level '
+    'looks too low and hides the depth. It cannot tell when the level is too '
+    'high. That makes every depth read too deep.';
 const helpSupportTitle = 'Questions and problems';
 
 // The rest of the readings.

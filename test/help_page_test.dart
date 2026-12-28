@@ -6,6 +6,22 @@ import 'package:url_launcher_platform_interface/url_launcher_platform_interface.
 
 import 'fake_launcher.dart';
 
+/// Every Help entry. The info dialogs of the rows are among them, apart from
+/// the water level's.
+const entries = [
+  (strings.helpGaugeTitle, strings.helpGauge),
+  (strings.helpLookupTitle, strings.helpLookup),
+  (strings.helpTypeTitle, strings.helpType),
+  (strings.helpNoLevelTitle, strings.helpNoLevel),
+  (strings.helpDepthTitle, strings.helpDepth),
+  (strings.shallowestLabel, strings.shallowestInfo),
+  (strings.headingLabel, strings.headingInfo),
+  (strings.accuracyLabel, strings.accuracyInfo),
+  (strings.helpBottomTitle, strings.helpBottom),
+  (strings.helpPositionTitle, strings.helpPosition),
+  (strings.helpWrongLevelTitle, strings.helpWrongLevel),
+];
+
 void main() {
   const issues = 'https://github.com/Rogue-Tinkerer-LLC/pueblo/issues';
 
@@ -24,31 +40,40 @@ void main() {
         maxScrolls: 100,
       );
 
-  testWidgets('covers the level, the readings, and the limits', (tester) async {
+  testWidgets('shows every entry in order, then the issues link', (
+    tester,
+  ) async {
     await show(tester);
 
-    for (final text in [
-      strings.helpGauge,
-      strings.helpType,
-      strings.helpNoLevel,
-      strings.shallowestInfo,
-      strings.helpBottom,
-      strings.helpPosition,
-      strings.helpWrongLevel,
-    ]) {
+    for (final (title, text) in entries) {
       await scrollTo(tester, text);
+      expect(find.text(title), findsOneWidget);
     }
+    await scrollTo(tester, issues);
   });
 
-  testWidgets('does not mention a level set from GPS', (tester) async {
-    await show(tester);
-    for (var page = 0; page < 20; page++) {
-      expect(find.textContaining('Set from GPS'), findsNothing);
-      expect(find.textContaining('set from GPS'), findsNothing);
-      await tester.drag(find.byType(ListView), const Offset(0, -300));
-      await tester.pump();
+  test('no Help or info text names a removed feature', () {
+    const removed = [
+      'edge',
+      'calibrat',
+      'GPS level',
+      'phone height',
+      'Settings',
+      'set from GPS',
+    ];
+    final texts = [
+      for (final (title, text) in entries) ...[title, text],
+      strings.helpLevelTitle,
+      strings.helpReadingsTitle,
+      strings.helpUnknownTitle,
+      strings.helpSupportTitle,
+      strings.levelInfo,
+    ];
+    for (final text in texts) {
+      for (final word in removed) {
+        expect(text.toLowerCase(), isNot(contains(word.toLowerCase())));
+      }
     }
-    expect(find.text(issues), findsOneWidget);
   });
 
   testWidgets('fits a narrow phone with large text', (tester) async {
