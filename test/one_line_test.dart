@@ -34,7 +34,7 @@ void main() {
     ThemeData? theme,
   }) async {
     location = StreamController();
-    compass = StreamController();
+    compass = StreamController.broadcast();
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);

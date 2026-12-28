@@ -41,7 +41,7 @@ void main() {
 
   setUp(() {
     location = StreamController();
-    compass = StreamController();
+    compass = StreamController.broadcast();
     now = noon;
     stored = [];
     storedGauge = [];
@@ -287,6 +287,62 @@ void main() {
         expectHeading(phone);
       });
     }
+  });
+
+  group('in the background', () {
+    const away = [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ];
+    const back = [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ];
+
+    Future<void> go(WidgetTester tester, List<AppLifecycleState> states) async {
+      for (final state in states) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pump();
+      await tester.pump();
+    }
+
+    testWidgets('the compass sensor is off', (tester) async {
+      await show(tester);
+      compass.add(45);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      expect(compass.hasListener, isTrue);
+
+      await go(tester, away.skip(1).toList());
+      expect(compass.hasListener, isFalse);
+
+      await go(tester, back);
+      expect(compass.hasListener, isTrue);
+      expectHeading('No heading');
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.bySemanticsLabel('No heading'), findsOneWidget);
+
+      compass.add(200);
+      await tester.pump();
+      await tester.pump();
+      expectHeading('200° S');
+
+      await tester.pumpWidget(const SizedBox());
+      expect(compass.hasListener, isFalse);
+    });
+
+    testWidgets('a moving boat keeps its heading', (tester) async {
+      await show(tester);
+      compass.add(45);
+      await fixAt(tester, 0, speedMps: 8.94, courseDeg: 274);
+      await go(tester, away);
+      await go(tester, back);
+
+      expectHeading('267° W');
+    });
   });
 
   testWidgets('the dial rests when the phone does', (tester) async {

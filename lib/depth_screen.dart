@@ -58,7 +58,9 @@ class _DepthScreenState extends State<DepthScreen> {
   late final TextEditingController _field;
   final _fieldFocus = FocusNode();
   late final StreamSubscription<LocationUpdate> _location;
-  late final StreamSubscription<double> _compass;
+
+  /// Null while the app is off screen, so that the sensor can rest.
+  StreamSubscription<double>? _compass;
   late final Timer _tick;
   late final AppLifecycleListener _lifecycle;
 
@@ -94,13 +96,14 @@ class _DepthScreenState extends State<DepthScreen> {
     _fieldFocus.addListener(_onFieldFocus);
     _dropOldText();
     _location = widget.location.listen(_onLocation);
-    _compass = widget.compass.listen(
-      _onCompass,
-      onError: (_) => _onCompass(null),
-    );
+    _startCompass();
     // Keeps ages current and notices when fixes stop coming.
     _tick = Timer.periodic(const Duration(seconds: 1), (_) => _onTick());
-    _lifecycle = AppLifecycleListener(onResume: _askGauge);
+    _lifecycle = AppLifecycleListener(
+      onShow: _startCompass,
+      onHide: _stopCompass,
+      onResume: _askGauge,
+    );
     unawaited(_askGauge());
   }
 
@@ -109,7 +112,7 @@ class _DepthScreenState extends State<DepthScreen> {
     _lifecycle.dispose();
     _tick.cancel();
     _typing?.cancel();
-    _compass.cancel();
+    _compass?.cancel();
     _location.cancel();
     _heading.dispose();
     _field.dispose();
@@ -133,6 +136,18 @@ class _DepthScreenState extends State<DepthScreen> {
       _gauge = level;
     });
     if (level != null) widget.onGaugeLevelChanged(level);
+  }
+
+  void _startCompass() => _compass ??= widget.compass.listen(
+    _onCompass,
+    onError: (_) => _onCompass(null),
+  );
+
+  /// Forgets the last reading, which would be old by the return.
+  void _stopCompass() {
+    _compass?.cancel();
+    _compass = null;
+    _onCompass(null);
   }
 
   void _onCompass(double? degrees) {
