@@ -70,15 +70,7 @@ class LevelEstimator {
 
   LevelEstimate? estimate(double phoneAboveWaterFt) {
     if (_minutes.length < minMinutes) return null;
-    final phoneFt = _median([for (final m in _minutes) m.meanFt]);
+    final phoneFt = median([for (final m in _minutes) m.meanFt]);
     return (feet: phoneFt - phoneAboveWaterFt, minutes: _minutes.length);
   }
-}
-
-double _median(List<double> values) {
-  values.sort();
-  final middle = values.length ~/ 2;
-  return values.length.isOdd
-      ? values[middle]
-      : (values[middle - 1] + values[middle]) / 2;
 }

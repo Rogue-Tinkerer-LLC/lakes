@@ -507,6 +507,7 @@ class _DepthScreenState extends State<DepthScreen> {
       null => null,
       LevelSource.typed => strings.typedLevel,
       LevelSource.detected => strings.detectedLevel,
+      LevelSource.gauge => strings.gaugeLevel,
     };
     if (describe == null) return strings.liveGpsLevel;
     return describe(formatAge(level.age!));

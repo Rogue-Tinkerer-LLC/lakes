@@ -53,9 +53,12 @@ enum LevelSource {
 
   /// Set at the water's edge.
   detected,
+
+  /// Read by the state's gauge.
+  gauge,
 }
 
-/// The water level the user set.
+/// A water level that lasts [maxLevelAge], and when it was set or read.
 class SavedLevel {
   const SavedLevel(this.feet, this.source, this.setAt);
 
@@ -82,6 +85,15 @@ class SavedLevel {
     'source': source.name,
     'set_at': setAt.toUtc().toIso8601String(),
   });
+}
+
+/// Sorts [values] in place.
+double median(List<double> values) {
+  values.sort();
+  final middle = values.length ~/ 2;
+  return values.length.isOdd
+      ? values[middle]
+      : (values[middle - 1] + values[middle]) / 2;
 }
 
 /// Reads typed feet, or null when it is not a number from [min] to [max].
