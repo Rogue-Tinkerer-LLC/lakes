@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +11,7 @@ import 'package:sonar/info_button.dart';
 import 'package:sonar/level.dart';
 import 'package:sonar/location.dart';
 import 'package:sonar/strings.dart' as strings;
+import 'package:sonar/theme.dart';
 
 import 'fixtures.dart';
 
@@ -47,12 +49,14 @@ void main() {
     WidgetTester tester, {
     SavedLevel? savedLevel,
     SavedLevel? savedGaugeLevel,
+    ThemeData? theme,
   }) async {
     tester.view.physicalSize = const Size(360, 740);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
+        theme: theme,
         home: DepthScreen(
           lake: lake,
           location: location.stream,
@@ -640,6 +644,24 @@ void main() {
       await tester.pump();
       expect(clear, findsNothing);
     });
+
+    for (final (name, theme) in [('light', lightTheme), ('dark', darkTheme)]) {
+      testWidgets('stands out in the $name theme', (tester) async {
+        await show(tester, savedLevel: typed, theme: theme);
+
+        final icon = find.byIcon(Icons.cancel_outlined);
+        final drawn = tester.widget<RichText>(
+          find.descendant(of: icon, matching: find.byType(RichText)),
+        );
+        final surface = Theme.of(tester.element(icon)).colorScheme.surface;
+        final a = drawn.text.style!.color!.computeLuminance();
+        final b = surface.computeLuminance();
+        expect(
+          (max(a, b) + 0.05) / (min(a, b) + 0.05),
+          greaterThanOrEqualTo(4.5),
+        );
+      });
+    }
 
     testWidgets('empties the field and opens no keyboard', (tester) async {
       await show(tester, savedLevel: typed);
