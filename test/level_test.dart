@@ -8,49 +8,32 @@ Fix fixAt(num row, num col, {double? accuracyM = 1}) =>
 
 void main() {
   group('levelInUse', () {
-    const estimate = (feet: 4863.0, minutes: 5);
     final saved = SavedLevel(4861.7, LevelSource.typed, noon);
 
     test('prefers the saved level and says how old it is', () {
-      final level = levelInUse(
-        saved,
-        estimate,
-        noon.add(const Duration(days: 2)),
-      )!;
+      final level = levelInUse(saved, null, noon.add(const Duration(days: 2)))!;
 
       expect(level.feet, 4861.7);
       expect(level.source, LevelSource.typed);
       expect(level.age, const Duration(days: 2));
     });
 
-    test('uses a saved level at exactly 7 days', () {
-      final now = noon.add(const Duration(days: 7));
+    test('uses a saved level for 7 days and no longer', () {
+      const life = Duration(days: 7);
+      const second = Duration(seconds: 1);
 
-      expect(levelInUse(saved, estimate, now)!.source, LevelSource.typed);
-    });
-
-    test('falls back to GPS once the saved level is over 7 days old', () {
-      final now = noon.add(const Duration(days: 7, seconds: 1));
-      final level = levelInUse(saved, estimate, now)!;
-
-      expect(level.feet, 4863.0);
-      expect(level.source, isNull);
-      expect(level.age, isNull);
+      expect(levelInUse(saved, null, noon.add(life))!.feet, 4861.7);
+      expect(levelInUse(saved, null, noon.add(life + second)), isNull);
     });
 
     test('is null with neither', () {
       expect(levelInUse(null, null, noon), isNull);
-      expect(
-        levelInUse(saved, null, noon.add(const Duration(days: 8))),
-        isNull,
-      );
     });
   });
 
   group('a level dated in the future', () {
     const life = Duration(days: 7);
     const second = Duration(seconds: 1);
-    const estimate = (feet: 4863.0, minutes: 5);
     final saved = SavedLevel(4870, LevelSource.typed, noon);
     DateTime ahead(Duration by) => noon.subtract(by);
 
@@ -61,28 +44,25 @@ void main() {
       expect(saved.isFresh(ahead(life + second)), isFalse);
     });
 
-    test('gives way to GPS when over 7 days ahead', () {
+    test('is not used when over 7 days ahead', () {
       const year = Duration(days: 365);
 
-      expect(levelInUse(saved, estimate, ahead(year))!.source, isNull);
-      expect(levelInUse(null, null, ahead(year), gauge: saved), isNull);
+      expect(levelInUse(saved, null, ahead(year)), isNull);
+      expect(levelInUse(null, saved, ahead(year)), isNull);
     });
   });
 
   group('levelInUse with a gauge level', () {
     final gauge = SavedLevel(4860.2, LevelSource.usgs, noon);
     final entered = SavedLevel(4861.7, LevelSource.typed, noon);
-    const estimate = (feet: 4863.0, minutes: 5);
 
     test('prefers an entered level', () {
-      final level = levelInUse(entered, estimate, noon, gauge: gauge)!;
-
-      expect(level.source, LevelSource.typed);
+      expect(levelInUse(entered, gauge, noon)!.source, LevelSource.typed);
     });
 
-    test('comes before GPS, with the age of the reading', () {
+    test('says how old the reading is', () {
       final now = noon.add(const Duration(days: 2));
-      final level = levelInUse(null, estimate, now, gauge: gauge)!;
+      final level = levelInUse(null, gauge, now)!;
 
       expect(level.feet, 4860.2);
       expect(level.source, LevelSource.usgs);
@@ -96,20 +76,15 @@ void main() {
         noon.subtract(const Duration(days: 8)),
       );
 
-      expect(
-        levelInUse(old, estimate, noon, gauge: gauge)!.source,
-        LevelSource.usgs,
-      );
+      expect(levelInUse(old, gauge, noon)!.source, LevelSource.usgs);
     });
 
     test('is good for 7 days from the reading', () {
       const life = Duration(days: 7);
       const second = Duration(seconds: 1);
-      LevelInUse? at(Duration age) =>
-          levelInUse(null, null, noon.add(age), gauge: gauge);
 
-      expect(at(life - second)!.feet, 4860.2);
-      expect(at(life + second), isNull);
+      expect(levelInUse(null, gauge, noon.add(life - second))!.feet, 4860.2);
+      expect(levelInUse(null, gauge, noon.add(life + second)), isNull);
     });
   });
 

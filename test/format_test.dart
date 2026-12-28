@@ -37,12 +37,6 @@ void main() {
     });
   });
 
-  test('formatGpsLevel rounds down and separates thousands', () {
-    expect(formatGpsLevel(4859.99), '~4,859');
-    expect(formatGpsLevel(4061), '~4,061');
-    expect(formatGpsLevel(999.9), '~999');
-  });
-
   test('wholeMph rounds to the nearest mile per hour', () {
     expect(wholeMph(0), 0);
     expect(wholeMph(4.4704), 10);
@@ -53,12 +47,6 @@ void main() {
     expect(formatFixAge(const Duration(seconds: 1)), '1 second ago');
     expect(formatFixAge(const Duration(seconds: 59)), '59 seconds ago');
     expect(formatFixAge(const Duration(minutes: 3)), '3 minutes ago');
-  });
-
-  test('formatTimeLeft rounds up to ten seconds', () {
-    expect(formatTimeLeft(const Duration(seconds: 120)), '120 seconds');
-    expect(formatTimeLeft(const Duration(seconds: 81)), '90 seconds');
-    expect(formatTimeLeft(const Duration(seconds: 1)), '10 seconds');
   });
 
   test('formatAge uses plain words', () {

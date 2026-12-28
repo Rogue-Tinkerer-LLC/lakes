@@ -22,16 +22,6 @@ String _dms(double degrees, String positive, String negative) {
   return '${tenths ~/ 36000}°$minutes\'$seconds"$hemisphere';
 }
 
-/// A GPS level in feet, such as `~4,859`. It rounds down, since a level that is too
-/// high reads too deep.
-String formatGpsLevel(double feet) {
-  final whole = '${feet.floor()}'.replaceFirstMapped(
-    RegExp(r'^(\d+)(\d{3})$'),
-    (match) => '${match[1]},${match[2]}',
-  );
-  return '~$whole';
-}
-
 int wholeMph(double metresPerSecond) => (metresPerSecond * mphPerMps).round();
 
 String formatAge(Duration age) {
@@ -44,10 +34,6 @@ String formatAge(Duration age) {
 /// Like [formatAge], but counts the seconds too.
 String formatFixAge(Duration age) =>
     age.inMinutes < 1 ? _ago(age.inSeconds, 'second') : formatAge(age);
-
-/// Rounded up to ten seconds, since it is only an estimate.
-String formatTimeLeft(Duration left) =>
-    '${(left.inSeconds / 10).ceil() * 10} seconds';
 
 String _ago(int count, String unit) =>
     '$count $unit${count == 1 ? '' : 's'} ago';

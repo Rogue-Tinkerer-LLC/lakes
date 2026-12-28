@@ -99,7 +99,7 @@ String poorAccuracy(int feet) =>
     'GPS is too rough here to give a depth. It is only accurate to $feet ft.';
 const levelTooLow =
     'No depth: the level in use looks too low. Check the water level.';
-const awaitingCalibration = 'Awaiting calibration.';
+const enterLevel = 'Enter the water level.';
 const noReading =
     'The survey does not cover this spot, so there is no depth here.';
 const dryOrVeryShallow = 'Dry or very shallow';
@@ -124,24 +124,16 @@ const levelInfo =
     "Survey's gauge and shows it in fainter text. The State of Colorado is the "
     'backup. A level you enter replaces it and is used for 7 days.\n\n'
     'With no connection, the app uses the last gauge level for up to 7 days '
-    "and shows its age. If it has none, type today's level, or leave the field "
-    'blank to use the rough GPS level, marked ~. That takes 1 minute over '
-    'water at least 10 ft deep. Until then the app shows "Awaiting '
-    'calibration" instead of a depth.';
-const noGpsLevel = 'No GPS level';
+    "and shows its age. If it has none, enter today's level. Without a level "
+    'there is no depth.';
 const ft = 'ft';
 const clearLevel = 'Clear the water level';
-const gpsNotStarted = 'GPS lock requires 1 minute over open water.';
-String gpsNotReady(String timeLeft) => 'Scanning for GPS. ETA $timeLeft.';
 String levelOutOfRange(String min, String max) => 'Enter $min to $max ft.';
 
 // Where the level in use came from.
 String typedLevel(String age) => 'Entered $age';
 String usgsLevel(String age) => 'USGS gauge, $age';
 String stateLevel(String age) => 'State gauge, $age';
-const liveGpsLevel = 'Rough, using the GPS level';
-const noLevel = 'No level in use';
-String staleLevel(String age) => 'Set $age, too old to use';
 
 // Settings.
 const phoneHeightLabel = 'Phone height above water (ft)';
@@ -167,14 +159,12 @@ const helpGauge =
     'and shows its age.';
 const helpTypeTitle = 'Type it';
 const helpType =
-    'The best choice when the app has no gauge level and you can look up the '
-    'published one. The app uses it as you type. A typing mistake or an old level makes every depth wrong.';
+    'When the app has no gauge level, look up the published one and type it. '
+    'The app uses it as you type. A typing mistake or an old level makes every depth wrong.';
 const helpNoLevelTitle = 'If there is no level';
 const helpNoLevel =
-    'With no gauge level and a blank field, the app uses the rough GPS level. '
-    'That takes 1 minute over water at least 10 ft deep. Until then the app '
-    'shows "Awaiting calibration" instead of a depth. A level you set is used '
-    'for 7 days.';
+    'With no gauge level and a blank field, the app asks you to enter the water '
+    'level instead of showing a depth. A level you enter is used for 7 days.';
 const helpReadingsTitle = 'What the readings mean';
 const helpDepthTitle = 'Depth';
 const helpDepth =
@@ -211,13 +201,3 @@ const accuracyInfo =
     'How close the phone thinks its GPS position is. The boat can be farther off '
     'than this.';
 const positionLabel = 'Position';
-
-// For comparing GPS against the published gauge.
-const gpsLevelLabel = 'GPS level';
-const gpsLevelInfo =
-    'The water level worked out from GPS height. The result is rough, because '
-    'GPS height can be off by tens of feet. Compare it with the published '
-    'level. With no gauge level, an empty water level field uses it after 1 '
-    'minute over water at least 10 ft deep. Until then the app shows '
-    '"Awaiting calibration" instead of a depth.';
-const noGpsEstimate = 'None yet';

@@ -106,20 +106,11 @@ double? parseFeet(String text, double min, double max) {
   return feet != null && feet >= min && feet <= max ? feet : null;
 }
 
-/// A water level worked out from GPS heights.
-typedef LevelEstimate = ({double feet, int minutes});
+/// The level depths are computed from.
+typedef LevelInUse = ({double feet, LevelSource source, Duration age});
 
-/// The level depths are computed from. [source] and [age] are null for the GPS
-/// estimate, which nobody set.
-typedef LevelInUse = ({double feet, LevelSource? source, Duration? age});
-
-/// The level the user set wins, then the [gauge], then the GPS estimate.
-LevelInUse? levelInUse(
-  SavedLevel? saved,
-  LevelEstimate? estimate,
-  DateTime now, {
-  SavedLevel? gauge,
-}) {
+/// The level the user set wins, then the [gauge].
+LevelInUse? levelInUse(SavedLevel? saved, SavedLevel? gauge, DateTime now) {
   for (final level in [saved, gauge]) {
     if (level != null && level.isFresh(now)) {
       return (
@@ -129,8 +120,7 @@ LevelInUse? levelInUse(
       );
     }
   }
-  if (estimate == null) return null;
-  return (feet: estimate.feet, source: null, age: null);
+  return null;
 }
 
 sealed class Depth {

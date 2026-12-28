@@ -9,7 +9,6 @@ import 'height.dart';
 import 'info_button.dart';
 import 'lake.dart';
 import 'level.dart';
-import 'level_estimator.dart';
 import 'location.dart';
 import 'menu_drawer.dart';
 import 'settings_page.dart';
@@ -62,7 +61,6 @@ class DepthScreen extends StatefulWidget {
 }
 
 class _DepthScreenState extends State<DepthScreen> {
-  late final _estimator = LevelEstimator(widget.lake);
   late final TextEditingController _field;
   final _fieldFocus = FocusNode();
   late final StreamSubscription<LocationUpdate> _location;
@@ -158,7 +156,6 @@ class _DepthScreenState extends State<DepthScreen> {
         case GotFix(:final fix):
           _fix = fix;
           _fixArrived = widget.now();
-          _estimator.add(fix, _phoneHeightFt);
           _tooShallowSince = tooShallowSince(
             _tooShallowSince,
             time: fix.time,
@@ -176,14 +173,11 @@ class _DepthScreenState extends State<DepthScreen> {
     _noFixReason = reason;
   }
 
-  LevelEstimate? get _estimate => _estimator.estimate(_phoneHeightFt);
-
   /// The gauge level while it is good to use.
   SavedLevel? get _freshGauge =>
       (_gauge?.isFresh(widget.now()) ?? false) ? _gauge : null;
 
-  LevelInUse? get _level =>
-      levelInUse(_saved, _estimate, widget.now(), gauge: _gauge);
+  LevelInUse? get _level => levelInUse(_saved, _gauge, widget.now());
 
   bool get _isTyping => _typing?.isActive ?? false;
 
@@ -260,7 +254,6 @@ class _DepthScreenState extends State<DepthScreen> {
   Widget build(BuildContext context) {
     final fix = _fix;
     final level = _level;
-    final estimate = _estimate;
     final lake = widget.lake;
     final gauge = _freshGauge;
     final onGauge = gauge != null && !_gaugeFailed;
@@ -328,26 +321,20 @@ class _DepthScreenState extends State<DepthScreen> {
                     decoration: InputDecoration(
                       border: const OutlineInputBorder(),
                       isDense: true,
-                      hintText: gauge != null
-                          ? _feetText(gauge)
-                          : estimate == null
-                          ? strings.noGpsLevel
-                          : formatGpsLevel(estimate.feet),
+                      hintText: gauge == null ? null : _feetText(gauge),
                       // Not suffixText, which hides itself and moves.
                       suffixIcon: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          // Not beside the words in place of a number.
-                          if (hasText || gauge != null || estimate != null)
-                            Text(
-                              strings.ft,
-                              style: _valueStyle.copyWith(
-                                color: Theme.of(context)
-                                    .inputDecorationTheme
-                                    .hintStyle
-                                    ?.color,
-                              ),
+                          Text(
+                            strings.ft,
+                            style: _valueStyle.copyWith(
+                              color: Theme.of(context)
+                                  .inputDecorationTheme
+                                  .hintStyle
+                                  ?.color,
                             ),
+                          ),
                           SizedBox.square(
                             dimension: kMinInteractiveDimension,
                             child: hasText
@@ -365,7 +352,7 @@ class _DepthScreenState extends State<DepthScreen> {
                   ),
                 ),
               ),
-              if (!onGauge || hasText)
+              if (level != null && (!onGauge || hasText))
                 Text(
                   _describeLevel(level),
                   style: _smallStyle,
@@ -409,15 +396,6 @@ class _DepthScreenState extends State<DepthScreen> {
                     strings.feet((accuracyM * feetPerMetre).ceil()),
                   ),
                 ),
-              LabeledRow(
-                label: strings.gpsLevelLabel,
-                info: strings.gpsLevelInfo,
-                child: _Value(
-                  estimate == null
-                      ? strings.noGpsEstimate
-                      : '${formatGpsLevel(estimate.feet)} ${strings.ft}',
-                ),
-              ),
             ],
           ),
         ),
@@ -461,23 +439,7 @@ class _DepthScreenState extends State<DepthScreen> {
       return const [_Message(strings.levelTooLow)];
     }
     final depth = depthOver(floorFt, level?.feet);
-    if (depth == null) {
-      // Read out together, so that the wait comes with its reason.
-      return [
-        MergeSemantics(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const _Message(strings.awaitingCalibration),
-              Text(switch (_estimator.timeLeft) {
-                null => strings.gpsNotStarted,
-                final left => strings.gpsNotReady(formatTimeLeft(left)),
-              }, style: _smallStyle),
-            ],
-          ),
-        ),
-      ];
-    }
+    if (depth == null) return const [_Message(strings.enterLevel)];
     if (depth is NoReading) return const [_Message(strings.noReading)];
     final nearby = widget.lake.floor.floorRangeFt(
       fix.lat,
@@ -507,24 +469,15 @@ class _DepthScreenState extends State<DepthScreen> {
         ),
     ];
   }
+}
 
-  String _describeLevel(LevelInUse? level) {
-    if (level == null) {
-      final saved = _saved;
-      if (saved == null) return strings.noLevel;
-      return strings.staleLevel(
-        formatAge(widget.now().difference(saved.setAt)),
-      );
-    }
-    final describe = switch (level.source) {
-      null => null,
-      LevelSource.typed => strings.typedLevel,
-      LevelSource.usgs => strings.usgsLevel,
-      LevelSource.state => strings.stateLevel,
-    };
-    if (describe == null) return strings.liveGpsLevel;
-    return describe(formatAge(level.age!));
-  }
+String _describeLevel(LevelInUse level) {
+  final age = formatAge(level.age);
+  return switch (level.source) {
+    LevelSource.typed => strings.typedLevel(age),
+    LevelSource.usgs => strings.usgsLevel(age),
+    LevelSource.state => strings.stateLevel(age),
+  };
 }
 
 String _feetText(SavedLevel level) => level.feet.toStringAsFixed(1);

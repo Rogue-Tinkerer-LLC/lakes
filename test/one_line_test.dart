@@ -128,11 +128,13 @@ void main() {
   for (final scale in [1.0, 2.0]) {
     for (final (level, line) in [
       (SavedLevel(4861.7, LevelSource.typed, noon), 'Entered just now'),
-      (null, 'No level in use'),
       (
-        SavedLevel(4861.7, LevelSource.typed, DateTime(2000)),
-        'Set ${noon.difference(DateTime(2000)).inDays} days ago, '
-            'too old to use',
+        SavedLevel(
+          4861.7,
+          LevelSource.typed,
+          noon.subtract(const Duration(minutes: 59)),
+        ),
+        'Entered 59 minutes ago',
       ),
     ]) {
       testWidgets('"$line" ends where the field does at scale $scale', (
@@ -171,7 +173,10 @@ void main() {
           inkRight(tester, line),
           closeTo(tester.getTopRight(find.byType(TextField)).dx, 1),
         );
-        if (scale == 1) expectOneLineEach(tester);
+        if (scale == 1) {
+          await fix(tester, speedMps: 0);
+          expectOneLineEach(tester);
+        }
         expect(tester.takeException(), isNull);
       });
     }
@@ -195,40 +200,13 @@ void main() {
   testWidgets('rows fit one line with no level', (tester) async {
     now = noon;
     await show(tester, null);
-    expectOneLineEach(tester);
-
-    // Too little water under this spot for the fix to count.
-    await fix(tester, speedMps: 0, col: 1);
-    expect(
-      find.text('GPS lock requires 1 minute over open water.'),
-      findsOneWidget,
-    );
-    expectOneLineEach(tester);
-
     await fix(tester, speedMps: 0);
-    expect(find.text('Scanning for GPS. ETA 60 seconds.'), findsOneWidget);
-    expectOneLineEach(tester);
-
-    for (var second = 0; second <= 60; second++) {
-      now = noon.add(Duration(seconds: second));
-      await fix(tester, speedMps: 0);
-    }
-    expect(find.text('~4,861'), findsOneWidget);
-    expect(find.text('~4,861 ft'), findsOneWidget);
-    expect(find.text('Under 1 ft within 98 ft'), findsOneWidget);
+    expect(find.text('Enter the water level.'), findsOneWidget);
     expectOneLineEach(tester);
 
     await tester.enterText(find.byType(TextField), '9');
     await tester.pump(typingPause);
     expect(find.text('Enter 4751.7 to 4898.7 ft.'), findsOneWidget);
-    expectOneLineEach(tester);
-  });
-
-  testWidgets('rows fit one line with an old level', (tester) async {
-    now = noon.add(const Duration(days: 365));
-    await show(tester, SavedLevel(4861.7, LevelSource.typed, noon));
-
-    expect(find.text('Set 365 days ago, too old to use'), findsOneWidget);
     expectOneLineEach(tester);
   });
 
@@ -277,8 +255,7 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     await show(tester, null);
-    await send(at(1), 'awaiting the first reading');
-    await send(at(0), 'awaiting the countdown');
+    await send(at(0), 'no level');
   }
 
   testWidgets('the rows below the depth hold still', (tester) async {
@@ -321,7 +298,7 @@ void main() {
 
     final footer = find.text('Estimate only. Not for navigation.');
     expect(
-      tester.getBottomLeft(find.text('GPS level')).dy,
+      tester.getBottomLeft(find.text('Accuracy')).dy,
       lessThanOrEqualTo(tester.getTopLeft(footer).dy),
     );
     expect(tester.getBottomLeft(footer).dy, lessThanOrEqualTo(800));
@@ -355,7 +332,7 @@ void main() {
     );
   });
 
-  testWidgets('the unit goes with a number, and never moves', (tester) async {
+  testWidgets('the unit is always there, and never moves', (tester) async {
     final ft = find.descendant(
       of: find.byType(TextField),
       matching: find.text('ft'),
@@ -374,16 +351,7 @@ void main() {
 
     now = noon;
     await show(tester, null);
-    expectWhole('No GPS level');
-    expect(ft, findsNothing);
-    final rects = <String, Rect>{};
-
-    for (var second = 0; second <= 60; second++) {
-      now = noon.add(Duration(seconds: second));
-      await fix(tester, speedMps: 0);
-    }
-    expectWhole('~4,861');
-    rects['GPS hint'] = unit();
+    final rects = {'empty': unit()};
 
     await tester.tap(find.byType(TextField));
     await tester.pumpAndSettle();
@@ -403,10 +371,9 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     await show(tester, null);
-    expect(ft, findsNothing);
     await tester.enterText(find.byType(TextField), '4');
     await tester.pump();
-    rects['typing with no GPS level'] = unit();
+    rects['typing'] = unit();
     await tester.pump(typingPause);
 
     expect(rects, hasLength(5));
