@@ -98,6 +98,24 @@ void main() {
           expect(find.text(plain(bullet.substring(2))), findsWidgets);
         }
 
+        expect(find.textContaining('•'), findsNWidgets(bullets.length));
+        double left(String marked) =>
+            tester.getTopLeft(find.text(plain(marked)).first).dx;
+        final paragraph = lines.firstWhere(
+          (line) => line.startsWith(RegExp('[A-Za-z]')),
+        );
+        expect(left(bullets.first.substring(2)), greaterThan(left(paragraph)));
+
+        String? parent;
+        for (final line in text.split('\n')) {
+          if (line.startsWith('- ')) {
+            parent = line.substring(2).trim();
+          } else if (line.trimLeft().startsWith('- ')) {
+            final child = line.trim().substring(2);
+            expect(left(child), greaterThan(left(parent!)), reason: child);
+          }
+        }
+
         List<String>? headings;
         for (final line in lines) {
           if (!line.startsWith('|')) {
