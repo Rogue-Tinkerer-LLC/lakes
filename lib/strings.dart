@@ -62,7 +62,6 @@ const stateDisclaimer =
 const stateLicense = '$stateCredit\n\n$stateDisclaimer';
 
 // The menu.
-const settingsTitle = 'Settings';
 const helpTitle = 'Help';
 const aboutTitle = 'About';
 
@@ -134,14 +133,6 @@ String levelOutOfRange(String min, String max) => 'Enter $min to $max ft.';
 String typedLevel(String age) => 'Entered $age';
 String usgsLevel(String age) => 'USGS gauge, $age';
 String stateLevel(String age) => 'State gauge, $age';
-
-// Settings.
-const phoneHeightLabel = 'Phone height above water (ft)';
-const phoneHeightInfo =
-    'Only used for a level from GPS. If this number is too low, the depth '
-    'reads too deep.';
-String phoneHeightOutOfRange(String min, String max, String inUse) =>
-    'Enter a height from $min to $max ft. Still using $inUse ft.';
 
 // Help, along with the explanations above and below.
 const helpLevelTitle = 'Setting the water level';

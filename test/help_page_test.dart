@@ -31,7 +31,6 @@ void main() {
       strings.helpGauge,
       strings.helpType,
       strings.helpNoLevel,
-      strings.phoneHeightInfo,
       strings.shallowestInfo,
       strings.helpBottom,
       strings.helpPosition,

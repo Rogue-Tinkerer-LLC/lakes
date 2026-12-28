@@ -59,8 +59,6 @@ void main() {
           savedGaugeLevel: gauge,
           fetchGaugeLevel: () async => null,
           onGaugeLevelChanged: (_) {},
-          phoneHeightFt: 3,
-          onPhoneHeightChanged: (_) {},
           now: () => now,
         ),
       ),

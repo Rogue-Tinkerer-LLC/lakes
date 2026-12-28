@@ -9,7 +9,6 @@ import 'package:sonar/help_page.dart';
 import 'package:sonar/info_button.dart';
 import 'package:sonar/level.dart';
 import 'package:sonar/location.dart';
-import 'package:sonar/settings_page.dart';
 import 'package:sonar/strings.dart' as strings;
 
 import 'fixtures.dart';
@@ -23,13 +22,11 @@ void main() {
   Finder row(String label) => find.widgetWithText(LabeledRow, label);
   Finder fieldIn(String label) =>
       find.descendant(of: row(label), matching: find.byType(TextField));
-  final heightField = fieldIn(strings.phoneHeightLabel);
 
   late StreamController<LocationUpdate> location;
   late StreamController<double> compass;
   late DateTime now;
   late List<SavedLevel?> stored;
-  late List<double> storedHeights;
   late List<SavedLevel> storedGauge;
 
   /// Each lookup of the gauge, for the test to answer.
@@ -40,7 +37,6 @@ void main() {
     compass = StreamController();
     now = noon;
     stored = [];
-    storedHeights = [];
     storedGauge = [];
     lookups = [];
   });
@@ -67,8 +63,6 @@ void main() {
             return lookups.last.future;
           },
           onGaugeLevelChanged: storedGauge.add,
-          phoneHeightFt: 3,
-          onPhoneHeightChanged: storedHeights.add,
           now: () => now,
         ),
       ),
@@ -104,14 +98,6 @@ void main() {
     await tester.tap(find.byTooltip('Open navigation menu'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ListTile, title));
-    await tester.pumpAndSettle();
-  }
-
-  /// Sets the phone height in Settings and comes back.
-  Future<void> setPhoneHeight(WidgetTester tester, String feet) async {
-    await openFromMenu(tester, 'Settings');
-    await tester.enterText(heightField, feet);
-    await tester.pageBack();
     await tester.pumpAndSettle();
   }
 
@@ -320,16 +306,6 @@ void main() {
     await tester.enterText(levelField, '4870');
     await tester.pump(typingPause);
     expect(stored.single!.feet, 4870);
-  });
-
-  testWidgets('the phone height leaves a set level alone', (tester) async {
-    await show(tester, savedLevel: typed);
-    await fixAt(tester, 0);
-    await setPhoneHeight(tester, '13');
-
-    expect(find.text('Entered just now'), findsOneWidget);
-    expect(depth('21 ft'), findsOneWidget);
-    expect(stored, isEmpty);
   });
 
   group('typing a level', () {
@@ -872,11 +848,7 @@ void main() {
     expect(depth('21 ft'), findsOneWidget);
   });
 
-  for (final (title, page) in [
-    ('Settings', SettingsPage),
-    ('Help', HelpPage),
-    ('About', AboutPage),
-  ]) {
+  for (final (title, page) in [('Help', HelpPage), ('About', AboutPage)]) {
     testWidgets('the menu opens $title and comes back', (tester) async {
       await show(tester);
       await openFromMenu(tester, title);
@@ -967,7 +939,7 @@ void main() {
       expect(stored.single!.feet, 4870);
     });
 
-    for (final page in ['Settings', 'Help', 'About']) {
+    for (final page in ['Help', 'About']) {
       testWidgets('after $page, once the field is left', (tester) async {
         await show(tester);
         await tapField(tester);
@@ -980,18 +952,6 @@ void main() {
         expectNoKeyboard(tester);
       });
     }
-
-    testWidgets('after the phone height explains itself', (tester) async {
-      await show(tester);
-      await openFromMenu(tester, 'Settings');
-      await tester.tap(heightField);
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(AppBar, 'Settings'));
-      await tester.pumpAndSettle();
-      await read(tester, find.byType(InfoButton));
-
-      expect(tester.testTextInput.isVisible, isFalse);
-    });
 
     testWidgets('after the menu is opened and closed', (tester) async {
       await show(tester);
@@ -1032,35 +992,16 @@ void main() {
     }
   });
 
-  testWidgets('the phone height explains itself', (tester) async {
-    await show(tester);
-    await openFromMenu(tester, 'Settings');
-    await tester.tap(find.byType(InfoButton));
-    await tester.pumpAndSettle();
-
-    expect(find.text(strings.phoneHeightInfo), findsOneWidget);
-  });
-
   testWidgets('buttons and fields are large and labeled', (tester) async {
     final semantics = tester.ensureSemantics();
     await show(tester, savedLevel: typed);
     await fixAt(tester, 0);
 
-    Future<void> check() async {
-      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-    }
-
-    await check();
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     expect(
       tester.getSemantics(levelField),
       isSemantics(isTextField: true, label: strings.levelLabel),
-    );
-    await openFromMenu(tester, 'Settings');
-    await check();
-    expect(
-      tester.getSemantics(heightField),
-      isSemantics(isTextField: true, label: strings.phoneHeightLabel),
     );
     semantics.dispose();
   });
@@ -1082,11 +1023,6 @@ void main() {
         courseDeg: 274,
         height: const Height.ellipsoidal(1463.27),
       );
-      expect(tester.takeException(), isNull);
-
-      await openFromMenu(tester, 'Settings');
-      await tester.enterText(heightField, '99');
-      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
   }

@@ -12,7 +12,6 @@ import 'lake.dart';
 import 'level_store.dart';
 import 'licenses.dart';
 import 'location.dart';
-import 'phone_height.dart';
 import 'strings.dart' as strings;
 import 'theme.dart';
 
@@ -21,11 +20,10 @@ const _lakeFolder = 'assets/lakes/pueblo';
 Future<void> main() async {
   registerLicenses();
   WidgetsFlutterBinding.ensureInitialized();
-  final (lake, savedLevel, savedGaugeLevel, phoneHeightFt, agreement) = await (
+  final (lake, savedLevel, savedGaugeLevel, agreement) = await (
     loadLake(rootBundle, _lakeFolder),
     loadLevel(),
     loadGaugeLevel(),
-    loadPhoneHeight(),
     loadAgreement(),
   ).wait;
   runApp(
@@ -46,8 +44,6 @@ Future<void> main() async {
             savedGaugeLevel: savedGaugeLevel,
             fetchGaugeLevel: () => fetchGaugeLevel(lake),
             onGaugeLevelChanged: saveGaugeLevel,
-            phoneHeightFt: phoneHeightFt,
-            onPhoneHeightChanged: savePhoneHeight,
           );
         },
       ),

@@ -11,7 +11,6 @@ import 'lake.dart';
 import 'level.dart';
 import 'location.dart';
 import 'menu_drawer.dart';
-import 'settings_page.dart';
 import 'strings.dart' as strings;
 
 // Provisional.
@@ -31,8 +30,6 @@ class DepthScreen extends StatefulWidget {
     required this.savedGaugeLevel,
     required this.fetchGaugeLevel,
     required this.onGaugeLevelChanged,
-    required this.phoneHeightFt,
-    required this.onPhoneHeightChanged,
     this.now = DateTime.now,
   });
 
@@ -50,10 +47,6 @@ class DepthScreen extends StatefulWidget {
   /// Looks up the level now, or gives null when it cannot.
   final Future<SavedLevel?> Function() fetchGaugeLevel;
   final ValueChanged<SavedLevel> onGaugeLevelChanged;
-
-  /// The phone's height above the water kept from the last run.
-  final double phoneHeightFt;
-  final ValueChanged<double> onPhoneHeightChanged;
   final DateTime Function() now;
 
   @override
@@ -85,7 +78,6 @@ class _DepthScreenState extends State<DepthScreen> {
   NoFixReason _noFixReason = NoFixReason.waiting;
   DateTime? _tooShallowSince;
   double? _compassDeg;
-  late double _phoneHeightFt = widget.phoneHeightFt;
 
   @override
   void initState() {
@@ -209,11 +201,6 @@ class _DepthScreenState extends State<DepthScreen> {
     }
   }
 
-  void _setPhoneHeight(double feet) {
-    setState(() => _phoneHeightFt = feet);
-    widget.onPhoneHeightChanged(feet);
-  }
-
   /// Waits for a pause, so that half a number is not taken for a bad one.
   void _onTyped(String _) {
     _typing?.cancel();
@@ -269,13 +256,7 @@ class _DepthScreenState extends State<DepthScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text(strings.mainTitle)),
-      drawer: MenuDrawer(
-        settings: (_) => SettingsPage(
-          phoneHeightFt: _phoneHeightFt,
-          onPhoneHeightChanged: _setPhoneHeight,
-        ),
-        about: (_) => AboutPage(lake: widget.lake),
-      ),
+      drawer: MenuDrawer(about: (_) => AboutPage(lake: widget.lake)),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
