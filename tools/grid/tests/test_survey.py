@@ -1,6 +1,8 @@
 """Checks of the bundled grid against the published survey. Needs data/raw/."""
 
 import csv
+import json
+import subprocess
 
 import numpy as np
 import pyproj
@@ -116,6 +118,35 @@ def test_accurate_datum_shift_is_not_the_fallback(bundled):
     assert offset_m(lon, lat, *back).max() < 0.01
     assert from_unshifted == pytest.approx(48.3, abs=1)
     assert from_fallback == pytest.approx(1.0, abs=0.2)
+
+
+def test_source_cells_are_read_back_unchanged(bundled):
+    dx, _, _, dy, west, north = np.loadtxt(build.SURFACE.with_suffix(".tfw"))
+    info = subprocess.check_output(["gdalinfo", "-json", str(build.SURFACE)])
+    cols, rows = json.loads(info)["size"]
+    rng = np.random.default_rng(2023)
+    col, row = rng.integers(cols, size=300_000), rng.integers(rows, size=300_000)
+    lines = subprocess.run(
+        ["gdallocationinfo", "-valonly", str(build.SURFACE)],
+        input="\n".join(f"{c} {r}" for c, r in zip(col, row, strict=True)),
+        stdout=subprocess.PIPE,
+        text=True,
+        check=True,
+    ).stdout.splitlines()
+    # A blank line is a cell with no data.
+    source_ft = np.array([float(line) if line else np.nan for line in lines])
+    below = source_ft <= build.HIGHEST_FLOOR_FT
+    lon, lat = pyproj.Transformer.from_pipeline(GRID_TO_WGS84).transform(
+        west + col[below] * dx, north + row[below] * dy, errcheck=True
+    )
+
+    header, values = bundled
+    found = lakegrid.read_floor(header["grid"], values, lat, lon)
+    same = np.abs(found - source_ft[below]) <= header["grid"]["step_ft"]
+    print(f"\n{same.mean():.3%} of {len(same)} survey cells read back within one step")
+
+    assert len(same) > 20_000
+    assert same.mean() >= 0.99
 
 
 def test_sonar_agrees_with_the_bundled_floor(bundled, sonar):
