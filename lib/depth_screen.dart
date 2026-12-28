@@ -123,7 +123,10 @@ class _DepthScreenState extends State<DepthScreen> {
 
   Future<void> _askGauge() async {
     final asked = _gaugeAsked;
-    if (asked != null && widget.now().difference(asked) < gaugeInterval) return;
+    // Either way, since the clock can be set back.
+    if (asked != null && widget.now().difference(asked).abs() < gaugeInterval) {
+      return;
+    }
     final started = _gaugeAsked = widget.now();
     final level = await widget.fetchGaugeLevel();
     // A later lookup knows better, whichever of them ends last.

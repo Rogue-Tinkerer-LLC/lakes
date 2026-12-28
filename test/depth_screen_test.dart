@@ -869,6 +869,21 @@ void main() {
       });
     });
 
+    testWidgets('is asked again on return after the clock is set back', (
+      tester,
+    ) async {
+      await show(tester);
+      await answer(tester, null);
+
+      now = noon.subtract(const Duration(minutes: 4));
+      await comeBack(tester);
+      expect(lookups, hasLength(1));
+
+      now = noon.subtract(const Duration(days: 1));
+      await comeBack(tester);
+      expect(lookups, hasLength(2));
+    });
+
     testWidgets('is not asked again while the app stays open', (tester) async {
       await show(tester);
       await answer(tester, null);
