@@ -171,7 +171,10 @@ class _DepthScreenState extends State<DepthScreen> {
             _tooShallowSince,
             time: fix.time,
             speedMps: fix.speedMps,
-            floorFt: widget.lake.floor.floorFt(fix.lat, fix.lon),
+            // A fix too rough to show a depth says nothing about the level.
+            floorFt: _isPoor(fix)
+                ? null
+                : widget.lake.floor.floorFt(fix.lat, fix.lon),
             levelFt: _level?.feet,
           );
           _updateHeading();

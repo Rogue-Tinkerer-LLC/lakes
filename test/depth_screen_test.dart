@@ -1065,6 +1065,26 @@ void main() {
     });
   }
 
+  testWidgets('does not count rough fixes toward the too low warning', (
+    tester,
+  ) async {
+    await show(tester, savedLevel: typed);
+    Future<void> fix(int second, double accuracyM) async {
+      now = noon.add(Duration(seconds: second));
+      await fixAt(tester, 3, accuracyM: accuracyM, speedMps: 10);
+    }
+
+    for (var second = 0; second < 5; second++) {
+      await fix(second, 500);
+    }
+    await fix(5, 5);
+    expect(find.text(strings.levelTooLow), findsNothing);
+    expect(depth('Dry or very shallow'), findsOneWidget);
+
+    await fix(10, 5);
+    expect(find.text(strings.levelTooLow), findsOneWidget);
+  });
+
   for (final (title, page) in [('Help', HelpPage), ('About', AboutPage)]) {
     testWidgets('the menu opens $title and comes back', (tester) async {
       await show(tester);
