@@ -386,7 +386,15 @@ void main() {
   });
 
   testWidgets('forgets a level that ends while open, once', (tester) async {
-    await show(tester, savedLevel: typed);
+    await show(
+      tester,
+      savedLevel: SavedLevel(4870, LevelSource.typed, noon),
+      savedGaugeLevel: SavedLevel(
+        4860,
+        LevelSource.usgs,
+        noon.add(const Duration(days: 6)),
+      ),
+    );
     now = noon.add(const Duration(days: 7));
     await tester.pump(const Duration(seconds: 1));
     expect(stored, isEmpty);
@@ -395,6 +403,12 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     expect(stored, [null]);
+
+    // A clock set back does not bring it back.
+    now = now.subtract(const Duration(seconds: 2));
+    await fixAt(tester, 0);
+    expect(depth('20 ft'), findsOneWidget);
+    expect(find.textContaining('Entered'), findsNothing);
   });
 
   testWidgets('forgets a level that ended while closed', (tester) async {

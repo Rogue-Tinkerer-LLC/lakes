@@ -215,6 +215,7 @@ class _DepthScreenState extends State<DepthScreen> {
         !_isTyping &&
         _field.text.isNotEmpty) {
       _field.clear();
+      _saved = null;
       widget.onLevelChanged(null);
     }
   }
