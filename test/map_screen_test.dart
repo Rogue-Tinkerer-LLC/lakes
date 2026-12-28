@@ -250,8 +250,6 @@ void main() {
       Size(360, 800),
       Size(393, 852),
       Size(412, 915),
-      // On its side.
-      Size(640, 320),
     ]) {
       for (final scale in [1.0, 1.3, 1.5, 1.6, 2.0]) {
         testWidgets('is whole under the map at $size and scale $scale', (

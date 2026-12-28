@@ -53,4 +53,26 @@ void main() {
     expect(plistString('CFBundleDisplayName'), strings.appName);
     expect(plistString('CFBundleName'), strings.appName);
   });
+
+  test('both platforms hold the screen upright', () {
+    List<String?> orientations(String key) => [
+      for (final match in RegExp('<string>(.*?)</string>').allMatches(
+        RegExp(
+          '<key>$key</key>\\s*<array>(.*?)</array>',
+          dotAll: true,
+        ).firstMatch(plist)!.group(1)!,
+      ))
+        match.group(1),
+    ];
+
+    expect(manifest, contains('android:screenOrientation="portrait"'));
+    const upright = ['UIInterfaceOrientationPortrait'];
+    expect(orientations('UISupportedInterfaceOrientations'), upright);
+    expect(orientations('UISupportedInterfaceOrientations~ipad'), upright);
+    // Apple takes fewer than all four on an iPad only with this.
+    expect(
+      plist,
+      matches(RegExp(r'<key>UIRequiresFullScreen</key>\s*<true/>')),
+    );
+  });
 }

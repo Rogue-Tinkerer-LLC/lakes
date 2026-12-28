@@ -530,7 +530,7 @@ class _DepthMapState extends State<DepthMap>
       _shift = near.contains(at) ? near.bottom - at.dy : 0;
       return scale;
     }
-    // A map this short, as on a phone on its side, has no such room.
+    // A map this short, as beside another app, has no such room.
     _shift = 0;
     return MapReadout.maxScale;
   }
