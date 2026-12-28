@@ -39,6 +39,7 @@ class DepthMap extends StatefulWidget {
     required this.heading,
     this.moving = false,
     this.awaitsBoat = false,
+    this.readout,
     this.onOpen,
   });
 
@@ -62,6 +63,10 @@ class DepthMap extends StatefulWidget {
   /// Whether the first position may come any moment. The map is empty until
   /// then.
   final bool awaitsBoat;
+
+  /// Goes over the top left corner. The depth of a tapped place stays clear of
+  /// it.
+  final Widget? readout;
 
   /// Opens a larger map. With this the map only follows the boat, and a tap
   /// anywhere on it is for this.
@@ -467,7 +472,7 @@ class _DepthMapState extends State<DepthMap>
   Widget build(BuildContext context) {
     final levelFt = widget.levelFt;
     if (levelFt == null) {
-      return Center(
+      final message = Center(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           // Larger, it would not fit in the map's place.
@@ -481,6 +486,7 @@ class _DepthMapState extends State<DepthMap>
           ),
         ),
       );
+      return Stack(fit: StackFit.expand, children: [message, _labels()]);
     }
     final map = Column(
       children: [
@@ -511,7 +517,7 @@ class _DepthMapState extends State<DepthMap>
 
   Widget _map(BuildContext context, Size size, double levelFt) {
     if (size.isEmpty || (widget.awaitsBoat && _view == null)) {
-      return const SizedBox.expand();
+      return _labels();
     }
     final view = _viewIn(size);
     _keepPainted(view, size, levelFt, MapColors.of(context));
@@ -590,24 +596,6 @@ class _DepthMapState extends State<DepthMap>
               ),
             ),
           ),
-          if (tappedDepth != null)
-            IgnorePointer(
-              child: CustomSingleChildLayout(
-                delegate: _AbovePoint(tappedAt!),
-                child: MapPlate(
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      tappedDepth,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
           Positioned(
             left: 8,
             bottom: 8,
@@ -682,10 +670,38 @@ class _DepthMapState extends State<DepthMap>
                 onPressed: _recenter,
               ),
             ),
+          _labels(tappedDepth: tappedDepth, tappedAt: tappedAt),
         ],
       ),
     );
   }
+
+  /// What is written over the map, and never one over the other.
+  Widget _labels({String? tappedDepth, Offset? tappedAt}) => IgnorePointer(
+    child: CustomMultiChildLayout(
+      delegate: _LabelsLayout(tappedDepth == null ? null : tappedAt),
+      children: [
+        if (widget.readout case final readout?)
+          LayoutId(id: _Label.readout, child: readout),
+        if (tappedDepth != null)
+          LayoutId(
+            id: _Label.tapped,
+            child: MapPlate(
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  tappedDepth,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 /// Takes every touch that starts on the map, since the page around it may
@@ -740,29 +756,45 @@ class MapPlate extends StatelessWidget {
   }
 }
 
-/// Centers its child above a point, or below it at the top of the map.
-class _AbovePoint extends SingleChildLayoutDelegate {
-  const _AbovePoint(this.point);
+enum _Label { readout, tapped }
 
+/// Puts the readout in the upper left corner. The depth of the tapped [point]
+/// is centered above it, or goes below it when the readout or the edge of the
+/// map is in the way.
+class _LabelsLayout extends MultiChildLayoutDelegate {
+  _LabelsLayout(this.point);
+
+  static const _inset = 8.0;
   static const _gap = 12.0;
 
-  final Offset point;
+  final Offset? point;
 
   @override
-  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      constraints.loosen();
-
-  @override
-  Offset getPositionForChild(Size size, Size child) {
-    final above = point.dy - _gap - child.height;
-    return Offset(
-      (point.dx - child.width / 2).clamp(0, size.width - child.width),
-      above >= 0 ? above : point.dy + _gap,
+  void performLayout(Size size) {
+    var readout = Rect.zero;
+    if (hasChild(_Label.readout)) {
+      const at = Offset(_inset, _inset);
+      final room = Size(max(0, size.width - 2 * _inset), size.height);
+      readout = at & layoutChild(_Label.readout, BoxConstraints.loose(room));
+      positionChild(_Label.readout, at);
+    }
+    final point = this.point;
+    if (point == null) return;
+    final label = layoutChild(_Label.tapped, BoxConstraints.loose(size));
+    final left = (point.dx - label.width / 2).clamp(
+      0.0,
+      size.width - label.width,
     );
+    var at = Offset(left, point.dy - _gap - label.height);
+    if (at.dy < 0 || (at & label).overlaps(readout)) {
+      at = Offset(left, point.dy + _gap);
+    }
+    if ((at & label).overlaps(readout)) at = Offset(left, readout.bottom);
+    positionChild(_Label.tapped, at);
   }
 
   @override
-  bool shouldRelayout(_AbovePoint old) => old.point != point;
+  bool shouldRelayout(_LabelsLayout old) => old.point != point;
 }
 
 /// Painted cells, which part of the grid they are, and the bands they show.

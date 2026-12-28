@@ -7,42 +7,16 @@ import 'strings.dart' as strings;
 /// [text] says why there is no depth.
 typedef Reading = ({String text, String? shallow, String? notice});
 
-/// The map on a page of its own, with the depth here over it.
+/// The map on a page of its own.
 class MapPage extends StatelessWidget {
-  const MapPage({super.key, required this.map, required this.reading});
+  const MapPage({super.key, required this.map});
 
   final DepthMap map;
-  final Reading reading;
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text(strings.mapTitle)),
-    body: SafeArea(
-      bottom: false,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          map,
-          // Without a usable level, the map says so itself.
-          if (reading.text != map.noLevel)
-            Positioned(
-              top: 8,
-              left: 8,
-              right: 8,
-              child: IgnorePointer(
-                child: Align(
-                  alignment: Alignment.topLeft,
-                  // Larger, it would cover the boat.
-                  child: MediaQuery.withClampedTextScaling(
-                    maxScaleFactor: 1.5,
-                    child: MapPlate(child: _Readout(reading)),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    ),
+    body: SafeArea(bottom: false, child: map),
     bottomNavigationBar: const SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
@@ -56,15 +30,16 @@ class MapPage extends StatelessWidget {
   );
 }
 
-class _Readout extends StatelessWidget {
-  const _Readout(this.reading);
+/// The depth here, for a corner of the map.
+class MapReadout extends StatelessWidget {
+  const MapReadout(this.reading, {super.key});
 
   final Reading reading;
 
   @override
   Widget build(BuildContext context) {
     final shallow = reading.shallow;
-    return Column(
+    final lines = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -87,6 +62,11 @@ class _Readout extends StatelessWidget {
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
           ),
       ],
+    );
+    // Larger, it would cover the boat.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.5,
+      child: MapPlate(child: lines),
     );
   }
 }

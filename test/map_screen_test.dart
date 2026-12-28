@@ -780,6 +780,39 @@ void main() {
       expect(find.text('Under 1 ft'), findsOneWidget);
     });
 
+    testWidgets('a tapped depth is clear of the depth here', (tester) async {
+      await show(tester, size: const Size(360, 600));
+      await fixAt(tester);
+      await openPage(tester);
+      Rect plate(Finder text) => tester.getRect(
+        find.ancestor(of: text, matching: find.byType(MapPlate)),
+      );
+      final readout = plate(find.textContaining('Shallow:'));
+      final map = tester.getRect(cells);
+      // Below it, on it, and beside it.
+      for (final at in [
+        for (final below in [4.0, 20.0, 40.0, 80.0, -20.0])
+          Offset(60, readout.bottom + below),
+        Offset(map.right - 4, readout.bottom + 4),
+        Offset(map.right - 4, readout.top + 4),
+      ]) {
+        await tester.tapAt(at);
+        await tester.pump();
+        final label = plate(
+          find.descendant(
+            of: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Semantics && widget.properties.liveRegion == true,
+            ),
+            matching: find.byType(Text),
+          ),
+        );
+        expect(label.overlaps(readout), isFalse, reason: '$at $label');
+        expect(map.expandToInclude(label), map, reason: '$at $label');
+        expect(label.contains(at), isFalse, reason: '$at $label');
+      }
+    });
+
     testWidgets('a touch that the phone takes away is no tap', (tester) async {
       await show(tester);
       await fixAt(tester);

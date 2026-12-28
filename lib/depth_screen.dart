@@ -372,17 +372,23 @@ class _DepthScreenState extends State<DepthScreen> {
   /// Shows no depth that [_read] would not. A level that is not good enough for
   /// the depth here is not good enough for any other place. A position that is
   /// not is only the boat's.
-  DepthMap _depthMap({VoidCallback? onOpen}) {
+  DepthMap _depthMap({bool withReadout = false, VoidCallback? onOpen}) {
     final fix = _fix;
     final tooLow = _levelTooLow;
+    final noLevel = tooLow ? strings.levelTooLow : strings.enterLevel;
+    final reading = _read();
     return DepthMap(
       lake: widget.lake,
       fix: fix == null || _isPoor(fix) ? null : fix,
       levelFt: tooLow ? null : _level?.feet,
-      noLevel: tooLow ? strings.levelTooLow : strings.enterLevel,
+      noLevel: noLevel,
       heading: _heading,
       moving: _moving,
       awaitsBoat: _awaitsBoat,
+      // Without a usable level, the map says so itself.
+      readout: withReadout && reading.text != noLevel
+          ? MapReadout(reading)
+          : null,
       onOpen: onOpen,
     );
   }
@@ -390,7 +396,7 @@ class _DepthScreenState extends State<DepthScreen> {
   /// The page is not under this screen, so it does not rebuild with it.
   Widget _mapPage(BuildContext _) => ListenableBuilder(
     listenable: _changes,
-    builder: (_, _) => MapPage(map: _depthMap(), reading: _read()),
+    builder: (_, _) => MapPage(map: _depthMap(withReadout: true)),
   );
 
   @override
