@@ -22,14 +22,14 @@ String _dms(double degrees, String positive, String negative) {
   return '${tenths ~/ 36000}°$minutes\'$seconds"$hemisphere';
 }
 
-/// A GPS level, such as `~4,859 ft`. It rounds down, since a level that is too
+/// A GPS level in feet, such as `~4,859`. It rounds down, since a level that is too
 /// high reads too deep.
 String formatGpsLevel(double feet) {
   final whole = '${feet.floor()}'.replaceFirstMapped(
     RegExp(r'^(\d+)(\d{3})$'),
     (match) => '${match[1]},${match[2]}',
   );
-  return '~$whole ft';
+  return '~$whole';
 }
 
 int wholeMph(double metresPerSecond) => (metresPerSecond * mphPerMps).round();

@@ -456,7 +456,7 @@ void main() {
       expect(find.text('No GPS level'), findsOneWidget);
 
       await sitOnTheLake(tester);
-      expect(hint(tester), '~4,861 ft');
+      expect(hint(tester), '~4,861');
       expect(tester.widget<TextField>(levelField).controller!.text, isEmpty);
       expect(depth('21 ft'), findsOneWidget);
       expect(stored, isEmpty);
@@ -473,7 +473,7 @@ void main() {
       await tester.pump();
       expect(find.widgetWithText(TextField, '4861'), findsNothing);
       expect(find.text('Rough, using the GPS level'), findsOneWidget);
-      expect(hint(tester), '~4,861 ft');
+      expect(hint(tester), '~4,861');
     });
   });
 

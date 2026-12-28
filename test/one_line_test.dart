@@ -187,7 +187,8 @@ void main() {
       now = noon.add(Duration(seconds: second));
       await fix(tester, speedMps: 0);
     }
-    expect(find.text('~4,861 ft'), findsNWidgets(2));
+    expect(find.text('~4,861'), findsOneWidget);
+    expect(find.text('~4,861 ft'), findsOneWidget);
     expect(find.text('Under 1 ft within 98 ft'), findsOneWidget);
     expectOneLineEach(tester);
 
@@ -290,5 +291,45 @@ void main() {
       title.getMaxIntrinsicWidth(double.infinity),
       lessThanOrEqualTo(title.size.width),
     );
+  });
+
+  testWidgets('the unit in the field never moves', (tester) async {
+    Rect unit() => tester.getRect(
+      find.descendant(of: find.byType(TextField), matching: find.text('ft')),
+    );
+    void expectWhole(String text) {
+      final hint = tester.renderObject<RenderParagraph>(
+        find.descendant(of: find.text(text), matching: find.byType(RichText)),
+      );
+      expect(
+        hint.getMaxIntrinsicWidth(double.infinity),
+        lessThanOrEqualTo(hint.size.width),
+        reason: text,
+      );
+    }
+
+    now = noon;
+    await show(tester, null);
+    expectWhole('No GPS level');
+    final rects = {'no GPS level': unit()};
+
+    for (var second = 0; second <= 60; second++) {
+      now = noon.add(Duration(seconds: second));
+      await fix(tester, speedMps: 0);
+    }
+    expectWhole('~4,861');
+    rects['GPS hint'] = unit();
+
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+    rects['focused'] = unit();
+
+    await tester.enterText(find.byType(TextField), '4861.7');
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.cancel_outlined), findsOneWidget);
+    rects['entered'] = unit();
+
+    expect(rects.values.toSet(), hasLength(1), reason: '$rects');
+    await tester.pump(typingPause);
   });
 }

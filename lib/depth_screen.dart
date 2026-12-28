@@ -314,15 +314,32 @@ class _DepthScreenState extends State<DepthScreen> {
                       hintText: estimate == null
                           ? strings.noGpsLevel
                           : formatGpsLevel(estimate.feet),
-                      suffixText: hasText ? strings.ft : null,
-                      suffixIcon: hasText
-                          ? IconButton(
-                              icon: const Icon(Icons.cancel_outlined),
-                              color: Theme.of(context).colorScheme.error,
-                              tooltip: strings.clearLevel,
-                              onPressed: _clearLevel,
-                            )
-                          : null,
+                      // Not suffixText, which hides itself and moves.
+                      suffixIcon: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            strings.ft,
+                            style: _valueStyle.copyWith(
+                              color: Theme.of(context)
+                                  .inputDecorationTheme
+                                  .hintStyle
+                                  ?.color,
+                            ),
+                          ),
+                          SizedBox.square(
+                            dimension: kMinInteractiveDimension,
+                            child: hasText
+                                ? IconButton(
+                                    icon: const Icon(Icons.cancel_outlined),
+                                    color: Theme.of(context).colorScheme.error,
+                                    tooltip: strings.clearLevel,
+                                    onPressed: _clearLevel,
+                                  )
+                                : null,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -382,7 +399,7 @@ class _DepthScreenState extends State<DepthScreen> {
                 child: _Value(
                   estimate == null
                       ? strings.noGpsEstimate
-                      : formatGpsLevel(estimate.feet),
+                      : '${formatGpsLevel(estimate.feet)} ${strings.ft}',
                 ),
               ),
             ],
