@@ -168,6 +168,40 @@ void main() {
       }
     });
 
+    /// [count] readings inside the last 3 days, and others [age] old.
+    List<GaugeReading> withOld(
+      int count,
+      Duration age, {
+      int old = 1,
+      double feet = 4861.7,
+    }) => [
+      ...readings(count: count),
+      for (var i = 0; i < old; i++)
+        (time: noon.subtract(age + Duration(seconds: i)), feet: feet),
+    ];
+
+    test('counts a reading exactly 3 days old, and none older', () {
+      const limit = Duration(days: 3);
+
+      expect(choose(withOld(95, limit))!.feet, 4861.7);
+      expect(choose(withOld(95, limit + const Duration(seconds: 1))), isNull);
+      expect(choose(withOld(95, const Duration(days: 4), old: 90)), isNull);
+    });
+
+    test('takes the middle of only the last 3 days', () {
+      // Counted, the old ones would make the new value the usual one.
+      final level = choose([
+        ...readings(count: 96, newest: List.filled(8, 4866)),
+        for (var i = 0; i < 90; i++)
+          (
+            time: noon.subtract(Duration(days: 3, minutes: 1 + i)),
+            feet: 4866.0,
+          ),
+      ]);
+
+      expect(level, isNull);
+    });
+
     test('takes readings in any order', () {
       final mixed = readings(newest: List.filled(8, 4862.5))..shuffle();
       final level = choose(mixed)!;

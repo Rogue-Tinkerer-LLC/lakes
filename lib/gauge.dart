@@ -8,7 +8,7 @@ import 'level.dart';
 
 const gaugeTimeout = Duration(seconds: 10);
 
-/// How far back to ask. Faults have lasted almost a day, so a shorter history
+/// How far back to ask and to count. Faults have lasted almost a day, so a shorter history
 /// could be mostly fault.
 const _history = Duration(days: 3);
 
@@ -167,11 +167,13 @@ SavedLevel? chooseGaugeLevel(
   final latest = now.add(_maxAhead);
   final ahead = readings.where((reading) => reading.time.isAfter(latest));
   if (ahead.length > _maxAheadCount) return null;
+  final earliest = now.subtract(_history);
   final usable = [
     for (final reading in readings)
       if (reading.feet >= minFt &&
           reading.feet <= maxFt &&
-          !reading.time.isAfter(now))
+          !reading.time.isAfter(now) &&
+          !reading.time.isBefore(earliest))
         reading,
   ]..sort((a, b) => a.time.compareTo(b.time));
   if (usable.length < _minReadings) return null;
