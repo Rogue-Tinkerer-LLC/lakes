@@ -204,4 +204,74 @@ void main() {
     expect(find.text('Set 365 days ago, too old to use'), findsOneWidget);
     expectOneLineEach(tester);
   });
+
+  final typed = SavedLevel(4861.7, LevelSource.typed, noon);
+
+  /// Goes through everything that can fill the top of the screen.
+  Future<void> everyTopState(
+    WidgetTester tester,
+    void Function(String state) check,
+  ) async {
+    now = noon;
+    Future<void> send(LocationUpdate update, [String? state]) async {
+      location.add(update);
+      await tester.pump();
+      await tester.pump();
+      if (state != null) check(state);
+    }
+
+    GotFix at(double col, {double accuracyM = 30, double speedMps = 0}) =>
+        GotFix(
+          Fix(
+            time: now,
+            lat: latOf(0),
+            lon: lonOf(col),
+            accuracyM: accuracyM,
+            speedMps: speedMps,
+            height: const Height.meanSeaLevel(1482.9),
+          ),
+        );
+
+    await show(tester, typed);
+    check('waiting for GPS');
+    await send(at(0), 'a depth');
+    await send(at(0, accuracyM: 99), 'a depth with poor accuracy');
+    await send(at(5), 'off the survey');
+    await send(at(0, accuracyM: 200), 'too rough for a depth');
+    for (final reason in NoFixReason.values) {
+      await send(NoFix(reason), reason.name);
+    }
+    for (var second = 0; second <= 5; second++) {
+      now = noon.add(Duration(seconds: second));
+      await send(at(1, speedMps: 10));
+    }
+    expect(find.textContaining('looks too low'), findsOneWidget);
+    check('level too low');
+
+    await tester.pumpWidget(const SizedBox());
+    await show(tester, null);
+    await send(at(1), 'awaiting the first reading');
+    await send(at(0), 'awaiting the countdown');
+  }
+
+  testWidgets('the rows below the depth never move', (tester) async {
+    final tops = <String, double>{};
+    await everyTopState(
+      tester,
+      (state) => tops[state] = tester.getTopLeft(find.text('Water level')).dy,
+    );
+
+    expect(tops.values.toSet(), hasLength(1), reason: '$tops');
+  });
+
+  testWidgets('nothing overflows above the rows with large text', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await everyTopState(
+      tester,
+      (state) => expect(tester.takeException(), isNull, reason: state),
+    );
+  });
 }

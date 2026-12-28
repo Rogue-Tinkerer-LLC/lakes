@@ -277,7 +277,19 @@ class _DepthScreenState extends State<DepthScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ..._depthLines(fix, floorFt, level),
+              // A minimum, so that the rows below stay put as this changes.
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight:
+                      _topHeight *
+                      MediaQuery.textScalerOf(context).scale(_messageSize) /
+                      _messageSize,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: _depthLines(fix, floorFt, level),
+                ),
+              ),
               const Divider(height: 24),
               LabeledRow(
                 label: strings.levelLabel,
@@ -492,6 +504,10 @@ String _describeDepth(Depth depth) => switch (depth) {
   DepthFeet(:final feet) => strings.feet(feet),
 };
 
+/// Room for the tallest thing above the first divider on a 360 px phone.
+const _topHeight = 280.0;
+
+const _messageSize = 28.0;
 const _smallStyle = TextStyle(fontSize: 16);
 const _valueStyle = TextStyle(fontSize: 18);
 
@@ -554,7 +570,7 @@ class _Message extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     text,
-    style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+    style: const TextStyle(fontSize: _messageSize, fontWeight: FontWeight.bold),
   );
 }
 
