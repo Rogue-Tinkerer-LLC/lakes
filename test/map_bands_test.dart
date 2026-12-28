@@ -189,5 +189,38 @@ void main() {
       expect(then.starts.last, lessThanOrEqualTo(135));
       expect(then.deepest, 135);
     });
+
+    test('brings the fine bands up with the deepest water', () {
+      final then = DepthBands.covering(
+        near: (from: 104, to: 109),
+        view: (from: 0, to: 110),
+        deepest: 110,
+      ).next(near: null, view: (from: 0, to: 103), deepest: 103);
+      expect('$then', '0, 6, 10, 20, 40, 60, 80, 101, 102 to 103 ft');
+    });
+
+    test('has no edge past the deepest water after the level falls', () {
+      for (var from = 0; from <= 110; from += 3) {
+        for (var to = from; to <= 110; to += 2) {
+          final bands = DepthBands.covering(
+            near: (from: from, to: to),
+            view: (from: 0, to: 110),
+            deepest: 110,
+          );
+          for (var deepest = 109; deepest > 10; deepest -= 3) {
+            for (final near in [null, (from: deepest, to: deepest)]) {
+              final then = bands.next(
+                near: near,
+                view: (from: 0, to: deepest),
+                deepest: deepest,
+              );
+              final reason = '$from to $to, then $near of $deepest';
+              expectSound(then, reason);
+              expect(then.starts.last, lessThan(deepest), reason: reason);
+            }
+          }
+        }
+      }
+    });
   });
 }

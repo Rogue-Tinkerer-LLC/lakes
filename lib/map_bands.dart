@@ -47,6 +47,8 @@ class DepthBands {
     required DepthRange view,
     required int deepest,
   }) {
+    // After the level falls, the last bands' depths can be past the deepest.
+    near = (from: min(near.from, deepest), to: min(near.to, deepest));
     // Where the fine bands start and end. Without any, all of it is coarse.
     final (fine, to) = _fineBands(near, deepest);
     final from = fine.firstOrNull ?? _shallow.last;
