@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lakes/depth_screen.dart';
 import 'package:lakes/heading.dart';
 import 'package:lakes/help_page.dart';
 import 'package:lakes/map_bands.dart';
@@ -123,6 +124,13 @@ void main() {
       contains(
         'Above ${courseMinMph.round()} mph, it shows where the boat is going.',
       ),
+    );
+  });
+
+  test('the map text says how long the map can stay empty', () {
+    expect(
+      strings.helpMapMove,
+      contains('empty for up to ${firstFixWait.inSeconds} seconds'),
     );
   });
 

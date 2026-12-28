@@ -181,7 +181,9 @@ const helpMapMove =
     'Tap the map on the main screen to open it on a page of its own. There you '
     'can drag it, and pinch to zoom from close in to the whole lake. Tap a '
     'place to see its estimated depth. After you drag the map, a button in the '
-    'corner centers it on the boat again.';
+    'corner centers it on the boat again. When the app opens, the map stays '
+    'empty for up to 10 seconds while it waits for a good GPS position. If none '
+    'comes, it shows the whole lake.';
 const helpMapShadesTitle = 'Shades of blue';
 const helpMapShades =
     'Darker is deeper. The key below the map says which depths each shade '
