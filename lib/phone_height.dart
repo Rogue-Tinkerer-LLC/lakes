@@ -75,7 +75,10 @@ class _PhoneHeightFieldState extends State<PhoneHeightField> {
               ),
               onChanged: _onTyped,
               // The iPhone's number pad has no key that closes it.
-              onTapOutside: (_) => FocusScope.of(context).unfocus(),
+              // Not the scope's unfocus, which remembers the field and hands
+              // it back when a dialog closes.
+              onTapOutside: (_) =>
+                  FocusManager.instance.primaryFocus?.unfocus(),
               decoration: const InputDecoration(
                 border: OutlineInputBorder(),
                 isDense: true,

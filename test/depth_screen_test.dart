@@ -412,7 +412,8 @@ void main() {
       await tester.pump();
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.tap(find.text('Lake Pueblo Depth Finder'));
-      await tester.pump(typingPause);
+      // The next tick shows the new age.
+      await tester.pump(const Duration(seconds: 1));
 
       expect(find.text("Set at the water's edge 2 days ago"), findsOneWidget);
       expect(stored, isEmpty);
@@ -1040,6 +1041,125 @@ void main() {
       expect(find.byType(Drawer), findsNothing);
     });
   }
+
+  group('the keyboard stays away', () {
+    final title = find.text('Lake Pueblo Depth Finder');
+    final accuracy = find.byTooltip('Explain ${strings.accuracyLabel}');
+
+    bool fieldFocused(WidgetTester tester) => tester
+        .widget<EditableText>(
+          find.descendant(of: levelField, matching: find.byType(EditableText)),
+        )
+        .focusNode
+        .hasFocus;
+
+    void expectNoKeyboard(WidgetTester tester, {String? reason}) {
+      expect(fieldFocused(tester), isFalse, reason: reason);
+      expect(tester.testTextInput.isVisible, isFalse, reason: reason);
+    }
+
+    Future<void> tapField(WidgetTester tester) async {
+      await tester.ensureVisible(levelField);
+      await tester.pumpAndSettle();
+      await tester.tap(levelField);
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.isVisible, isTrue);
+    }
+
+    /// Opens a circled i and closes it again.
+    Future<void> read(WidgetTester tester, Finder icon) async {
+      await tester.ensureVisible(icon);
+      await tester.pumpAndSettle();
+      await tester.tap(icon);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('after every circled i, once the field is left', (
+      tester,
+    ) async {
+      await show(tester, savedLevel: typed);
+      compass.add(45);
+      await fixAt(tester, 0, accuracyM: 6);
+      await tester.pumpAndSettle();
+
+      for (final label in [
+        strings.shallowestLabel,
+        strings.levelLabel,
+        strings.setAtEdge,
+        strings.headingLabel,
+        strings.accuracyLabel,
+        strings.gpsLevelLabel,
+      ]) {
+        await tapField(tester);
+        await tester.tap(title);
+        await tester.pumpAndSettle();
+        await read(tester, find.byTooltip('Explain $label'));
+        expectNoKeyboard(tester, reason: label);
+      }
+    });
+
+    testWidgets('after a circled i on a fresh screen', (tester) async {
+      await show(tester, savedLevel: typed);
+      await fixAt(tester, 0, accuracyM: 6);
+      await tester.pumpAndSettle();
+
+      for (final label in [strings.shallowestLabel, strings.gpsLevelLabel]) {
+        await read(tester, find.byTooltip('Explain $label'));
+        expectNoKeyboard(tester, reason: label);
+      }
+    });
+
+    testWidgets('after a circled i tapped while typing', (tester) async {
+      await show(tester);
+      await fixAt(tester, 0, accuracyM: 6);
+      await tapField(tester);
+      await tester.enterText(levelField, '4870');
+      await read(tester, accuracy);
+
+      expectNoKeyboard(tester);
+      expect(stored.single!.feet, 4870);
+    });
+
+    for (final page in ['Settings', 'Help', 'About']) {
+      testWidgets('after $page, once the field is left', (tester) async {
+        await show(tester);
+        await tapField(tester);
+        await tester.tap(title);
+        await tester.pumpAndSettle();
+        await openFromMenu(tester, page);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+
+        expectNoKeyboard(tester);
+      });
+    }
+
+    testWidgets('after the phone height explains itself', (tester) async {
+      await show(tester);
+      await openFromMenu(tester, 'Settings');
+      await tester.tap(heightField);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(AppBar, 'Settings'));
+      await tester.pumpAndSettle();
+      await read(tester, find.byType(InfoButton));
+
+      expect(tester.testTextInput.isVisible, isFalse);
+    });
+
+    testWidgets('after the menu is opened and closed', (tester) async {
+      await show(tester);
+      await tapField(tester);
+      await tester.tap(find.byTooltip('Open navigation menu'));
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(350, 400));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(Drawer), findsNothing);
+      expectNoKeyboard(tester);
+    });
+  });
 
   testWidgets('every circled i explains its label', (tester) async {
     await show(tester, savedLevel: typed);

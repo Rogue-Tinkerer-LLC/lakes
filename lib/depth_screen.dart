@@ -198,7 +198,7 @@ class _DepthScreenState extends State<DepthScreen> {
   /// Uses a level that the button worked out, and shows it.
   void _setLevel(SavedLevel level, {String? note}) {
     _typing?.cancel();
-    FocusScope.of(context).unfocus();
+    _fieldFocus.unfocus();
     _field.text = _fieldText(level);
     _useLevel(level, note: note);
   }
@@ -354,7 +354,9 @@ class _DepthScreenState extends State<DepthScreen> {
                     onChanged: _onTyped,
                     onSubmitted: (_) => _finishTyping(),
                     // The iPhone's number pad has no key that closes it.
-                    onTapOutside: (_) => FocusScope.of(context).unfocus(),
+                    // Not the scope's unfocus, which remembers the field and
+                    // hands it back when a dialog or page closes.
+                    onTapOutside: (_) => _fieldFocus.unfocus(),
                     decoration: InputDecoration(
                       border: const OutlineInputBorder(),
                       isDense: true,
