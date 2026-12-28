@@ -15,8 +15,16 @@ void main() {
           .firstMatch(plist)!
           .group(1)!;
 
-  test('the Android release never asks for the network', () {
-    expect(manifest, isNot(contains('android.permission.INTERNET')));
+  test('Android asks for location and the network, and nothing else', () {
+    final permissions = RegExp(
+      '<uses-permission android:name="android.permission.(.*?)"',
+    ).allMatches(manifest).map((match) => match.group(1));
+
+    expect(permissions, {
+      'ACCESS_COARSE_LOCATION',
+      'ACCESS_FINE_LOCATION',
+      'INTERNET',
+    });
   });
 
   test('location is only ever used while the app is open', () {
