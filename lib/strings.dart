@@ -108,7 +108,7 @@ const setFromGpsInfo =
 const _gpsRough =
     'The result is rough, because GPS height can be off by tens of feet.';
 const gpsNotStarted = 'Needs 2 minutes over 10 ft of water';
-String gpsNotReady(String timeLeft) => 'About $timeLeft more on the water';
+String gpsNotReady(String timeLeft) => 'Scanning for GPS. ETA $timeLeft.';
 String gpsLevelOutOfRange(int feet) =>
     'GPS puts the level at $feet ft, which this lake cannot reach. The level '
     'was not changed.';

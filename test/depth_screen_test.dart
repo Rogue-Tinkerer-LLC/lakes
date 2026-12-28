@@ -623,14 +623,14 @@ void main() {
 
       await sitOnTheLake(tester, seconds: 85);
       expect(enabled(tester), isFalse);
-      expect(find.text('About 40 seconds more on the water'), findsOneWidget);
+      expect(find.text('Scanning for GPS. ETA 40 seconds.'), findsOneWidget);
     });
 
     testWidgets('fills the field with the GPS level', (tester) async {
       await show(tester);
       await sitOnTheLake(tester);
       expect(enabled(tester), isTrue);
-      expect(find.textContaining('more on the water'), findsNothing);
+      expect(find.textContaining('Scanning for GPS'), findsNothing);
       await tapText(tester, 'Set from GPS');
       await tester.pump();
 
