@@ -15,6 +15,7 @@ class HelpPage extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
           children: const [
             _Section(strings.helpLevelTitle),
+            _Entry(strings.helpAnchorTitle, strings.helpAnchor),
             _Entry(strings.helpGaugeTitle, strings.helpGauge),
             _Entry(strings.helpLookupTitle, strings.helpLookup),
             _Entry(strings.helpTypeTitle, strings.helpType),

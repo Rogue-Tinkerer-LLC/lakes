@@ -154,11 +154,17 @@ String stateLevel(String age) => 'State gauge, $age';
 
 // Help, along with the explanations above and below.
 const helpLevelTitle = 'Setting the water level';
+const helpAnchorTitle = 'The anchor button';
+const helpAnchor =
+    'Tap the anchor at the top right to see the depth and the water level, or '
+    'to enter a level. Tap it again, or tap the map, to go back. The anchor '
+    'flashes and shows a ! when the app has no water level.';
 const helpGaugeTitle = 'Lake gauge';
 const helpGauge =
     'The app looks up the level when you open it or return to it. It asks the '
-    'U.S. Geological Survey, with the State of Colorado as backup. The level '
-    'shows in fainter text in the empty water level field.';
+    'U.S. Geological Survey, with the State of Colorado as backup. Tap the '
+    'anchor to see the level. It is the fainter text in the empty water level '
+    'field.';
 const helpLookupTitle = 'If the lookup fails';
 const helpLookup =
     'The app uses the last gauge level for up to 7 days and shows its age. It '
@@ -173,7 +179,8 @@ const helpNoLevelTitle = 'Enter the water level';
 const helpNoLevel =
     'This message means the app has no level, so it cannot show a depth or '
     'the map. The About page links to the gauge pages, where you can find '
-    "today's level. Type it in the water level field.";
+    "today's level. Then tap the anchor at the top right, and type it in the "
+    'water level field.';
 const helpReadingsTitle = 'What the readings mean';
 const helpDepthTitle = 'Depth';
 const helpDepth =

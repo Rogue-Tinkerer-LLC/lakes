@@ -13,6 +13,7 @@ import 'fake_launcher.dart';
 
 /// The Help entries, in order.
 const entries = [
+  (strings.helpAnchorTitle, strings.helpAnchor),
   (strings.helpGaugeTitle, strings.helpGauge),
   (strings.helpLookupTitle, strings.helpLookup),
   (strings.helpTypeTitle, strings.helpType),
