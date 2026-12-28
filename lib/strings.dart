@@ -108,7 +108,8 @@ const underOneFoot = 'Under 1 ft';
 String feet(int feet) => '$feet ft';
 
 const shallowestLabel = 'Shallow';
-String shallowest(String depth, int radius) => '$depth within $radius ft';
+String shallowest(String depth, int radius) =>
+    '$depth within a $radius ft radius';
 const dry = 'Dry';
 const shallowestInfo =
     'The least depth the survey shows within the distance given. That distance '

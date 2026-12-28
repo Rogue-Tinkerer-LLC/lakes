@@ -150,7 +150,7 @@ void main() {
     await fixAt(tester, 0, accuracyM: 6, speedMps: 8.94, courseDeg: 274);
 
     expect(depth('21 ft'), findsOneWidget);
-    expectRow('Shallow', '11\u00a0ft within 20\u00a0ft');
+    expectRow('Shallow', '11\u00a0ft within a 20\u00a0ft radius');
     expect(find.textContaining('GPS accuracy is poor'), findsNothing);
     expect(find.widgetWithText(TextField, '4861.7'), findsOneWidget);
     expect(find.text('Entered 2 days ago'), findsOneWidget);
@@ -173,7 +173,7 @@ void main() {
     await fixAt(tester, 0, accuracyM: 6);
 
     expect(depth('9 ft'), findsOneWidget);
-    expectRow('Shallow', 'Dry within 20\u00a0ft');
+    expectRow('Shallow', 'Dry within a 20\u00a0ft radius');
   });
 
   // The search always counts the cell the boat is in.
@@ -185,7 +185,7 @@ void main() {
       await fixAt(tester, 0, accuracyM: accuracyM);
 
       expect(depth('21 ft'), findsOneWidget);
-      expectRow('Shallow', '21\u00a0ft within $feet\u00a0ft');
+      expectRow('Shallow', '21\u00a0ft within a $feet\u00a0ft radius');
     });
   }
 
@@ -196,11 +196,11 @@ void main() {
         'searched for the shallowest spot.';
 
     await fixAt(tester, 0, accuracyM: 30);
-    expect(find.textContaining('within 98\u00a0ft'), findsOneWidget);
+    expect(find.textContaining('within a 98\u00a0ft radius'), findsOneWidget);
     expect(find.textContaining('GPS accuracy is poor'), findsNothing);
 
     await fixAt(tester, 0, accuracyM: 60);
-    expect(find.textContaining('within 98\u00a0ft'), findsOneWidget);
+    expect(find.textContaining('within a 98\u00a0ft radius'), findsOneWidget);
     expect(find.text(warning), findsOneWidget);
   });
 

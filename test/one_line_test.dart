@@ -175,8 +175,11 @@ void main() {
     await show(tester, SavedLevel(4861.7, LevelSource.typed, set));
     compass.add(225);
     await fix(tester, speedMps: 0);
-    expect(find.text('0\u00a0ft within 98\u00a0ft'), findsNothing);
-    expect(find.text('Under 1\u00a0ft within 98\u00a0ft'), findsOneWidget);
+    expect(find.text('0\u00a0ft within a 98\u00a0ft radius'), findsNothing);
+    expect(
+      find.text('Under 1\u00a0ft within a 98\u00a0ft radius'),
+      findsOneWidget,
+    );
     expect(find.text('225° SW'), findsOneWidget);
     expectOneLineEach(tester);
 
