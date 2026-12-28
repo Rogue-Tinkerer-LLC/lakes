@@ -63,8 +63,9 @@ String steepBank(int spread) =>
 
 // The rest of the readings.
 String speed(int mph) => 'Speed: $mph mph';
-String gpsHeading(String heading) => 'Heading: $heading (GPS course)';
-String compassHeading(String heading) => 'Heading: $heading (compass)';
+String gpsHeading(String heading) => 'Heading: $heading (true, GPS course)';
+String compassHeading(String heading) =>
+    'Heading: $heading (magnetic, compass)';
 String gpsAccuracy(int feet) => 'GPS accuracy: $feet ft';
 String position(String lat, String lon) => 'Position: $lat, $lon';
 String floorHere(String feet) => 'Lake floor here: $feet ft elevation';

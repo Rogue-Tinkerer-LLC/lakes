@@ -107,7 +107,7 @@ void main() {
     expect(find.text('Shallowest within GPS accuracy: 11 ft'), findsOneWidget);
     expect(find.text('Level 4861.7 ft, typed 2 days ago'), findsOneWidget);
     expect(find.text('Speed: 20 mph'), findsOneWidget);
-    expect(find.text('Heading: 274° W (GPS course)'), findsOneWidget);
+    expect(find.text('Heading: 274° W (true, GPS course)'), findsOneWidget);
     expect(find.text('GPS accuracy: 20 ft'), findsOneWidget);
     expect(find.text('Position: 38.27000, -104.78000'), findsOneWidget);
     expect(find.text('Lake floor here: 4840.0 ft elevation'), findsOneWidget);
@@ -119,7 +119,7 @@ void main() {
     await tester.pump();
     await fixAt(tester, 0, speedMps: 0, courseDeg: 274);
 
-    expect(find.text('Heading: 45° NE (compass)'), findsOneWidget);
+    expect(find.text('Heading: 45° NE (magnetic, compass)'), findsOneWidget);
   });
 
   testWidgets('says why there is no fix', (tester) async {
