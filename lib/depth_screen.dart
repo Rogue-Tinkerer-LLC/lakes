@@ -318,11 +318,12 @@ class _DepthScreenState extends State<DepthScreen> {
               if (fix != null)
                 LabeledRow(
                   label: strings.positionLabel,
-                  child: _Value(
-                    strings.position(
-                      fix.lat.toStringAsFixed(5),
-                      fix.lon.toStringAsFixed(5),
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _Value(formatLatitude(fix.lat)),
+                      _Value(formatLongitude(fix.lon)),
+                    ],
                   ),
                 ),
               if (floorFt != null)

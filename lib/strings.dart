@@ -195,7 +195,6 @@ const accuracyInfo =
     'How close the phone thinks its position is. The boat can be farther off '
     'than this.';
 const positionLabel = 'Position';
-String position(String lat, String lon) => '$lat, $lon';
 const floorLabel = 'Lake floor here';
 const floorInfo =
     'The elevation of the lake floor at this spot, from the 2023 survey. The '

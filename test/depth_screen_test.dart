@@ -144,7 +144,8 @@ void main() {
     expectRow('Speed', '20 mph');
     expectRow('Heading', '274° W true (GPS)');
     expectRow('GPS accuracy', '20 ft');
-    expectRow('Position', '38.27000, -104.78000');
+    expectRow('Position', '38°16\'12.0"N');
+    expectRow('Position', '104°46\'48.0"W');
     expectRow('Lake floor here', '4840.0 ft');
   });
 
