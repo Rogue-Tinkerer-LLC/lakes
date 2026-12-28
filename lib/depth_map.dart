@@ -377,7 +377,7 @@ class _DepthMapState extends State<DepthMap>
     final tappedDepth = tapped == null || !size.contains(tappedAt!)
         ? null
         : switch (_depthAt(tapped, view, levelFt)) {
-            NoReading() => null,
+            NoReading() => strings.noData,
             final depth => describeDepth(depth, dry: strings.dry),
           };
     final bar = scaleBar(_floor, view, min(120, size.width / 3));

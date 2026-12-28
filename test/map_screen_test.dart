@@ -462,7 +462,7 @@ void main() {
       expect(find.text('Under 1 ft'), findsOneWidget);
     });
 
-    testWidgets('a tap says dry, and nothing off the survey', (tester) async {
+    testWidgets('a tap says dry, or that there is no data', (tester) async {
       await show(tester);
       await openPage(tester);
       await fixAt(tester, col: 100);
@@ -475,7 +475,13 @@ void main() {
       await tester.tapAt(onScreen(tester, 220, 290));
       await tester.pump();
       expect(find.text('Dry'), findsNothing);
-      expect(marksOf(tester).tapped, isNull);
+      expect(find.text('No data here'), findsOneWidget);
+      expect(marksOf(tester).tapped, isNotNull);
+
+      // Past the edge of the grid.
+      await tester.tapAt(onScreen(tester, 220, 310));
+      await tester.pump();
+      expect(find.text('No data here'), findsOneWidget);
     });
 
     testWidgets(
