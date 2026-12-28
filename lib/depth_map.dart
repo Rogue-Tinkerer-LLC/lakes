@@ -208,10 +208,10 @@ class _DepthMapState extends State<DepthMap>
     });
   }
 
-  void _onAllLifted(Size size) {
+  void _onAllLifted(Size size, {required bool canceled}) {
     setState(() {
       if (_dragged && !_pinched) _startRest(dragRest);
-      if (!_pinched && !_dragged) {
+      if (!_pinched && !_dragged && !canceled) {
         _tapped = _startView.toGrid(_startFocal, size);
       }
       _pinched = _dragged = false;
@@ -558,7 +558,8 @@ class _DepthMapState extends State<DepthMap>
                               _onScaleStart(details, size))
                           ..onUpdate = ((details) =>
                               _onScaleUpdate(details, size))
-                          ..onAllLifted = (() => _onAllLifted(size)),
+                          ..onAllLifted = ((canceled) =>
+                              _onAllLifted(size, canceled: canceled)),
                       ),
                 },
                 child: cells,
@@ -691,13 +692,22 @@ class _DepthMapState extends State<DepthMap>
 /// scroll. That leaves no room for a tap recognizer, so a touch that does not
 /// move is the tap.
 class _MapGestures extends ScaleGestureRecognizer {
-  /// Unlike [onEnd], comes once for a gesture of any number of fingers.
-  VoidCallback? onAllLifted;
+  /// Unlike [onEnd], comes once for a gesture of any number of fingers. True
+  /// when the phone took the last of them away, for a gesture of its own.
+  ValueChanged<bool>? onAllLifted;
+
+  bool _canceled = false;
+
+  @override
+  void handleEvent(PointerEvent event) {
+    _canceled = event is PointerCancelEvent;
+    super.handleEvent(event);
+  }
 
   @override
   void didStopTrackingLastPointer(int pointer) {
     super.didStopTrackingLastPointer(pointer);
-    onAllLifted?.call();
+    onAllLifted?.call(_canceled);
   }
 
   @override

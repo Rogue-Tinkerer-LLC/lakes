@@ -780,6 +780,38 @@ void main() {
       expect(find.text('Under 1 ft'), findsOneWidget);
     });
 
+    testWidgets('a touch that the phone takes away is no tap', (tester) async {
+      await show(tester);
+      await fixAt(tester);
+      await openPage(tester);
+      final label = find.byWidgetPredicate(
+        (widget) => widget is Semantics && widget.properties.liveRegion == true,
+      );
+      final center = tester.getCenter(cells);
+      Future<void> cancel(Offset at, Offset move) async {
+        final finger = await tester.startGesture(at);
+        await finger.moveBy(move);
+        await finger.cancel();
+        await tester.pump();
+      }
+
+      for (final move in const [Offset.zero, Offset(-8, 0), Offset(60, 0)]) {
+        await cancel(center + const Offset(40, 60), move);
+        expect(marksOf(tester).tapped, isNull, reason: '$move');
+        expect(label, findsNothing, reason: '$move');
+      }
+      await settle(tester);
+
+      await tester.tapAt(center + const Offset(-60, 60));
+      await tester.pump();
+      final tapped = marksOf(tester).tapped;
+      expect(tapped, isNotNull);
+      expect(label, findsOneWidget);
+      // Nor does it take the place of a real one.
+      await cancel(center + const Offset(40, 60), const Offset(-8, 0));
+      expect(marksOf(tester).tapped, tapped);
+    });
+
     testWidgets('a tap says dry, or that there is no data', (tester) async {
       await show(tester);
       await openPage(tester);
