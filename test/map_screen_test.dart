@@ -1647,6 +1647,7 @@ void main() {
     await show(tester);
     await fixAt(tester);
     final image = cellsOf(tester).picture?.image;
+    expect(image, isNotNull);
     compass.add(100);
     now = now.add(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
