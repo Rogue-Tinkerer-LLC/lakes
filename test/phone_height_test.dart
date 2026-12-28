@@ -45,8 +45,8 @@ void main() {
 
       expect(
         find.text(
-          'Entering less than the real height makes the depth read too deep. '
-          'Changing this does not change a level already set from GPS.',
+          'If this number is too low, the depth reads too deep. '
+          'It does not change a level you already set from GPS.',
         ),
         findsOneWidget,
       );
