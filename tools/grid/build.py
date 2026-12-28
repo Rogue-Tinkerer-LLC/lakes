@@ -65,6 +65,15 @@ HIGHEST_FLOOR_FT = 4900.0
 BASE_FT = 4700.0
 STEP_FT = 0.1
 
+# How far magnetic north is east of true north at 38.27 N, 104.78 W on this date, by
+# the World Magnetic Model WMM2025. It changes by -0.08 degrees a year, and the model
+# is good through 2029. Worked out from the coefficients NOAA publishes at
+# https://www.ncei.noaa.gov/products/world-magnetic-model/wmm-coefficients
+# To update it, choose the WMM model in NOAA's calculator:
+# https://www.ngdc.noaa.gov/geomag/calculators/magcalc.shtml#declination
+MAGNETIC_DECLINATION_DEG = 7.24
+MAGNETIC_DECLINATION_DATE = "2026-12-27"
+
 
 def download(url, path, sha256):
     if path.exists():
@@ -199,6 +208,8 @@ def make_asset(floor_ft, west_ft, north_ft):
             "per_deg_lat": -0.440,
         },
         "msl_to_datum_ft": -0.6,
+        "magnetic_declination_deg": MAGNETIC_DECLINATION_DEG,
+        "magnetic_declination_date": MAGNETIC_DECLINATION_DATE,
     }
     return header, lakegrid.encode_floor(floor_ft, BASE_FT, STEP_FT)
 

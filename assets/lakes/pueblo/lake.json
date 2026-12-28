@@ -52,5 +52,7 @@
     "per_deg_lon": 14.551,
     "per_deg_lat": -0.44
   },
-  "msl_to_datum_ft": -0.6
+  "msl_to_datum_ft": -0.6,
+  "magnetic_declination_deg": 7.24,
+  "magnetic_declination_date": "2026-12-27"
 }

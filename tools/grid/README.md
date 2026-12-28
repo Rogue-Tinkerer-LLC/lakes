@@ -96,6 +96,8 @@ Its tables are `row_runs` = 0, 2, 3, `run_col` = 1, 4, 0, `run_values` = 0, 2, 3
 | `level_ft.max` | Design elevation of the spillway crest |
 | `ellipsoid_to_datum_ft` | Converts a GPS height to the vertical datum, see below |
 | `msl_to_datum_ft` | Feet to add to a mean sea level altitude reported by a phone |
+| `magnetic_declination_deg` | Degrees that magnetic north is east of true north at the lake |
+| `magnetic_declination_date` | The day that declination is for |
 
 To convert a height above the WGS84 ellipsoid, in meters, to feet in the vertical datum:
 

@@ -51,6 +51,7 @@ String lakeJson({int rows = 1, int cols = 1, int format = 3}) => jsonEncode({
     },
   },
   'level_ft': {'min': 4751.7, 'max': 4898.7},
+  'magnetic_declination_deg': 7.24,
 });
 
 /// The grid file for these raw values, where null is no data.

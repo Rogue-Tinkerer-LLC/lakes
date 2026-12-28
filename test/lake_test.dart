@@ -20,6 +20,14 @@ void main() {
       expect(lake.maxLevelFt, 4898.7);
     });
 
+    test('reads how far east magnetic north is', () {
+      final lake = lakeOf([
+        [0],
+      ]);
+
+      expect(lake.declinationDeg, 7.24);
+    });
+
     test('names the grid file', () {
       expect(Lake.gridFile(lakeJson()), 'floor.gz');
     });

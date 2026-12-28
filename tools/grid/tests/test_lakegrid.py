@@ -165,12 +165,22 @@ def test_bundled_header(bundled):
         "level_ft",
         "ellipsoid_to_datum_ft",
         "msl_to_datum_ft",
+        "magnetic_declination_deg",
+        "magnetic_declination_date",
     ]
     assert header["format"] == 3
     assert header["id"] == "pueblo"
     grid = header["grid"]
     assert grid["cell_ft"] == 5.0
     assert (grid["base_ft"], grid["step_ft"]) == (4700.0, 0.1)
+
+
+def test_declination_is_written_and_bundled(bundled):
+    written, _ = build.make_asset(np.array([[4800.0]]), 0.0, 0.0)
+
+    for header in (written, bundled[0]):
+        assert header["magnetic_declination_deg"] == 7.24  # east is positive
+        assert header["magnetic_declination_date"] == "2026-12-27"
 
 
 def test_bundled_grid_agrees_with_its_header(bundled):

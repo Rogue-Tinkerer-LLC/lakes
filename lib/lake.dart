@@ -14,6 +14,7 @@ class Lake {
     required this.sourceUrl,
     required this.minLevelFt,
     required this.maxLevelFt,
+    required this.declinationDeg,
     required this.floor,
   });
 
@@ -34,6 +35,7 @@ class Lake {
       sourceUrl: source['url'] as String,
       minLevelFt: (level['min'] as num).toDouble(),
       maxLevelFt: (level['max'] as num).toDouble(),
+      declinationDeg: (lake['magnetic_declination_deg'] as num).toDouble(),
       floor: FloorGrid.decode(
         lake['grid'] as Map<String, Object?>,
         gzippedGrid,
@@ -55,6 +57,9 @@ class Lake {
   final String sourceUrl;
   final double minLevelFt;
   final double maxLevelFt;
+
+  /// How far magnetic north is east of true north.
+  final double declinationDeg;
   final FloorGrid floor;
 }
 
