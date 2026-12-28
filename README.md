@@ -1,0 +1,74 @@
+# Lake Pueblo Depth Map
+
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+[![Dart ^3.14.4](https://img.shields.io/badge/Dart-%5E3.14.4-blue?logo=dart)](https://dart.dev)
+
+Lake Pueblo is a depth map of Pueblo Reservoir, Colorado, for Android and iPhone. It is for reference
+only. It shows estimated depths, worked out from a 2023 survey of the lake floor and the lake's water
+level.
+
+**Estimate only. Not for navigation.** Nothing in the app measures the water. We make no claim about
+how accurate any depth is, or that any water is safe.
+
+Not affiliated with Lake Pueblo State Park, Colorado Parks and Wildlife, the State of Colorado, the
+Bureau of Reclamation, or the U.S. Geological Survey.
+
+## What it shows
+
+- The estimated depth at your phone's position, and the least depth the survey shows nearby
+- A map of the lake in shades of blue, where darker is deeper. Pinch to zoom, drag to move, and tap a
+  place to see its estimated depth
+- Your boat on the map, as an arrow that shows your heading
+- Your speed and position
+
+The water level comes from the lake gauge, or you can type one in. The map is stored in the app, so it
+needs no signal once it has a level. A level is used for up to 7 days.
+
+## Privacy
+
+There are no accounts, no ads, and no tracking, and your position never leaves your phone. The app's
+only use of the network is to look up the lake level. The full [privacy policy](assets/legal/privacy.md)
+and [terms of service](assets/legal/terms.md) are in the app too.
+
+## Data sources
+
+- **Lake floor:** Bureau of Reclamation,
+  [Pueblo Reservoir (Colorado) Sedimentation Survey Geospatial Data 2023](https://data.usbr.gov/catalog/4596/item/133939).
+  CC0 1.0. Reclamation provides the data "as is" and is not responsible for any mistake made in
+  preparing it.
+- **Water level:** [gauge 07099350](https://waterdata.usgs.gov/monitoring-location/USGS-07099350/).
+  Credit: U.S. Geological Survey. Recent readings are provisional and may be revised.
+- **Backup water level:** Colorado Division of Water Resources,
+  [station PUERESCO](https://dwr.state.co.us/Tools/Stations/PUERESCO), from U.S. Geological Survey
+  gauge 07099350. The state's disclaimer is in the [terms of service](assets/legal/terms.md).
+
+## Building from source
+
+You need [Flutter](https://docs.flutter.dev/get-started/install) with Dart 3.14.4 or later. Flutter
+3.50.4 is known to work.
+
+```
+flutter pub get
+flutter test
+flutter run
+```
+
+To try a debug build away from the lake, give it a position:
+
+```
+flutter run --dart-define=FAKE_FIX=38.2700,-104.7800
+```
+
+The survey grid is already in `assets/lakes/pueblo/`. The tool in `tools/grid` rebuilds it from
+Reclamation's data. See [its README](tools/grid/README.md).
+
+## Support
+
+Please ask questions, report problems, and suggest changes on the
+[issues page](https://github.com/Rogue-Tinkerer-LLC/pueblo/issues).
+
+## License
+
+Copyright 2026 Rogue Tinkerer LLC
+
+Licensed under the [Apache License, Version 2.0](LICENSE).
