@@ -605,27 +605,51 @@ class _DepthMapState extends State<DepthMap>
             left: 8,
             bottom: 8,
             child: IgnorePointer(
-              child: MapPlate(
-                child: Column(
-                  children: [
-                    Text(
-                      strings.feet(bar.feet),
-                      style: const TextStyle(fontSize: 13),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 6,
+                children: [
+                  // The top of the map is for the depth here, which can take
+                  // all of its width.
+                  Semantics(
+                    label: strings.northUp,
+                    child: const CustomPaint(
+                      size: RosePainter.size,
+                      painter: RosePainter(),
                     ),
-                    Container(
-                      key: const ValueKey('scale bar'),
-                      width: bar.px,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        border: Border(
-                          left: BorderSide(color: colors.onSurface, width: 2),
-                          right: BorderSide(color: colors.onSurface, width: 2),
-                          bottom: BorderSide(color: colors.onSurface, width: 2),
+                  ),
+                  MapPlate(
+                    child: Column(
+                      children: [
+                        Text(
+                          strings.feet(bar.feet),
+                          style: const TextStyle(fontSize: 13),
                         ),
-                      ),
+                        Container(
+                          key: const ValueKey('scale bar'),
+                          width: bar.px,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            border: Border(
+                              left: BorderSide(
+                                color: colors.onSurface,
+                                width: 2,
+                              ),
+                              right: BorderSide(
+                                color: colors.onSurface,
+                                width: 2,
+                              ),
+                              bottom: BorderSide(
+                                color: colors.onSurface,
+                                width: 2,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -778,6 +802,52 @@ class CellsPainter extends CustomPainter {
       old.edges != edges ||
       old.view.center != view.center ||
       old.view.exactZoom != view.exactZoom;
+}
+
+/// A star with a longer point to the top of the map, under an N. The map does
+/// not turn, so neither does this. The grid's up is less than half a degree
+/// from true north, which would not show.
+class RosePainter extends CustomPainter {
+  const RosePainter();
+
+  static const size = Size(32, 46);
+
+  static const _center = Offset(16, 30);
+
+  /// North, and then clockwise.
+  static const _points = [18.0, 12.0, 12.0, 12.0];
+  static const _waist = 4.5;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final star = Path()
+      ..addPolygon([
+        for (final (i, length) in _points.indexed) ...[
+          _center + Offset.fromDirection((i - 1) * pi / 2, length),
+          _center + Offset.fromDirection((i - 0.5) * pi / 2, _waist),
+        ],
+      ], true);
+    // Not text, whose size and place depend on the font.
+    const letter = [Offset(12, 9), Offset(12, 0), Offset(20, 9), Offset(20, 0)];
+    Paint stroke(Color color, double width) => Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round;
+    canvas
+      ..drawPath(star, stroke(MapColors.markEdge, 3))
+      ..drawPoints(
+        ui.PointMode.polygon,
+        letter,
+        stroke(MapColors.markEdge, 5.5),
+      )
+      ..drawPath(star, Paint()..color = MapColors.mark)
+      ..drawPoints(ui.PointMode.polygon, letter, stroke(MapColors.mark, 2.5));
+  }
+
+  @override
+  bool shouldRepaint(RosePainter old) => false;
 }
 
 const _speedStyle = TextStyle(fontSize: 18, fontWeight: FontWeight.bold);

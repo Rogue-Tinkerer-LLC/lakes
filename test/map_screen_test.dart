@@ -133,6 +133,26 @@ void main() {
     return {?backdrop, ?picture, ...edges};
   }
 
+  final rose = find.byWidgetPredicate(
+    (widget) => widget is CustomPaint && widget.painter is RosePainter,
+  );
+
+  /// With nothing in the way of it, and in the map's lower left.
+  void expectRose(WidgetTester tester) {
+    final at = tester.getRect(rose);
+    final map = tester.getRect(cells);
+    expect(map.expandToInclude(at), map);
+    expect(at.center.dx, lessThan(map.center.dx - MarksPainter.boatRadius));
+    for (final other in [
+      ...find.byType(MapPlate).evaluate(),
+      ...find.byTooltip(strings.recenter).evaluate(),
+    ]) {
+      final box = other.renderObject! as RenderBox;
+      final rect = box.localToGlobal(Offset.zero) & box.size;
+      expect(rect.overlaps(at), isFalse, reason: '$rect and $at');
+    }
+  }
+
   MarksPainter marksOf(WidgetTester tester) => tester
       .widgetList<CustomPaint>(find.byType(CustomPaint))
       .map((paint) => paint.painter)
@@ -707,6 +727,36 @@ void main() {
     });
   });
 
+  for (final (name, theme) in [('light', lightTheme), ('dark', darkTheme)]) {
+    testWidgets('a rose points up on both maps in the $name theme', (
+      tester,
+    ) async {
+      await show(tester, theme: theme);
+      for (final page in [false, true]) {
+        if (page) await openPage(tester);
+        // On gray, and on water.
+        for (final col in [20.0, 240.0]) {
+          await fixAt(tester, col: col);
+          expectRose(tester);
+          expect(
+            find.bySemanticsLabel('North is up'),
+            page ? findsOneWidget : findsNothing,
+          );
+          final pixel = await pixels(tester);
+          final at = tester.getRect(rose);
+          Color from(double x, double y) =>
+              pixel(at.topLeft + Offset(16 + x, 30 + y));
+          // Longer to the north than to the other three sides.
+          expect(from(0, 0), MapColors.mark);
+          expect(from(0, -13), MapColors.mark);
+          for (final (x, y) in [(13.0, 0.0), (0.0, 13.0), (-14.0, 0.0)]) {
+            expect(from(x, y), isNot(MapColors.mark), reason: '$x, $y');
+          }
+        }
+      }
+    });
+  }
+
   group('the speed under the boat', () {
     double mps(double mph) => mph / mphPerMps;
     String? speed(WidgetTester tester) => marksOf(tester).speed;
@@ -1140,6 +1190,7 @@ void main() {
         await tester.ensureVisible(find.byType(DepthMap, skipOffstage: false));
         await settle(tester);
         check('main, at the map');
+        expectRose(tester);
         expect(tester.getSize(cells).height, greaterThan(100));
 
         for (var second = 0; second <= 5; second++) {
@@ -1154,6 +1205,11 @@ void main() {
 
         await openPage(tester);
         check('page');
+        expectRose(tester);
+        await fixAt(tester, accuracyM: 60);
+        check('page, poor accuracy');
+        expectRose(tester);
+        await fixAt(tester);
         final readout = tester.getRect(
           find.ancestor(of: find.text('5 ft'), matching: find.byType(MapPlate)),
         );

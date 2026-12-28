@@ -128,6 +128,7 @@ String wideAccuracy(int accuracy, int radius) =>
 /// be in the grid.
 const noData = 'No data here';
 const recenter = 'Center on the boat';
+const northUp = 'North is up';
 const openMap = 'Open the map';
 
 // Setting the level.
