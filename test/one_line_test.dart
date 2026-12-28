@@ -104,7 +104,7 @@ void main() {
       );
       rows++;
     }
-    expect(rows, greaterThan(5));
+    expect(rows, greaterThan(4));
   }
 
   /// The right edge of the words themselves, not of the box that holds them.
@@ -177,24 +177,20 @@ void main() {
     }
   }
 
-  for (final source in [LevelSource.typed, LevelSource.detected]) {
-    testWidgets('rows fit one line with a ${source.name} level', (
-      tester,
-    ) async {
-      now = noon;
-      await show(tester, SavedLevel(4861.7, source, set));
-      compass.add(225);
-      await fix(tester, speedMps: 0);
-      expect(find.text('0 ft within 98 ft'), findsNothing);
-      expect(find.text('Under 1 ft within 98 ft'), findsOneWidget);
-      expect(find.text('225° SW (magnetic)'), findsOneWidget);
-      expectOneLineEach(tester);
+  testWidgets('rows fit one line with an entered level', (tester) async {
+    now = noon;
+    await show(tester, SavedLevel(4861.7, LevelSource.typed, set));
+    compass.add(225);
+    await fix(tester, speedMps: 0);
+    expect(find.text('0 ft within 98 ft'), findsNothing);
+    expect(find.text('Under 1 ft within 98 ft'), findsOneWidget);
+    expect(find.text('225° SW (magnetic)'), findsOneWidget);
+    expectOneLineEach(tester);
 
-      await fix(tester, speedMps: 30);
-      expect(find.text('225° SW'), findsOneWidget);
-      expectOneLineEach(tester);
-    });
-  }
+    await fix(tester, speedMps: 30);
+    expect(find.text('225° SW'), findsOneWidget);
+    expectOneLineEach(tester);
+  });
 
   testWidgets('rows fit one line with no level', (tester) async {
     now = noon;

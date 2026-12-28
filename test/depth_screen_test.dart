@@ -100,14 +100,6 @@ void main() {
     await tester.pump();
   }
 
-  Future<void> tapText(WidgetTester tester, String text) async {
-    // A focused field scrolls itself into view, which must finish first.
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text(text));
-    await tester.pump();
-    await tester.tap(find.text(text));
-  }
-
   Future<void> openFromMenu(WidgetTester tester, String title) async {
     await tester.tap(find.byTooltip('Open navigation menu'));
     await tester.pumpAndSettle();
@@ -405,7 +397,7 @@ void main() {
     testWidgets('leaves a level alone when nothing was typed', (tester) async {
       await show(
         tester,
-        savedLevel: SavedLevel(4859.7, LevelSource.detected, noon),
+        savedLevel: SavedLevel(4859.7, LevelSource.typed, noon),
       );
       now = noon.add(const Duration(days: 2));
       await tester.tap(levelField);
@@ -415,7 +407,7 @@ void main() {
       // The next tick shows the new age.
       await tester.pump(const Duration(seconds: 1));
 
-      expect(find.text("Set at the water's edge 2 days ago"), findsOneWidget);
+      expect(find.text('Entered 2 days ago'), findsOneWidget);
       expect(stored, isEmpty);
     });
 
@@ -449,17 +441,6 @@ void main() {
       expect(find.text(range), findsNothing);
       expect(find.text('Rough, using the GPS level'), findsOneWidget);
       expect(stored, [null]);
-    });
-
-    testWidgets('gives way to a Set button', (tester) async {
-      await show(tester);
-      await fixAt(tester, 2);
-      await tester.enterText(levelField, '4870');
-      await tapText(tester, "Set at water's edge");
-      await tester.pump(typingPause);
-
-      expect(find.widgetWithText(TextField, '4860.0'), findsOneWidget);
-      expect(stored.last!.source, LevelSource.detected);
     });
   });
 
@@ -541,105 +522,6 @@ void main() {
     });
   });
 
-  group("Set at water's edge", () {
-    Future<void> detect(WidgetTester tester) async {
-      await tapText(tester, "Set at water's edge");
-      await tester.pump();
-    }
-
-    testWidgets('warns that standing uphill reads too deep', (tester) async {
-      await show(tester);
-      final icon = find.byTooltip("Explain Set at water's edge");
-      await tester.ensureVisible(icon);
-      await tester.pumpAndSettle();
-      await tester.tap(icon);
-      await tester.pumpAndSettle();
-
-      expect(
-        find.text(
-          'Stand where the water meets the land, then press the button. The '
-          'level is set to the height of the ground there. Standing uphill '
-          'from the water makes the depth read too deep.',
-        ),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('fills the field with the ground here', (tester) async {
-      await show(tester);
-      await fixAt(tester, 2);
-      await detect(tester);
-
-      expect(find.text('4860.0'), findsOneWidget);
-      expect(find.text("Set at the water's edge just now"), findsOneWidget);
-      expect(stored.single!.source, LevelSource.detected);
-    });
-
-    testWidgets('warns about a steep bank and still fills it', (tester) async {
-      await show(tester);
-      await fixAt(tester, 1, accuracyM: 6);
-      await detect(tester);
-
-      expect(find.text('4850.0'), findsOneWidget);
-      expect(
-        find.text(
-          'The bank is steep here, so this level could be off by 20 ft or '
-          'more. Try again on a gentler spot.',
-        ),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('says why it cannot', (tester) async {
-      await show(tester);
-      await detect(tester);
-      expect(find.text(strings.detectNeedsGps), findsOneWidget);
-
-      await fixAt(tester, 4);
-      await detect(tester);
-      expect(find.text(strings.detectOffGrid), findsOneWidget);
-
-      await fixAt(tester, 3);
-      await detect(tester);
-      expect(find.text(strings.detectTooHigh), findsOneWidget);
-
-      expect(stored, isEmpty);
-    });
-
-    testWidgets('refuses over water', (tester) async {
-      await show(tester);
-      await sitOnTheLake(tester);
-      await detect(tester);
-
-      expect(find.text(strings.overWater), findsOneWidget);
-      expect(stored, isEmpty);
-    });
-
-    testWidgets('works after waiting on higher ground', (tester) async {
-      await show(tester);
-      for (var second = 0; second <= 60; second++) {
-        now = noon.add(Duration(seconds: second));
-        // 4903 ft, so 3 ft above the ground there.
-        await fixAt(tester, 3, height: const Height.meanSeaLevel(1494.6));
-      }
-      expectRow('GPS level', 'None yet');
-      await fixAt(tester, 2);
-      await detect(tester);
-
-      expect(stored.single!.feet, closeTo(4860, 0.001));
-    });
-
-    testWidgets('still works on shore with a GPS level', (tester) async {
-      await show(tester);
-      await sitOnTheLake(tester);
-      await fixAt(tester, 2);
-      await detect(tester);
-
-      expect(find.text(strings.overWater), findsNothing);
-      expect(stored.single!.feet, closeTo(4860, 0.001));
-    });
-  });
-
   group('with no level', () {
     const waiting = 'GPS lock requires 1 minute over open water.';
     const scanning = 'Scanning for GPS. ETA 40 seconds.';
@@ -681,16 +563,6 @@ void main() {
       expectDepth('30 ft');
     });
 
-    testWidgets("gives way to a level at the water's edge", (tester) async {
-      await show(tester);
-      await fixAt(tester, 2);
-      expectAwaiting(waiting);
-      await tapText(tester, "Set at water's edge");
-      await tester.pump();
-
-      expectDepth('Dry or very shallow');
-    });
-
     testWidgets('reads out the wait with its reason', (tester) async {
       final semantics = tester.ensureSemantics();
       await show(tester);
@@ -706,8 +578,6 @@ void main() {
 
   group('the lake gauge', () {
     final read = SavedLevel(4861.74, LevelSource.usgs, noon);
-    final button = find.widgetWithText(OutlinedButton, "Set at water's edge");
-    final edgeIcon = find.byTooltip("Explain Set at water's edge");
 
     String hint(WidgetTester tester) =>
         tester.widget<TextField>(levelField).decoration!.hintText!;
@@ -750,22 +620,20 @@ void main() {
       expect(hint(tester), level);
       expect(find.text(level), findsOneWidget);
       expect(tester.widget<TextField>(levelField).controller!.text, isEmpty);
-      expect(button, findsNothing);
-      expect(edgeIcon, findsNothing);
       expect(find.textContaining(' gauge, '), findsNothing);
     }
 
-    void expectWholeInterface(WidgetTester tester, String line) {
-      expect(button, findsOneWidget);
-      expect(edgeIcon, findsOneWidget);
-      expect(find.text(line), findsOneWidget);
+    void expectTheRowAndLine(WidgetTester tester, String line) {
+      expect(betweenTheRules(tester), [
+        tester.widget(row('Water level')),
+        tester.widget(find.text(line)),
+      ]);
     }
 
     testWidgets('leaves one row between the rules', (tester) async {
       await show(tester);
       await fixAt(tester, 0);
-      expect(betweenTheRules(tester), hasLength(greaterThan(1)));
-      expectWholeInterface(tester, 'No level in use');
+      expectTheRowAndLine(tester, 'No level in use');
       expect(hint(tester), 'No GPS level');
       expect(find.text('Awaiting calibration.'), findsOneWidget);
 
@@ -801,6 +669,15 @@ void main() {
       expect(tester.getTopLeft(row('GPS level')), before);
     });
 
+    testWidgets('a failure moves the rows by its line alone', (tester) async {
+      await show(tester, savedGaugeLevel: read);
+      final before = tester.getTopLeft(row('GPS level')).dy;
+      await answer(tester, null);
+
+      final line = tester.getSize(find.text('USGS gauge, just now')).height;
+      expect(tester.getTopLeft(row('GPS level')).dy, before + line);
+    });
+
     for (final (age, line) in [
       (Duration.zero, 'USGS gauge, just now'),
       (const Duration(minutes: 40), 'USGS gauge, 40 minutes ago'),
@@ -816,7 +693,7 @@ void main() {
         await fixAt(tester, 0);
         await answer(tester, null);
 
-        expectWholeInterface(tester, line);
+        expectTheRowAndLine(tester, line);
         expect(hint(tester), '4861.7');
         expect(depth('21 ft'), findsOneWidget);
         expect(storedGauge, isEmpty);
@@ -831,7 +708,7 @@ void main() {
       );
       await answer(tester, null);
 
-      expectWholeInterface(tester, 'State gauge, 3 hours ago');
+      expectTheRowAndLine(tester, 'State gauge, 3 hours ago');
     });
 
     testWidgets('a failure with nothing saved changes nothing', (tester) async {
@@ -839,7 +716,7 @@ void main() {
       await fixAt(tester, 0);
       await answer(tester, null);
 
-      expectWholeInterface(tester, 'No level in use');
+      expectTheRowAndLine(tester, 'No level in use');
       expect(hint(tester), 'No GPS level');
       expect(find.text('Awaiting calibration.'), findsOneWidget);
       expect(storedGauge, isEmpty);
@@ -850,7 +727,7 @@ void main() {
       await show(tester, savedGaugeLevel: read);
       await fixAt(tester, 0);
 
-      expectWholeInterface(tester, 'No level in use');
+      expectTheRowAndLine(tester, 'No level in use');
       expect(hint(tester), 'No GPS level');
       expect(find.text('Awaiting calibration.'), findsOneWidget);
     });
@@ -864,7 +741,7 @@ void main() {
 
       now = now.add(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));
-      expectWholeInterface(tester, 'No level in use');
+      expectTheRowAndLine(tester, 'No level in use');
       expect(hint(tester), 'No GPS level');
       expect(lookups, hasLength(1));
     });
@@ -891,7 +768,6 @@ void main() {
       expect(find.widgetWithText(TextField, '4850.5'), findsOneWidget);
       expect(find.text('Entered 2 days ago'), findsOneWidget);
       expect(depth('10 ft'), findsOneWidget);
-      expect(button, findsNothing);
 
       await tester.tap(find.byTooltip('Clear the water level'));
       await tester.pump();
@@ -934,16 +810,6 @@ void main() {
       expect(stored.single!.feet, 4870);
     });
 
-    testWidgets('clears a note about the button', (tester) async {
-      await show(tester);
-      await tapText(tester, "Set at water's edge");
-      await tester.pump();
-      expect(find.text(strings.detectNeedsGps), findsOneWidget);
-
-      await answer(tester, read);
-      expectOnlyTheRow(tester, '4861.7');
-    });
-
     testWidgets('is asked again on return, after 5 minutes', (tester) async {
       await show(tester);
       expect(lookups, hasLength(1));
@@ -956,7 +822,7 @@ void main() {
       now = noon.add(const Duration(minutes: 5));
       await comeBack(tester);
       expect(lookups, hasLength(2));
-      expectWholeInterface(tester, 'No level in use');
+      expectTheRowAndLine(tester, 'No level in use');
       await answer(tester, read);
       expectOnlyTheRow(tester, '4861.7');
 
@@ -982,7 +848,7 @@ void main() {
       expectOnlyTheRow(tester, '4861.7');
 
       await answer(tester, null);
-      expectWholeInterface(tester, 'USGS gauge, 3 hours ago');
+      expectTheRowAndLine(tester, 'USGS gauge, 3 hours ago');
       expect(hint(tester), '4861.7');
     });
 
@@ -995,12 +861,12 @@ void main() {
     });
   });
 
-  testWidgets('has no button that saves the GPS level', (tester) async {
+  testWidgets('has no button that sets a level', (tester) async {
     await show(tester);
     await sitOnTheLake(tester);
 
     expect(find.textContaining('Set from GPS'), findsNothing);
-    expect(find.byType(OutlinedButton), findsOneWidget);
+    expect(find.byType(OutlinedButton), findsNothing);
   });
 
   testWidgets('says the level is too low for a fast boat', (tester) async {
@@ -1087,7 +953,6 @@ void main() {
       for (final label in [
         strings.shallowestLabel,
         strings.levelLabel,
-        strings.setAtEdge,
         strings.headingLabel,
         strings.accuracyLabel,
         strings.gpsLevelLabel,
@@ -1170,7 +1035,6 @@ void main() {
     final infos = {
       strings.shallowestLabel: strings.shallowestInfo,
       strings.levelLabel: strings.levelInfo,
-      strings.setAtEdge: strings.edgeInfo,
       strings.headingLabel: strings.headingInfo,
       strings.accuracyLabel: strings.accuracyInfo,
       strings.gpsLevelLabel: strings.gpsLevelInfo,

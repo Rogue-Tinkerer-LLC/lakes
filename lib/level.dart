@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'height.dart';
-import 'lake.dart';
 
 const feetPerMile = 5280;
 const mphPerMps = feetPerMetre * 3600 / feetPerMile;
@@ -11,8 +10,6 @@ const mphPerMps = feetPerMetre * 3600 / feetPerMile;
 // water.
 const maxLevelAge = Duration(days: 7);
 const maxNearbyRadiusM = 30.0;
-const steepBankFt = 2.0;
-const overWaterFt = 15.0;
 const afloatMph = 10.0;
 const afloatMinDepthFt = 2.0;
 const afloatHold = Duration(seconds: 5);
@@ -50,9 +47,6 @@ class Fix {
 /// How a level was set. Saved levels store these names, so they cannot change.
 enum LevelSource {
   typed,
-
-  /// Set at the water's edge.
-  detected,
 
   /// The gauge, from the U.S. Geological Survey.
   usgs,
@@ -167,22 +161,6 @@ Depth? depthOver(double? floorFt, double? levelFt) {
   if (depthFt <= 0) return const DryOrVeryShallow();
   return DepthFeet(depthFt.floor());
 }
-
-/// The water level at the water's edge, which is the elevation of the ground
-/// there, and how much that ground varies within the GPS accuracy.
-typedef DetectedLevel = ({double feet, double spreadFt});
-
-DetectedLevel? detectLevel(FloorGrid floor, Fix fix) {
-  final here = floor.floorFt(fix.lat, fix.lon);
-  final range = floor.floorRangeFt(fix.lat, fix.lon, fix.nearbyRadiusM);
-  if (here == null || range == null) return null;
-  return (feet: here, spreadFt: range.max - range.min);
-}
-
-/// Whether the ground here is too far under the GPS level to be the water's
-/// edge.
-bool looksOverWater(double groundFt, LevelEstimate? estimate) =>
-    estimate != null && estimate.feet - groundFt > overWaterFt;
 
 /// Follows how long a boat that must be afloat has been over ground that reads
 /// as too shallow. Give it the previous result with each fix; null means it is

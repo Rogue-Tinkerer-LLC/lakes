@@ -124,38 +124,19 @@ const levelInfo =
     "Survey's gauge and shows it in fainter text. The State of Colorado is the "
     'backup. A level you enter replaces it and is used for 7 days.\n\n'
     'With no connection, the app uses the last gauge level for up to 7 days '
-    "and shows its age. If it has none, type today's level, or use the "
-    '$setAtEdge button. You can also leave the field blank to use the rough '
-    'GPS level, marked ~. That takes 1 minute over water at least 10 ft deep. '
-    'Until then the app shows "Awaiting calibration" instead of a depth.';
+    "and shows its age. If it has none, type today's level, or leave the field "
+    'blank to use the rough GPS level, marked ~. That takes 1 minute over '
+    'water at least 10 ft deep. Until then the app shows "Awaiting '
+    'calibration" instead of a depth.';
 const noGpsLevel = 'No GPS level';
 const ft = 'ft';
 const clearLevel = 'Clear the water level';
-const setAtEdge = "Set at water's edge";
-const edgeInfo =
-    'Stand where the water meets the land, then press the button. The level '
-    'is set to the height of the ground there. Standing uphill from the water '
-    'makes the depth read too deep.';
 const gpsNotStarted = 'GPS lock requires 1 minute over open water.';
 String gpsNotReady(String timeLeft) => 'Scanning for GPS. ETA $timeLeft.';
 String levelOutOfRange(String min, String max) => 'Enter $min to $max ft.';
-const detectNeedsGps = 'No good GPS position yet. Try again in a moment.';
-const detectOffGrid =
-    'The survey does not cover this spot. This button only works standing at '
-    "the water's edge.";
-const detectTooHigh =
-    'This spot is above the full lake. This button only works standing at the '
-    "water's edge.";
-const overWater =
-    'The phone looks to be over water. This button only works standing at the '
-    "water's edge. The level was not changed.";
-String steepBank(int spread) =>
-    'The bank is steep here, so this level could be off by $spread ft '
-    'or more. Try again on a gentler spot.';
 
 // Where the level in use came from.
 String typedLevel(String age) => 'Entered $age';
-String detectedLevel(String age) => "Set at the water's edge $age";
 String usgsLevel(String age) => 'USGS gauge, $age';
 String stateLevel(String age) => 'State gauge, $age';
 const liveGpsLevel = 'Rough, using the GPS level';
@@ -183,8 +164,7 @@ const helpGauge =
     'The level shows in the empty water level field in fainter text. A level '
     'you enter replaces it. Clear the field to go back to the gauge.\n\n'
     'With no connection, the app uses the last gauge level for up to 7 days '
-    'and shows its age. The $setAtEdge button shows only when both '
-    'lookups fail or there is no gauge level yet.';
+    'and shows its age.';
 const helpTypeTitle = 'Type it';
 const helpType =
     'The best choice when the app has no gauge level and you can look up the '

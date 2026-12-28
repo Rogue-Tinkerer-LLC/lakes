@@ -18,11 +18,11 @@ void main() {
   });
 
   test('keeps a level with its source and time', () async {
-    await saveLevel(SavedLevel(4861.7, LevelSource.detected, noon));
+    await saveLevel(SavedLevel(4861.7, LevelSource.typed, noon));
     final loaded = (await loadLevel())!;
 
     expect(loaded.feet, 4861.7);
-    expect(loaded.source, LevelSource.detected);
+    expect(loaded.source, LevelSource.typed);
     expect(loaded.setAt, noon);
   });
 

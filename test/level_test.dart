@@ -146,30 +146,18 @@ void main() {
     expect(loaded.setAt, noon);
   });
 
-  group('SavedLevel with a source it does not know', () {
-    test('is no level', () {
+  // "gps" and "detected" were sources once.
+  for (final source in ['gps', 'detected', 'sonar']) {
+    test('SavedLevel from the source "$source" is no level', () {
       expect(
         SavedLevel.fromJson(
-          '{"feet":4861.7,"source":"gps","set_at":"2027-06-01T12:00:00.000Z"}',
+          '{"feet":4861.7,"source":"$source",'
+          '"set_at":"2027-06-01T12:00:00.000Z"}',
         ),
         isNull,
       );
     });
-  });
-
-  group('looksOverWater', () {
-    const estimate = (feet: 4863.0, minutes: 5);
-
-    test('is true only when the ground is over 15 ft below GPS', () {
-      expect(looksOverWater(4847.9, estimate), isTrue);
-      expect(looksOverWater(4848, estimate), isFalse);
-      expect(looksOverWater(4870, estimate), isFalse);
-    });
-
-    test('is false with no GPS level', () {
-      expect(looksOverWater(4700, null), isFalse);
-    });
-  });
+  }
 
   group('parseFeet', () {
     double? parse(String text) => parseFeet(text, 4751.7, 4898.7);
@@ -226,23 +214,6 @@ void main() {
       expect(fixAt(0, 0, accuracyM: 5).nearbyRadiusM, 5);
       expect(fixAt(0, 0, accuracyM: 200).nearbyRadiusM, 30);
       expect(fixAt(0, 0, accuracyM: null).nearbyRadiusM, 30);
-    });
-  });
-
-  group('detectLevel', () {
-    final floor = lakeOf([
-      [1600, 1617, 1650],
-    ]).floor;
-
-    test('is the floor here and its spread within GPS accuracy', () {
-      final level = detectLevel(floor, fixAt(0, 1, accuracyM: 6))!;
-
-      expect(level.feet, closeTo(4861.7, 0.001));
-      expect(level.spreadFt, closeTo(5, 0.001));
-    });
-
-    test('is null off the grid', () {
-      expect(detectLevel(floor, fixAt(0, 5)), isNull);
     });
   });
 

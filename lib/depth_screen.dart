@@ -131,8 +131,6 @@ class _DepthScreenState extends State<DepthScreen> {
       _gaugeFailed = level == null;
       if (level == null) return;
       _gauge = level;
-      // With nothing entered, a note is about the button that now goes away.
-      if (_field.text.isEmpty) _note = null;
     });
     if (level != null) widget.onGaugeLevelChanged(level);
   }
@@ -195,14 +193,6 @@ class _DepthScreenState extends State<DepthScreen> {
     widget.onLevelChanged(level);
   }
 
-  /// Uses a level that the button worked out, and shows it.
-  void _setLevel(SavedLevel level, {String? note}) {
-    _typing?.cancel();
-    _fieldFocus.unfocus();
-    _field.text = _fieldText(level);
-    _useLevel(level, note: note);
-  }
-
   void _clearLevel() {
     _typing?.cancel();
     _field.clear();
@@ -259,33 +249,6 @@ class _DepthScreenState extends State<DepthScreen> {
       return;
     }
     _useLevel(SavedLevel(feet, LevelSource.typed, widget.now()));
-  }
-
-  void _setAtWatersEdge() {
-    final fix = _fix;
-    if (fix == null || _isPoor(fix)) {
-      setState(() => _note = strings.detectNeedsGps);
-      return;
-    }
-    final detected = detectLevel(widget.lake.floor, fix);
-    if (detected == null) {
-      setState(() => _note = strings.detectOffGrid);
-      return;
-    }
-    if (detected.feet > widget.lake.maxLevelFt) {
-      setState(() => _note = strings.detectTooHigh);
-      return;
-    }
-    if (looksOverWater(detected.feet, _estimate)) {
-      setState(() => _note = strings.overWater);
-      return;
-    }
-    _setLevel(
-      SavedLevel(detected.feet, LevelSource.detected, widget.now()),
-      note: detected.spreadFt > steepBankFt
-          ? strings.steepBank(detected.spreadFt.ceil())
-          : null,
-    );
   }
 
   @override
@@ -404,14 +367,6 @@ class _DepthScreenState extends State<DepthScreen> {
                   textAlign: TextAlign.right,
                 ),
               if (_note case final note?) _Notice(note),
-              if (!onGauge) ...[
-                const SizedBox(height: 8),
-                _SetButton(
-                  label: strings.setAtEdge,
-                  info: strings.edgeInfo,
-                  onPressed: _setAtWatersEdge,
-                ),
-              ],
               const Divider(height: 24),
               if (fix?.speedMps case final speedMps?)
                 LabeledRow(
@@ -559,7 +514,6 @@ class _DepthScreenState extends State<DepthScreen> {
     final describe = switch (level.source) {
       null => null,
       LevelSource.typed => strings.typedLevel,
-      LevelSource.detected => strings.detectedLevel,
       LevelSource.usgs => strings.usgsLevel,
       LevelSource.state => strings.stateLevel,
     };
@@ -595,7 +549,7 @@ class _Value extends StatelessWidget {
   Widget build(BuildContext context) => Text(text, style: _valueStyle);
 }
 
-/// Something the user must not miss, such as why a button did nothing.
+/// Something the user must not miss, such as a level out of range.
 class _Notice extends StatelessWidget {
   const _Notice(this.text);
 
@@ -608,32 +562,6 @@ class _Notice extends StatelessWidget {
       text,
       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
     ),
-  );
-}
-
-/// The button that works out the level, with its explanation.
-class _SetButton extends StatelessWidget {
-  const _SetButton({
-    required this.label,
-    required this.info,
-    required this.onPressed,
-  });
-
-  final String label;
-  final String info;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Expanded(
-        child: OutlinedButton(
-          onPressed: onPressed,
-          child: Text(label, style: _valueStyle),
-        ),
-      ),
-      InfoButton(label: label, text: info),
-    ],
   );
 }
 

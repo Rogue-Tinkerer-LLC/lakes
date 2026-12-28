@@ -30,7 +30,6 @@ void main() {
     for (final text in [
       strings.helpGauge,
       strings.helpType,
-      strings.edgeInfo,
       strings.phoneHeightInfo,
       strings.shallowestInfo,
       strings.gpsLevelInfo,
