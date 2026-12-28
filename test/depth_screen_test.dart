@@ -72,6 +72,8 @@ void main() {
   }
 
   Future<void> tapText(WidgetTester tester, String text) async {
+    // A focused field scrolls itself into view, which must finish first.
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text(text));
     await tester.pump();
     await tester.tap(find.text(text));
