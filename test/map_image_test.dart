@@ -327,6 +327,31 @@ void main() {
     expect(paintAt(12, level - 32, ashore).bands!.deepest, 78);
   });
 
+  test('there are no bands once all of the lake is dry', () {
+    PaintedCells paintAt(double levelFt, [DepthBands? were]) => paintCells(
+      lakeOf([
+        [value(110), value(60), null],
+      ]).floor,
+      null,
+      (
+        zoom: 0,
+        left: 0,
+        top: 0,
+        width: 3,
+        height: 1,
+        levelFt: levelFt,
+        colors: MapColors.dark,
+      ),
+      were: were,
+    );
+    final wet = paintAt(level).bands;
+    expect(wet, isNotNull);
+    // At the lowest floor, as below it.
+    expect(paintAt(level - 110, wet).bands, isNull);
+    expect(paintAt(level - 111, wet).bands, isNull);
+    expect(paintAt(level - 109.9, wet).bands!.deepest, 0);
+  });
+
   test('a hump is still there with the whole lake in view', () {
     final floor = lakeOf([
       for (var row = 0; row < 64; row++)
