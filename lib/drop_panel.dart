@@ -64,9 +64,10 @@ class _DropPanelState extends State<DropPanel>
     if (speed < -kMinFlingVelocity ||
         (speed < kMinFlingVelocity && _slide.value < 0.6)) {
       widget.onClose();
-    } else {
-      _settle();
     }
+    // Also when nothing changes: it may be closing already, and the drag has
+    // stopped that.
+    _settle();
   }
 
   @override

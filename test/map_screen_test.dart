@@ -480,6 +480,58 @@ void main() {
       expect(tester.getRect(field), before);
     });
 
+    /// Gone, with the map under it back in reach.
+    Future<void> expectClosed(WidgetTester tester) async {
+      await slide(tester);
+      expect(field, findsNothing);
+      await tester.tapAt(onScreen(tester, 220, 175));
+      await tester.pump();
+      expect(marksOf(tester).tapped, isNotNull);
+    }
+
+    /// A quick swipe that ends before the panel has moved much.
+    Future<void> flick(WidgetTester tester, Offset from) async {
+      final finger = await tester.startGesture(from);
+      for (var step = 1; step <= 5; step++) {
+        await finger.moveBy(
+          const Offset(0, -12),
+          timeStamp: Duration(milliseconds: 8 * step),
+        );
+        await tester.pump(const Duration(milliseconds: 8));
+      }
+      await finger.up(timeStamp: const Duration(milliseconds: 41));
+      await tester.pump();
+    }
+
+    for (final gap in [0, 30, 80]) {
+      testWidgets('closes by two swipes $gap ms apart', (tester) async {
+        await show(tester);
+        await fixAt(tester);
+        await openPanel(tester);
+        final panel = find.byType(SingleChildScrollView);
+        await flick(tester, tester.getRect(panel).bottomCenter);
+        await tester.pump(Duration(milliseconds: gap));
+        await flick(tester, tester.getRect(panel).bottomCenter);
+        await expectClosed(tester);
+      });
+    }
+
+    testWidgets('closes by back in the middle of a swipe', (tester) async {
+      await show(tester);
+      await fixAt(tester);
+      await openPanel(tester);
+      final finger = await tester.startGesture(
+        tester.getCenter(find.text(strings.levelLabel)),
+      );
+      for (var step = 0; step < 12; step++) {
+        if (step == 4) await tester.binding.handlePopRoute();
+        await finger.moveBy(const Offset(0, -12));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await finger.up();
+      await expectClosed(tester);
+    });
+
     testWidgets('swipes away by its handle where the rest scrolls', (
       tester,
     ) async {
