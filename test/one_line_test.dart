@@ -242,7 +242,7 @@ void main() {
       now = noon.add(Duration(seconds: second));
       await send(at(1, speedMps: 10));
     }
-    expect(find.textContaining('looks too low'), findsOneWidget);
+    expect(find.textContaining('looks too low'), findsNWidgets(2));
     check('level too low');
 
     await tester.pumpWidget(const SizedBox());

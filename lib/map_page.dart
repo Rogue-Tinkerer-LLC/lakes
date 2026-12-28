@@ -11,7 +11,7 @@ typedef Reading = ({String text, String? shallow, String? notice});
 class MapPage extends StatelessWidget {
   const MapPage({super.key, required this.map, required this.reading});
 
-  final Widget map;
+  final DepthMap map;
   final Reading reading;
 
   @override
@@ -23,8 +23,8 @@ class MapPage extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           map,
-          // Without a level the map says so itself.
-          if (reading.text != strings.enterLevel)
+          // Without a level to trust, the map says so itself.
+          if (reading.text != map.noLevel)
             Positioned(
               top: 8,
               left: 8,

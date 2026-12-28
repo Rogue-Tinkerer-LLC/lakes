@@ -95,6 +95,7 @@ void main() {
     double row = 200,
     double col = 150,
     double accuracyM = 30,
+    double speedMps = 0,
   }) async {
     location.add(
       GotFix(
@@ -103,7 +104,7 @@ void main() {
           lat: latOf(row),
           lon: lonOf(col),
           accuracyM: accuracyM,
-          speedMps: 0,
+          speedMps: speedMps,
         ),
       ),
     );
@@ -546,6 +547,121 @@ void main() {
     });
   });
 
+  group('when the app withholds the depth', () {
+    /// Ends with the level found too low: 10 mph and more over dry ground.
+    Future<void> speedOverGround(WidgetTester tester) async {
+      for (var second = 0; second <= 5; second++) {
+        now = noon.add(Duration(seconds: second));
+        await fixAt(tester, col: 80, speedMps: 10);
+      }
+    }
+
+    testWidgets('for a level that looks too low, there is no map', (
+      tester,
+    ) async {
+      await show(tester);
+      await fixAt(tester);
+      expect(cells, findsOneWidget);
+
+      await speedOverGround(tester);
+      expect(cells, findsNothing);
+      expect(find.byType(MapLegend), findsNothing);
+      // In place of the depth, and in place of the map.
+      expect(find.text(strings.levelTooLow), findsNWidgets(2));
+
+      await openPage(tester);
+      expect(cells, findsNothing);
+      expect(find.text(strings.levelTooLow), findsOneWidget);
+      await tester.tapAt(tester.getCenter(find.byType(DepthMap)));
+      await tester.pump();
+      expect(find.textContaining(RegExp(r'^(Dry|\d+ ft)')), findsNothing);
+
+      // Back with the depth.
+      await fixAt(tester);
+      expect(cells, findsOneWidget);
+      expect(find.text(strings.levelTooLow), findsNothing);
+    });
+
+    testWidgets('a drag that the message cut short is over', (tester) async {
+      await show(tester);
+      await openPage(tester);
+      await fixAt(tester);
+      final finger = await tester.startGesture(tester.getCenter(cells));
+      await finger.moveBy(const Offset(-60, 0));
+      await tester.pump();
+      await speedOverGround(tester);
+      expect(cells, findsNothing);
+      await finger.up();
+      await fixAt(tester);
+
+      await tester.tapAt(onScreen(tester, 220, 175));
+      await tester.pump();
+      expect(find.text('7 ft'), findsOneWidget);
+    });
+
+    testWidgets('for a rough position, the map is there without the boat', (
+      tester,
+    ) async {
+      await show(tester);
+      compass.add(225);
+      await fixAt(tester);
+      final center = cellsOf(tester).view.center;
+      expect(marksOf(tester).boat, isNotNull);
+
+      void expectNoBoat() {
+        expect(marksOf(tester).boat, isNull);
+        expect(marksOf(tester).accuracyPx, isNull);
+        expect(marksOf(tester).arrow, isNull);
+        expect(find.text(strings.poorAccuracy(329)), findsOneWidget);
+      }
+
+      await fixAt(tester, col: 200, accuracyM: 100.1);
+      expectNoBoat();
+      // Where the boat last was for sure.
+      expect(cellsOf(tester).view.center, center);
+
+      await openPage(tester);
+      expectNoBoat();
+      // What the shades and a tap say does not come from the position.
+      expect(cellsOf(tester).view.zoom, MapView.minZoom);
+      expect(cellsOf(tester).picture, isNotNull);
+      await tester.tapAt(onScreen(tester, 220, 175));
+      await tester.pump();
+      expect(marksOf(tester).tapped, isNotNull);
+
+      await fixAt(tester, col: 200, accuracyM: 100);
+      expect(marksOf(tester).boat, isNotNull);
+      expect(marksOf(tester).accuracyPx, isNotNull);
+    });
+
+    for (final reason in NoFixReason.values) {
+      testWidgets('for no position (${reason.name}), it is the same', (
+        tester,
+      ) async {
+        await show(tester);
+        await fixAt(tester);
+        final center = cellsOf(tester).view.center;
+        location.add(NoFix(reason));
+        await settle(tester);
+        expect(marksOf(tester).boat, isNull);
+        expect(cellsOf(tester).view.center, center);
+        await openPage(tester);
+        expect(marksOf(tester).boat, isNull);
+        expect(cellsOf(tester).picture, isNotNull);
+      });
+    }
+
+    testWidgets('off the survey, the boat is on the gray', (tester) async {
+      await show(tester, theme: darkTheme);
+      await openPage(tester);
+      await fixAt(tester, col: 290);
+      expect(find.text(strings.noReading), findsOneWidget);
+      expect(marksOf(tester).boat, isNotNull);
+      final pixel = await pixels(tester);
+      expect(pixel(onScreen(tester, 220, 290)), MapColors.dark.ground);
+    });
+  });
+
   testWidgets('no new picture for a tick or a turn', (tester) async {
     await show(tester);
     await fixAt(tester);
@@ -640,6 +756,16 @@ void main() {
         await fixAt(tester);
         check('main');
         expect(tester.getSize(cells).height, greaterThan(100));
+
+        for (var second = 0; second <= 5; second++) {
+          now = noon.add(Duration(seconds: second));
+          await fixAt(tester, col: 80, speedMps: 10);
+        }
+        check('main, level too low');
+        final room = tester.getRect(find.byType(DepthMap));
+        final message = tester.getRect(find.text(strings.levelTooLow).last);
+        expect(room.expandToInclude(message), room);
+        await fixAt(tester);
 
         await openPage(tester);
         check('page');

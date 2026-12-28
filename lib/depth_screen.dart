@@ -323,13 +323,33 @@ class _DepthScreenState extends State<DepthScreen> {
     _useLevel(SavedLevel(feet, LevelSource.typed, widget.now()));
   }
 
-  Widget _depthMap({VoidCallback? onOpen}) => DepthMap(
-    lake: widget.lake,
-    fix: _fix,
-    levelFt: _level?.feet,
-    heading: _heading,
-    onOpen: onOpen,
-  );
+  /// Whether a boat that must be afloat reads as if it were not. The level can
+  /// change with no new fix to restart the timer, so it counts too.
+  bool get _levelTooLow {
+    final fix = _fix;
+    final level = _level;
+    if (fix == null || level == null) return false;
+    final floorFt = widget.lake.floor.floorFt(fix.lat, fix.lon);
+    return levelLooksTooLow(_tooShallowSince, fix.time) &&
+        floorFt != null &&
+        level.feet - floorFt < afloatMinDepthFt;
+  }
+
+  /// Shows no depth that [_read] would not. A level that is not good enough for
+  /// the depth here is not good enough for any other place. A position that is
+  /// not is only the boat's.
+  DepthMap _depthMap({VoidCallback? onOpen}) {
+    final fix = _fix;
+    final tooLow = _levelTooLow;
+    return DepthMap(
+      lake: widget.lake,
+      fix: fix == null || _isPoor(fix) ? null : fix,
+      levelFt: tooLow ? null : _level?.feet,
+      noLevel: tooLow ? strings.levelTooLow : strings.enterLevel,
+      heading: _heading,
+      onOpen: onOpen,
+    );
+  }
 
   /// The page is not under this screen, so it does not rebuild with it.
   Widget _mapPage(BuildContext _) => ListenableBuilder(
@@ -627,14 +647,8 @@ class _DepthScreenState extends State<DepthScreen> {
     if (fix.accuracyM case final accuracyM? when _isPoor(fix)) {
       return message(strings.poorAccuracy((accuracyM * feetPerMetre).ceil()));
     }
+    if (_levelTooLow) return message(strings.levelTooLow);
     final floorFt = widget.lake.floor.floorFt(fix.lat, fix.lon);
-    // The level can change with no new fix to restart the timer.
-    if (levelLooksTooLow(_tooShallowSince, fix.time) &&
-        floorFt != null &&
-        level != null &&
-        level.feet - floorFt < afloatMinDepthFt) {
-      return message(strings.levelTooLow);
-    }
     final depth = depthOver(floorFt, level?.feet);
     if (depth == null) return message(strings.enterLevel);
     if (depth is NoReading) return message(strings.noReading);

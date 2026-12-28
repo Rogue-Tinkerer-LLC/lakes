@@ -26,15 +26,21 @@ class DepthMap extends StatefulWidget {
     required this.lake,
     required this.fix,
     required this.levelFt,
+    this.noLevel = strings.enterLevel,
     required this.heading,
     this.onOpen,
   });
 
   final Lake lake;
+
+  /// Where the boat is, or null when that is not known well enough.
   final Fix? fix;
 
-  /// Without a level there are no depths, and no map.
+  /// Without a level to trust there are no depths, and no map.
   final double? levelFt;
+
+  /// Why there is no level. It takes the place of the map.
+  final String noLevel;
 
   /// Degrees from magnetic north.
   final ValueListenable<double?> heading;
@@ -96,6 +102,8 @@ class _DepthMapState extends State<DepthMap>
   @override
   void didUpdateWidget(DepthMap oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // Whatever a finger was doing ended with the map.
+    if (widget.levelFt == null) _pinched = _dragged = false;
     _follow();
   }
 
@@ -315,11 +323,18 @@ class _DepthMapState extends State<DepthMap>
   Widget build(BuildContext context) {
     final levelFt = widget.levelFt;
     if (levelFt == null) {
-      return const Center(
-        child: Text(
-          strings.enterLevel,
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 18),
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          // Larger, it would not fit in the map's place.
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 2,
+            child: Text(
+              widget.noLevel,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 18),
+            ),
+          ),
         ),
       );
     }

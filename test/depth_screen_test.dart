@@ -1538,11 +1538,12 @@ void main() {
       expect(find.text(strings.levelTooLow), findsNothing);
       await fixAt(tester, 3, speedMps: 10);
     }
+    // In place of the depth, and in place of the map.
     expect(
       find.text(
         'No depth: the level in use looks too low. Check the water level.',
       ),
-      findsOneWidget,
+      findsNWidgets(2),
     );
     expect(depth('Dry or very shallow'), findsNothing);
     expect(stored, isEmpty);
@@ -1576,7 +1577,7 @@ void main() {
         now = noon.add(Duration(seconds: second));
         await fixAt(tester, 2, speedMps: 10);
       }
-      expect(find.text(strings.levelTooLow), findsOneWidget);
+      expect(find.text(strings.levelTooLow), findsNWidgets(2));
 
       now = now.add(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));
@@ -1602,7 +1603,7 @@ void main() {
     expect(depth('Dry or very shallow'), findsOneWidget);
 
     await fix(10, 5);
-    expect(find.text(strings.levelTooLow), findsOneWidget);
+    expect(find.text(strings.levelTooLow), findsNWidgets(2));
   });
 
   for (final (title, page) in [('Help', HelpPage), ('About', AboutPage)]) {
