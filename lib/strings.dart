@@ -5,7 +5,7 @@ const appName = 'Lake Pueblo';
 const appSubtitle = 'Depth Map';
 const mainTitle = '$appName $appSubtitle';
 
-/// Always in view under the depth.
+/// Under every reading, and next to every map.
 const caution = 'Estimate only. Not for navigation.';
 
 // About.

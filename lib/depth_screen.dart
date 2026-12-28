@@ -392,19 +392,11 @@ class _DepthScreenState extends State<DepthScreen> {
     builder: (_, _) => MapPage(map: _depthMap(), reading: _read()),
   );
 
-  /// What is left of the screen after the depth, the water level, and the
-  /// caution. Goes by the whole screen, so that the keyboard does not
-  /// change it.
-  double _mapHeight(BuildContext context) {
-    final screen = MediaQuery.sizeOf(context).height;
-    final text = MediaQuery.textScalerOf(context);
-    final room =
-        screen -
-        MediaQuery.viewPaddingOf(context).vertical -
-        text.scale(_besideMap);
-    // The legend, which grows with the text, is part of it.
-    return min(max(room, 120 + text.scale(70)), screen * 0.4);
-  }
+  /// All that the rows leave of the [height] they share, but no less than fits
+  /// some map over its key. The rest then scrolls.
+  double _mapHeight(BuildContext context, double height, double rows) =>
+      // The key grows with the text.
+      max(height - rows, 120 + MediaQuery.textScalerOf(context).scale(70));
 
   @override
   Widget build(BuildContext context) {
@@ -416,8 +408,14 @@ class _DepthScreenState extends State<DepthScreen> {
     // An entered level in use shows in an emptied field, not the gauge's.
     final hinted = hasText ? gauge : saved ?? gauge;
 
-    // Not inside the SafeArea, which hides the bars it has made room for.
-    final mapHeight = _mapHeight(context);
+    // The keyboard goes over the map, which would else be painted again for
+    // each of its steps. Not inside the Scaffold, which hides these.
+    final keyboard = max(
+      0.0,
+      MediaQuery.viewInsetsOf(context).bottom -
+          MediaQuery.viewPaddingOf(context).bottom,
+    );
+
     return Scaffold(
       appBar: AppBar(
         // Smaller on a narrow phone, rather than cut short.
@@ -434,145 +432,142 @@ class _DepthScreenState extends State<DepthScreen> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final labelWidth = _labelWidth(context, constraints.maxWidth - 32);
-            return SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: _sides,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        // A minimum, so that what is below stays put as this
-                        // changes. It holds a depth and its Shallow row. The
-                        // rare accuracy warning moves the rest, rather than
-                        // leave a gap for it always.
-                        minHeight:
-                            MediaQuery.textScalerOf(context).scale(_bigSize) *
-                                _bigHeight +
-                            stackedRowHeight(
-                              context,
-                              label: strings.shallowestLabel,
-                              value: _keepUnits(_widestShallowest),
-                              valueStyle: _valueStyle,
-                              width: constraints.maxWidth - 32,
-                            ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: _depthLines(_read()),
-                      ),
+            final rows = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      // A minimum, so that what is below stays put as this
+                      // changes. It holds a depth and its Shallow row. The
+                      // rare accuracy warning moves the rest, rather than
+                      // leave a gap for it always.
+                      minHeight:
+                          MediaQuery.textScalerOf(context).scale(_bigSize) *
+                              _bigHeight +
+                          stackedRowHeight(
+                            context,
+                            label: strings.shallowestLabel,
+                            value: _keepUnits(_widestShallowest),
+                            valueStyle: _valueStyle,
+                            width: constraints.maxWidth - 32,
+                          ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: _depthLines(_read()),
                     ),
                   ),
-                  // From edge to edge.
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
+                ),
+                Padding(
+                  padding: _sides,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      LabeledRow(
+                        label: strings.levelLabel,
+                        info: strings.levelInfo,
+                        labelWidth: labelWidth,
+                        note: level == null || (onGauge && !hasText)
+                            ? null
+                            : Text(
+                                _describeLevel(level),
+                                style: _smallStyle,
+                                textAlign: TextAlign.right,
+                              ),
+                        child: Semantics(
+                          container: true,
+                          label: strings.levelLabel,
+                          child: TextField(
+                            controller: _field,
+                            focusNode: _fieldFocus,
+                            style: _valueStyle,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            onChanged: _onTyped,
+                            onSubmitted: (_) => _finishTyping(),
+                            // The iPhone's number pad has no key that closes
+                            // it. Not the scope's unfocus, which remembers
+                            // the field and hands it back when a dialog or
+                            // page closes.
+                            onTapOutside: (_) => _fieldFocus.unfocus(),
+                            decoration: InputDecoration(
+                              border: const OutlineInputBorder(),
+                              isDense: true,
+                              hintText: hinted == null
+                                  ? null
+                                  : _feetText(hinted),
+                              // Not suffixText, which hides itself and moves.
+                              suffixIcon: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    strings.ft,
+                                    style: _valueStyle.copyWith(
+                                      color: Theme.of(context)
+                                          .inputDecorationTheme
+                                          .hintStyle
+                                          ?.color,
+                                    ),
+                                  ),
+                                  SizedBox.square(
+                                    dimension: kMinInteractiveDimension,
+                                    child: hasText
+                                        ? IconButton(
+                                            icon: const Icon(
+                                              Icons.cancel_outlined,
+                                            ),
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .error,
+                                            tooltip: strings.clearLevel,
+                                            onPressed: _clearText,
+                                          )
+                                        : null,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (_note case final note?) _Notice(note),
+                    ],
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: Text(
+                    strings.caution,
+                    style: _smallStyle,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ],
+            );
+            return CustomScrollView(
+              slivers: [
+                SliverToBoxAdapter(child: rows),
+                SliverLayoutBuilder(
+                  builder: (context, sliver) => SliverToBoxAdapter(
                     child: SizedBox(
-                      height: mapHeight,
+                      height: _mapHeight(
+                        context,
+                        constraints.maxHeight + keyboard,
+                        sliver.precedingScrollExtent,
+                      ),
                       child: _depthMap(
                         onOpen: () => Navigator.of(context)
                             .push(MaterialPageRoute<void>(builder: _mapPage)),
                       ),
                     ),
                   ),
-                  Padding(
-                    padding: _sides,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        LabeledRow(
-                          label: strings.levelLabel,
-                          info: strings.levelInfo,
-                          labelWidth: labelWidth,
-                          note: level == null || (onGauge && !hasText)
-                              ? null
-                              : Text(
-                                  _describeLevel(level),
-                                  style: _smallStyle,
-                                  textAlign: TextAlign.right,
-                                ),
-                          child: Semantics(
-                            container: true,
-                            label: strings.levelLabel,
-                            child: TextField(
-                              controller: _field,
-                              focusNode: _fieldFocus,
-                              style: _valueStyle,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
-                              onChanged: _onTyped,
-                              onSubmitted: (_) => _finishTyping(),
-                              // The iPhone's number pad has no key that closes
-                              // it. Not the scope's unfocus, which remembers
-                              // the field and hands it back when a dialog or
-                              // page closes.
-                              onTapOutside: (_) => _fieldFocus.unfocus(),
-                              decoration: InputDecoration(
-                                border: const OutlineInputBorder(),
-                                isDense: true,
-                                hintText: hinted == null
-                                    ? null
-                                    : _feetText(hinted),
-                                // Not suffixText, which hides itself and moves.
-                                suffixIcon: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      strings.ft,
-                                      style: _valueStyle.copyWith(
-                                        color: Theme.of(context)
-                                            .inputDecorationTheme
-                                            .hintStyle
-                                            ?.color,
-                                      ),
-                                    ),
-                                    SizedBox.square(
-                                      dimension: kMinInteractiveDimension,
-                                      child: hasText
-                                          ? IconButton(
-                                              icon: const Icon(
-                                                Icons.cancel_outlined,
-                                              ),
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .error,
-                                              tooltip: strings.clearLevel,
-                                              onPressed: _clearText,
-                                            )
-                                          : null,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (_note case final note?) _Notice(note),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             );
           },
-        ),
-      ),
-      // Outside the scrolling part, so it is always in view.
-      bottomNavigationBar: SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: Text(
-                strings.caution,
-                style: _smallStyle,
-                textAlign: TextAlign.center,
-              ),
-            ),
-          ],
         ),
       ),
     );
@@ -690,9 +685,6 @@ bool _isPoor(Fix fix) => (fix.accuracyM ?? 0) > worstAccuracyM;
 
 /// The longest the Shallow value gets.
 final _widestShallowest = strings.shallowest(strings.underOneFoot, 98);
-
-/// The height of everything but the map that should be in view with it.
-const _besideMap = 540.0;
 
 const _sides = EdgeInsets.symmetric(horizontal: 16);
 const _bigSize = 112.0;

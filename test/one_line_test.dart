@@ -3,7 +3,6 @@ import 'dart:math';
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lakes/depth_map.dart';
 import 'package:lakes/depth_screen.dart';
 import 'package:lakes/info_button.dart';
 import 'package:lakes/level.dart';
@@ -75,7 +74,7 @@ void main() {
   /// Every text of the body below the depth, which has rows and short lines.
   void expectOneLineEach(WidgetTester tester) {
     final texts = find.descendant(
-      of: find.byType(SingleChildScrollView),
+      of: find.byType(CustomScrollView),
       matching: find.byType(RichText),
     );
     var rows = 0;
@@ -239,7 +238,10 @@ void main() {
       now = noon.add(Duration(seconds: second));
       await send(at(1, speedMps: 10));
     }
-    expect(find.textContaining('looks too low'), findsNWidgets(2));
+    expect(
+      find.textContaining('looks too low', skipOffstage: false),
+      findsNWidgets(2),
+    );
     check('level too low');
 
     await tester.pumpWidget(const SizedBox());
@@ -467,7 +469,7 @@ void main() {
       tops.add(tester.getTopLeft(find.text('Water level')).dy);
       expect(
         tester.getRect(find.textContaining('within')).bottom,
-        lessThanOrEqualTo(tester.getRect(find.byType(DepthMap)).top),
+        lessThanOrEqualTo(tops.last),
       );
     }
     expect(tops, hasLength(1));

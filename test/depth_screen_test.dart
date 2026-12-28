@@ -1150,7 +1150,7 @@ void main() {
       expectRow('Water level', line);
     }
 
-    testWidgets('leaves one row under the map', (tester) async {
+    testWidgets('leaves one row over the map', (tester) async {
       await show(tester);
       await fixAt(tester, 0);
       expectAnEmptyRow(tester);
@@ -1166,8 +1166,8 @@ void main() {
 
       final gauge = tester.getRect(row('Water level'));
       expect(
-        gauge.top,
-        greaterThanOrEqualTo(tester.getRect(find.byType(DepthMap)).bottom),
+        gauge.bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(DepthMap)).top),
       );
     });
 

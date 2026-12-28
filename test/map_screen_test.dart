@@ -9,6 +9,7 @@ import 'package:lakes/agreement.dart';
 import 'package:lakes/depth_map.dart';
 import 'package:lakes/depth_screen.dart';
 import 'package:lakes/format.dart';
+import 'package:lakes/info_button.dart';
 import 'package:lakes/lake.dart';
 import 'package:lakes/level.dart';
 import 'package:lakes/location.dart';
@@ -202,23 +203,71 @@ void main() {
   }
 
   group('the main screen', () {
-    testWidgets('fits the map between the depth and the level at 360 by 800', (
+    /// The screen from its top down, where the map is not all in view until it
+    /// is scrolled to.
+    for (final (size, fitsTo) in [
+      (const Size(320, 640), 0.0),
+      (const Size(360, 800), 1.3),
+      (const Size(393, 852), 1.3),
+      (const Size(412, 915), 1.6),
+    ]) {
+      for (final scale in [1.0, 1.3, 1.6, 2.0]) {
+        testWidgets('ends with the caution and the map at $size and scale '
+            '$scale', (tester) async {
+          await show(tester, size: size, scale: scale);
+          compass.add(225);
+          await fixAt(tester, speedMps: 5);
+          expect(tester.takeException(), isNull);
+
+          Rect rectOf(Finder finder) => tester.getRect(finder);
+          final map = find.byType(DepthMap, skipOffstage: false);
+          final caution = find.text(strings.caution, skipOffstage: false);
+          final level = find.widgetWithText(
+            LabeledRow,
+            strings.levelLabel,
+            skipOffstage: false,
+          );
+          expect(rectOf(level).bottom, lessThanOrEqualTo(rectOf(caution).top));
+          expect(rectOf(caution).bottom + 8, rectOf(map).top);
+          expect(rectOf(map).left, 0);
+          expect(rectOf(map).width, size.width);
+
+          final position = tester
+              .state<ScrollableState>(find.byType(Scrollable).first)
+              .position;
+          if (scale <= fitsTo) {
+            expect(position.maxScrollExtent, 0);
+          } else {
+            position.jumpTo(position.maxScrollExtent);
+            await settle(tester);
+          }
+          // Down to the bar for gestures, with the caution still over it.
+          expect(rectOf(map).bottom, closeTo(size.height - 24, 0.01));
+          expect(caution.hitTestable(), findsOneWidget);
+          expect(tester.getSize(cells).height, greaterThan(100));
+        });
+      }
+    }
+
+    testWidgets('the keyboard does not change the size of the map', (
       tester,
     ) async {
       await show(tester);
-      compass.add(225);
       await fixAt(tester);
-
-      final map = tester.getRect(find.byType(DepthMap));
-      expect(map.left, 0);
-      expect(map.width, 360);
-      expect(tester.getSize(cells).height, greaterThan(140));
-      final shallow = find.textContaining('within a 98\u00A0ft radius');
-      expect(tester.getBottomLeft(shallow).dy, lessThanOrEqualTo(map.top));
-      final age = tester.getRect(find.text('Entered just now'));
-      expect(age.top, greaterThan(map.bottom));
-      final footer = tester.getRect(find.text(strings.caution));
-      expect(age.bottom, lessThanOrEqualTo(footer.top));
+      final map = tester.getSize(find.byType(DepthMap));
+      for (final height in [10.0, 24.0, 300.0]) {
+        tester.view.viewInsets = FakeViewPadding(bottom: height);
+        tester.view.padding = FakeViewPadding(
+          top: 32,
+          bottom: max(0, 24 - height),
+        );
+        await tester.pump();
+        expect(
+          tester.getSize(find.byType(DepthMap, skipOffstage: false)),
+          map,
+          reason: '$height',
+        );
+      }
     });
 
     testWidgets('keeps the map in place as the depth changes', (tester) async {
@@ -1088,6 +1137,9 @@ void main() {
         expect(title.right, lessThanOrEqualTo(width));
         await fixAt(tester);
         check('main');
+        await tester.ensureVisible(find.byType(DepthMap, skipOffstage: false));
+        await settle(tester);
+        check('main, at the map');
         expect(tester.getSize(cells).height, greaterThan(100));
 
         for (var second = 0; second <= 5; second++) {
