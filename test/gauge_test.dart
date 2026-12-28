@@ -51,7 +51,7 @@ void main() {
       ('three spikes', [4767.0, 4890.0, 4767.0]),
       ('zeros', [0.0, 0.0, 0.0]),
       ('hours of zeros', List.filled(40, 0.0)),
-      ('readings above the lake', [4992.7, 6110.7, 4898.8]),
+      ('readings above the lake', [4992.7, 6110.7, 4898.8, 4898.8, 4898.8]),
     ]) {
       test('ignores $name', () {
         expect(choose(readings(newest: newest))!.feet, 4861.7);
@@ -168,6 +168,16 @@ void main() {
       }
     });
 
+    test('counts a reading exactly an hour ahead as not over', () {
+      const hour = Duration(hours: 1);
+      final level = choose([
+        ...withAhead(8, hour + const Duration(seconds: 1)),
+        (time: noon.add(hour), feet: 4862.0),
+      ]);
+
+      expect(level!.feet, 4861.7);
+    });
+
     /// [count] readings inside the last 3 days, and others [age] old.
     List<GaugeReading> withOld(
       int count,
@@ -267,12 +277,12 @@ void main() {
           row(feet: null),
           row(feet: '4861.7'),
           row(unit: null),
-          row(unit: 'm'),
+          row(unit: 'm', feet: 1482.0),
           row(),
         ]),
       );
 
-      expect(parsed, hasLength(1));
+      expect(parsed, [(time: DateTime.utc(2027, 6, 1, 11, 45), feet: 4861.75)]);
     });
 
     test('finds nothing in another shape', () {
@@ -321,12 +331,12 @@ void main() {
           row(value: ''),
           row(value: 'Eqp'),
           row(unit: null),
-          row(unit: 'm'),
+          row(unit: 'm', value: '1482.0'),
           row(),
         ]),
       );
 
-      expect(parsed, hasLength(1));
+      expect(parsed, [(time: DateTime.utc(2027, 6, 1, 11, 45), feet: 4861.75)]);
     });
 
     test('finds nothing in another shape', () {
