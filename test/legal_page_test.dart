@@ -70,7 +70,7 @@ void main() {
 
     expect(
       find.text(
-        'This page could not be loaded. Close the app and open it again.',
+        'This page could not be loaded. Reinstall the app.',
         findRichText: true,
       ),
       findsOneWidget,

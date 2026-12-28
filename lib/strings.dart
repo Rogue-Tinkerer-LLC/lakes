@@ -78,7 +78,7 @@ const mustAgreeAgain =
     'The terms have changed. You must agree to the new ones to use the app.';
 const agree = 'I agree';
 const pageNotLoaded =
-    'This page could not be loaded. Close the app and open it again.';
+    'This page could not be loaded. Reinstall the app.';
 
 // The circled i beside a label.
 String explain(String label) => 'Explain $label';
