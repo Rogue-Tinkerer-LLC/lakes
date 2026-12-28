@@ -80,6 +80,9 @@ class _DepthScreenState extends State<DepthScreen> {
   DateTime? _tooShallowSince;
   double? _compassDeg;
 
+  /// Whether the heading is the GPS course, and not where the phone points.
+  bool _onCourse = false;
+
   /// Apart from the rest of the screen, since it changes many times a second.
   final _heading = ValueNotifier<double?>(null);
 
@@ -138,12 +141,10 @@ class _DepthScreenState extends State<DepthScreen> {
   }
 
   void _updateHeading() {
-    final heading = chooseHeading(
-      speedMps: _fix?.speedMps,
-      courseDeg: _fix?.courseDeg,
-      compassDeg: _compassDeg,
-      declinationDeg: widget.lake.declinationDeg,
-    );
+    final courseDeg = _fix?.courseDeg;
+    final heading = _onCourse && courseDeg != null
+        ? magneticFromTrue(courseDeg, widget.lake.declinationDeg)
+        : _compassDeg;
     final shown = _heading.value;
     // The sensor never rests, and each change is a run of frames to draw.
     // Measured from what is shown, so that a slow turn still adds up.
@@ -188,6 +189,11 @@ class _DepthScreenState extends State<DepthScreen> {
                 : widget.lake.floor.floorFt(fix.lat, fix.lon),
             levelFt: _level?.feet,
           );
+          _onCourse = followsCourse(
+            was: _onCourse,
+            speedMps: fix.speedMps,
+            courseDeg: fix.courseDeg,
+          );
           _updateHeading();
       }
     });
@@ -197,6 +203,7 @@ class _DepthScreenState extends State<DepthScreen> {
     _fix = null;
     _tooShallowSince = null;
     _noFixReason = reason;
+    _onCourse = false;
     _updateHeading();
   }
 

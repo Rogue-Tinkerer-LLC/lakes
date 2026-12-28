@@ -2,23 +2,23 @@ import 'dart:math';
 
 import 'level.dart';
 
-/// Below this the direction of travel is mostly GPS noise.
+/// Above this the heading is the direction of travel. Slower, that is mostly
+/// GPS noise.
 const courseMinMph = 2.0;
 
-/// Degrees from magnetic north, or null when nothing gives a direction.
-///
-/// The direction of travel while moving, and otherwise where the phone points.
-/// [courseDeg] is from true north, and [compassDeg] from magnetic north.
-double? chooseHeading({
+/// Below this it is where the phone points again. The gap keeps a boat near one
+/// speed from swinging the dial with every fix.
+const courseKeepMph = 1.5;
+
+/// Whether the heading is the direction of travel, given whether it [was].
+bool followsCourse({
+  required bool was,
   required double? speedMps,
   required double? courseDeg,
-  required double? compassDeg,
-  required double declinationDeg,
 }) {
-  final moving = speedMps != null && speedMps * mphPerMps > courseMinMph;
-  return moving && courseDeg != null
-      ? magneticFromTrue(courseDeg, declinationDeg)
-      : compassDeg;
+  if (speedMps == null || courseDeg == null) return false;
+  final mph = speedMps * mphPerMps;
+  return was ? mph >= courseKeepMph : mph > courseMinMph;
 }
 
 /// [declinationDeg] is how far magnetic north is east of true north.

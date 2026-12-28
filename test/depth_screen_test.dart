@@ -229,6 +229,66 @@ void main() {
     expect(dial(tester), closeTo(still, 1e-9));
   });
 
+  group('the source of the heading', () {
+    // The phone points north, and the boat goes east.
+    const phone = '0° N';
+    const course = '83° E';
+
+    Future<void> goAt(
+      WidgetTester tester,
+      double? mph, {
+      double? courseDeg = 90,
+    }) => fixAt(
+      tester,
+      0,
+      speedMps: mph == null ? null : mph / mphPerMps,
+      courseDeg: courseDeg,
+    );
+
+    testWidgets('holds at trolling speed', (tester) async {
+      await show(tester);
+      compass.add(0);
+      await goAt(tester, 1.9);
+      expectHeading(phone);
+
+      for (final mph in [2.1, 1.9, 2.1, 1.9, 1.6, 2.1, 1.5]) {
+        await goAt(tester, mph);
+        expectHeading(course);
+      }
+      for (final mph in [1.4, 1.9, 1.5, 2.0, 1.9]) {
+        await goAt(tester, mph);
+        expectHeading(phone);
+      }
+      await goAt(tester, 2.01);
+      expectHeading(course);
+    });
+
+    for (final (name, lose) in [
+      (
+        'a lost fix',
+        (WidgetTester tester) async {
+          location.add(const NoFix(NoFixReason.locationOff));
+          await tester.pump();
+          await tester.pump();
+        },
+      ),
+      ('no course', (WidgetTester tester) => goAt(tester, 9, courseDeg: null)),
+      ('no speed', (WidgetTester tester) => goAt(tester, null)),
+    ]) {
+      testWidgets('is the phone again after $name', (tester) async {
+        await show(tester);
+        compass.add(0);
+        await goAt(tester, 9);
+        expectHeading(course);
+
+        await lose(tester);
+        expectHeading(phone);
+        await goAt(tester, 1.9);
+        expectHeading(phone);
+      });
+    }
+  });
+
   testWidgets('the dial rests when the phone does', (tester) async {
     await show(tester);
     compass.add(359.99);

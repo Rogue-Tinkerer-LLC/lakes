@@ -5,45 +5,40 @@ import 'package:sonar/heading.dart';
 import 'package:sonar/level.dart';
 
 void main() {
-  group('chooseHeading', () {
-    double? choose({double? speedMph, double? course, double? compass = 10}) =>
-        chooseHeading(
-          speedMps: speedMph == null ? null : speedMph / mphPerMps,
-          courseDeg: course,
-          compassDeg: compass,
-          declinationDeg: 7.24,
+  group('followsCourse', () {
+    bool follows(double? mph, {required bool was, double? courseDeg = 90}) =>
+        followsCourse(
+          was: was,
+          speedMps: mph == null ? null : mph / mphPerMps,
+          courseDeg: courseDeg,
         );
 
-    test('follows the GPS course above 2 mph, from magnetic north', () {
-      expect(choose(speedMph: 3, course: 90), closeTo(82.76, 1e-9));
-      expect(
-        choose(speedMph: 3, course: 90, compass: null),
-        closeTo(82.76, 1e-9),
-      );
+    test('starts above 2 mph', () {
+      expect(follows(1.99, was: false), isFalse);
+      expect(follows(2, was: false), isFalse);
+      expect(follows(2.01, was: false), isTrue);
     });
 
-    test('follows the compass as it is when slow, still, or no speed', () {
-      for (final speed in [1.0, 0.0, null]) {
-        expect(choose(speedMph: speed, course: 90), 10);
+    test('goes on down to 1.5 mph', () {
+      expect(follows(1.51, was: true), isTrue);
+      expect(follows(1.5, was: true), isTrue);
+      expect(follows(1.49, was: true), isFalse);
+    });
+
+    test('needs a speed and a course', () {
+      for (final was in [true, false]) {
+        expect(follows(null, was: was), isFalse);
+        expect(follows(20, was: was, courseDeg: null), isFalse);
       }
-    });
-
-    test('follows the compass when moving without a course', () {
-      expect(choose(speedMph: 20), 10);
-    });
-
-    test('is null when still with no compass', () {
-      expect(choose(speedMph: 0, course: 90, compass: null), isNull);
-    });
-
-    test('does not jump between sources that agree', () {
-      // At the lake, a compass needle points along 7.24 degrees true.
-      expect(choose(speedMph: 3, course: 7.24), closeTo(0, 1e-9));
-      expect(choose(speedMph: 1, course: 7.24, compass: 0), 0);
     });
   });
 
   group('magneticFromTrue', () {
+    test('agrees with a compass needle at the lake', () {
+      // There it points along 7.24 degrees true.
+      expect(magneticFromTrue(7.24, 7.24), 0);
+    });
+
     test('takes away an east declination, and adds a west one', () {
       expect(magneticFromTrue(100, 10), 90);
       expect(magneticFromTrue(100, -10), 110);
