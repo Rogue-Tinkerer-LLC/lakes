@@ -136,7 +136,7 @@ void main() {
     await fixAt(tester, 0, accuracyM: 6, speedMps: 8.94, courseDeg: 274);
 
     expect(depth('21 ft'), findsOneWidget);
-    expectRow('Shallowest', '11 ft within 20 ft');
+    expectRow('Shallow', '11 ft within 20 ft');
     expect(find.textContaining('GPS accuracy is poor'), findsNothing);
     expect(find.widgetWithText(TextField, '4861.7'), findsOneWidget);
     expect(find.text('Entered 2 days ago'), findsOneWidget);
@@ -164,7 +164,7 @@ void main() {
     await fixAt(tester, 0, accuracyM: 6);
 
     expect(depth('9 ft'), findsOneWidget);
-    expectRow('Shallowest', 'Dry within 20 ft');
+    expectRow('Shallow', 'Dry within 20 ft');
   });
 
   testWidgets('says when GPS accuracy is past the search', (tester) async {

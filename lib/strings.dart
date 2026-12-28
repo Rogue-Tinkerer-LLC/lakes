@@ -75,7 +75,7 @@ const dryOrVeryShallow = 'Dry or very shallow';
 const underOneFoot = 'Under 1 ft';
 String feet(int feet) => '$feet ft';
 
-const shallowestLabel = 'Shallowest';
+const shallowestLabel = 'Shallow';
 String shallowest(String depth, int radius) => '$depth within $radius ft';
 const dry = 'Dry';
 const shallowestInfo =
