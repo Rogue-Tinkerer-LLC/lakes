@@ -91,7 +91,7 @@ const levelLabel = 'Water level';
 const levelInfo =
     "Type today's water level, or use one of the two Set buttons. It is used "
     'for 7 days. Leave it blank to use the rough GPS level, shown in fainter '
-    'text. That takes a few minutes in water at least 10 ft deep.';
+    'text. That takes about a minute in water at least 10 ft deep.';
 const noGpsLevel = 'No GPS level';
 const ft = 'ft';
 const clearLevel = 'Clear the water level';
@@ -102,12 +102,12 @@ const edgeInfo =
     'makes the depth read too deep.';
 const setFromGps = 'Set from GPS';
 const setFromGpsInfo =
-    'Saves the level worked out from GPS height. It needs 2 minutes of '
+    'Saves the level worked out from GPS height. It needs 1 minute of '
     'readings taken on the water, where it is at least 10 ft deep. $_gpsRough '
     'Use it only when you have no better level.';
 const _gpsRough =
     'The result is rough, because GPS height can be off by tens of feet.';
-const gpsNotStarted = 'Needs 2 minutes over 10 ft of water';
+const gpsNotStarted = 'Needs 1 minute over 10 ft of water';
 String gpsNotReady(String timeLeft) => 'Scanning for GPS. ETA $timeLeft.';
 String gpsLevelOutOfRange(int feet) =>
     'GPS puts the level at $feet ft, which this lake cannot reach. The level '
@@ -151,8 +151,8 @@ const helpType =
     'as you type. A typing mistake or an old level makes every depth wrong.';
 const helpNoLevelTitle = 'If you do not set a level';
 const helpNoLevel =
-    'Leave the level blank and the app uses the rough GPS level. That takes a '
-    'few minutes in water at least 10 ft deep. A level you set is used for 7 '
+    'Leave the level blank and the app uses the rough GPS level. That takes '
+    'about a minute in water at least 10 ft deep. A level you set is used for 7 '
     'days. After that, please set it again.';
 const helpReadingsTitle = 'What the readings mean';
 const helpDepthTitle = 'Depth';

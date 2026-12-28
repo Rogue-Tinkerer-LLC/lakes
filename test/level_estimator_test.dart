@@ -40,14 +40,14 @@ void main() {
   }
 
   group('LevelEstimator', () {
-    test('gives nothing before 2 minutes of data', () {
+    test('gives nothing before 1 minute of data', () {
       final estimator = LevelEstimator(lake);
 
-      feed(estimator, from: 0, to: 120);
+      feed(estimator, from: 0, to: 60);
       expect(estimator.estimate(phoneAboveWaterFt), isNull);
 
-      feed(estimator, from: 120, to: 121);
-      expect(estimator.estimate(phoneAboveWaterFt)!.minutes, 2);
+      feed(estimator, from: 60, to: 61);
+      expect(estimator.estimate(phoneAboveWaterFt)!.minutes, 1);
     });
 
     test('counts down to the first estimate', () {
@@ -55,12 +55,12 @@ void main() {
       expect(estimator.timeLeft, isNull);
 
       feed(estimator, from: 0, to: 31);
-      expect(estimator.timeLeft, const Duration(seconds: 90));
+      expect(estimator.timeLeft, const Duration(seconds: 30));
 
-      feed(estimator, from: 31, to: 101);
+      feed(estimator, from: 31, to: 41);
       expect(estimator.timeLeft, const Duration(seconds: 20));
 
-      feed(estimator, from: 101, to: 121);
+      feed(estimator, from: 41, to: 61);
       expect(estimator.timeLeft, Duration.zero);
     });
 

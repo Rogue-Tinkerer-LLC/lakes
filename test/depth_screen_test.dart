@@ -284,10 +284,10 @@ void main() {
     expect(find.text(strings.needsLevel), findsOneWidget);
   });
 
-  /// Sits on the lake for [seconds], long enough at 120 for a GPS level.
+  /// Sits on the lake for [seconds], long enough at 60 for a GPS level.
   /// 1482.9 m is 4865.15 ft, less 0.6 for the datum and 3 for the phone, so
   /// that level is 4861.55 ft.
-  Future<void> sitOnTheLake(WidgetTester tester, {int seconds = 120}) async {
+  Future<void> sitOnTheLake(WidgetTester tester, {int seconds = 60}) async {
     for (var second = 0; second <= seconds; second++) {
       now = noon.add(Duration(seconds: second));
       await fixAt(tester, 0, height: const Height.meanSeaLevel(1482.9));
@@ -328,7 +328,7 @@ void main() {
     expectRow('GPS level', 'None yet');
 
     await sitOnTheLake(tester);
-    expect(find.text('Entered 2 minutes ago'), findsOneWidget);
+    expect(find.text('Entered 1 minute ago'), findsOneWidget);
     expectRow('GPS level', '~4,861 ft');
   });
 
@@ -599,7 +599,7 @@ void main() {
 
     testWidgets('works after waiting on higher ground', (tester) async {
       await show(tester);
-      for (var second = 0; second <= 120; second++) {
+      for (var second = 0; second <= 60; second++) {
         now = noon.add(Duration(seconds: second));
         // 4903 ft, so 3 ft above the ground there.
         await fixAt(tester, 3, height: const Height.meanSeaLevel(1494.6));
@@ -627,12 +627,14 @@ void main() {
     bool enabled(WidgetTester tester) =>
         tester.widget<OutlinedButton>(button).enabled;
 
-    testWidgets('waits for 2 minutes of data and says so', (tester) async {
+    testWidgets('waits for 1 minute of data and says so', (tester) async {
       await show(tester);
       expect(enabled(tester), isFalse);
       expect(find.text(strings.gpsNotStarted), findsOneWidget);
 
-      await sitOnTheLake(tester, seconds: 85);
+      expect(strings.setFromGpsInfo, contains('at least 10 ft deep'));
+
+      await sitOnTheLake(tester, seconds: 25);
       expect(enabled(tester), isFalse);
       expect(find.text('Scanning for GPS. ETA 40 seconds.'), findsOneWidget);
     });
@@ -670,7 +672,7 @@ void main() {
 
     testWidgets('refuses a level the lake cannot reach', (tester) async {
       await show(tester);
-      for (var second = 0; second <= 120; second++) {
+      for (var second = 0; second <= 60; second++) {
         now = noon.add(Duration(seconds: second));
         await fixAt(tester, 0, height: const Height.meanSeaLevel(1600));
       }

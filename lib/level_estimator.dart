@@ -10,7 +10,7 @@ import 'level.dart';
 class LevelEstimator {
   LevelEstimator(this._lake);
 
-  static const minMinutes = 2;
+  static const minMinutes = 1;
 
   // Provisional: the numbers below are first guesses to be tuned on the water.
   static const minFixesPerMinute = 10;

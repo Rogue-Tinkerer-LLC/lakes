@@ -158,7 +158,7 @@ void main() {
       expect(find.text('0 ft within 98 ft'), findsNothing);
       expect(find.text('Under 1 ft within 98 ft'), findsOneWidget);
       expect(find.text('225° SW (magnetic)'), findsOneWidget);
-      expect(find.text('Scanning for GPS. ETA 120 seconds.'), findsOneWidget);
+      expect(find.text('Scanning for GPS. ETA 60 seconds.'), findsOneWidget);
       expectOneLineEach(tester);
 
       await fix(tester, speedMps: 30);
@@ -171,9 +171,9 @@ void main() {
     now = noon;
     await show(tester, null);
     expectOneLineEach(tester);
-    expect(find.text('Needs 2 minutes over 10 ft of water'), findsOneWidget);
+    expect(find.text('Needs 1 minute over 10 ft of water'), findsOneWidget);
 
-    for (var second = 0; second <= 120; second++) {
+    for (var second = 0; second <= 60; second++) {
       now = noon.add(Duration(seconds: second));
       await fix(tester, speedMps: 0);
     }
