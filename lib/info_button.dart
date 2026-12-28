@@ -69,9 +69,8 @@ const _labelStyle = TextStyle(fontSize: 16);
 
 /// The width [LabeledRow] needs for a label and its circled i. The icon leaves
 /// its own gap before the value.
-double labelWidth(BuildContext context, String label, {required bool info}) =>
-    textWidth(context, label, _labelStyle) +
-    (info ? kMinInteractiveDimension : 8);
+double labelWidth(BuildContext context, String label) =>
+    textWidth(context, label, _labelStyle) + kMinInteractiveDimension;
 
 /// The height of a [LabeledRow] with a circled i and its value below, [width]
 /// wide, holding [value].
@@ -98,14 +97,14 @@ class LabeledRow extends StatelessWidget {
   const LabeledRow({
     super.key,
     required this.label,
-    this.info,
+    required this.info,
     required this.labelWidth,
     required this.child,
     this.note,
   });
 
   final String label;
-  final String? info;
+  final String info;
 
   /// The room for the label, with the [child] to its right, or null to put the
   /// [child] below it.
@@ -117,12 +116,11 @@ class LabeledRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final info = this.info;
     final note = this.note;
     final name = Row(
       children: [
         Flexible(child: Text(label, style: _labelStyle)),
-        if (info != null) InfoButton(label: label, text: info),
+        InfoButton(label: label, text: info),
       ],
     );
     if (labelWidth case final width?) {
@@ -148,17 +146,7 @@ class LabeledRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: _stackedSpacing,
-        children: [
-          // As tall as a circled i, so that rows without one are spaced alike.
-          ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: kMinInteractiveDimension,
-            ),
-            child: name,
-          ),
-          child,
-          ?note,
-        ],
+        children: [name, child, ?note],
       ),
     );
   }

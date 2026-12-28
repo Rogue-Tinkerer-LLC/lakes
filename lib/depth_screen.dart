@@ -609,10 +609,7 @@ class _DepthScreenState extends State<DepthScreen> {
   double? _labelWidth(BuildContext context, double width) {
     double value(String text, [TextStyle style = _valueStyle]) =>
         textWidth(context, text, style);
-    final label = max(
-      width * 2 / 5,
-      labelWidth(context, strings.levelLabel, info: true),
-    );
+    final label = max(width * 2 / 5, labelWidth(context, strings.levelLabel));
     final widest =
         value(
           widget.lake.maxLevelFt.toStringAsFixed(1),
