@@ -238,6 +238,15 @@ void main() {
       expect(level.feet, 4861.0);
     });
 
+    test('lets an out-of-range correction replace its reading', () {
+      final time = noon.subtract(const Duration(minutes: 5));
+      final good = (time: time, feet: 4861.7);
+      final bad = (time: time, feet: -999999.0);
+
+      expect(choose([...readings(count: 95), good, bad]), isNull);
+      expect(choose([...readings(count: 95), bad, good])!.feet, 4861.7);
+    });
+
     test('takes readings in any order', () {
       final mixed = readings(newest: List.filled(8, 4862.5))..shuffle();
       final level = choose(mixed)!;
