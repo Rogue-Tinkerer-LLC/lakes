@@ -190,8 +190,9 @@ const helpMapMarks =
     'Slanted lines mark water that reads under 3 ft. The line along the shore '
     'is where the water should end. Gray is dry or was not surveyed. The boat '
     'points the same way as the compass, or is a dot with no heading. The '
-    'circle around it is how close the phone thinks its GPS position is. Do '
-    'not steer by the map.';
+    'circle around it is how close the phone thinks its GPS position is. '
+    'Without a good GPS position, the map shows no boat. Do not steer by the '
+    'map.';
 const helpMapWrongTitle = 'How it can be wrong';
 const helpMapWrong =
     'The map uses the same survey and water level as the depth, so it is wrong '
@@ -210,8 +211,8 @@ const helpPosition =
 const helpWrongLevelTitle = 'Whether the level is right';
 const helpWrongLevel =
     'If you move fast where the app reads dry or under 2 ft, it says the level '
-    'looks too low and hides the depth. It cannot tell when the level is too '
-    'high. That makes every depth read too deep.';
+    'looks too low and hides the depth and the map. It cannot tell when the '
+    'level is too high. That makes every depth read too deep.';
 const helpSupportTitle = 'Questions and problems';
 
 // The rest of the readings.
