@@ -568,6 +568,99 @@ void main() {
       expect(find.text('15 ft'), findsOneWidget);
     });
 
+    for (final MapEntry(key: way, value: close) in ways.entries) {
+      for (final (size, scale) in const [
+        (Size(360, 800), 1.0),
+        (Size(320, 640), 2.0),
+      ]) {
+        // Where it scrolls, only the handle takes a swipe.
+        if (scale > 1 && way.contains('swipe')) continue;
+        testWidgets('says why a level was not used on closing by $way, at '
+            'scale $scale', (tester) async {
+          final calls = <String>[];
+          final messenger = tester.binding.defaultBinaryMessenger;
+          messenger.setMockMethodCallHandler(SystemChannels.platform, (
+            call,
+          ) async {
+            calls.add(call.method);
+            return null;
+          });
+          addTearDown(
+            () => messenger.setMockMethodCallHandler(
+              SystemChannels.platform,
+              null,
+            ),
+          );
+          Future<void> goOut() async {
+            // A tap needs some of the map beside the panel.
+            await (way == 'a tap on the map' && scale > 1
+                ? tester.tap(button)
+                : close(tester));
+            await slide(tester);
+          }
+
+          await show(tester, size: size, scale: scale);
+          await fixAt(tester);
+          await openPanel(tester);
+          final why = find.textContaining('Enter 47');
+          await tester.enterText(field, '48.7');
+          await tester.pump();
+          expect(why, findsNothing);
+          await goOut();
+
+          // As the keyboard's done key does, with the reason in view.
+          expect(tester.widget<TextField>(field).controller!.text, '4860.0');
+          expect(why.hitTestable(), findsOneWidget);
+          expect(tester.testTextInput.isVisible, isFalse);
+          expect(
+            tester.getRect(find.byType(SingleChildScrollView)).top,
+            tester.getRect(find.byType(AppBar)).bottom,
+          );
+          expect(find.byType(Drawer), findsNothing);
+          expect(cellsOf(tester).view.center.col, closeTo(150.5, 0.01));
+
+          // It has been said.
+          await goOut();
+          expect(field, findsNothing);
+          expect(calls, isNot(contains('SystemNavigator.pop')));
+          await openPanel(tester);
+          expect(why, findsNothing);
+          expect(tester.widget<TextField>(field).controller!.text, '4860.0');
+        });
+      }
+    }
+
+    testWidgets('closes at once when the reason has been seen', (tester) async {
+      await show(tester);
+      await openPanel(tester);
+      final why = find.textContaining('Enter 47');
+      await tester.enterText(field, '48.7');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      expect(why, findsOneWidget);
+      await tester.tap(button);
+      await slide(tester);
+      expect(field, findsNothing);
+    });
+
+    testWidgets('with no level before it, keeps what was typed', (
+      tester,
+    ) async {
+      await show(tester, level: false);
+      await openPanel(tester);
+      await tester.enterText(field, '48.7');
+      await tester.pump(typingPause);
+      await tester.tap(button);
+      await slide(tester);
+      expect(field, findsOneWidget);
+      await tester.tap(button);
+      await slide(tester);
+      expect(field, findsNothing);
+      await openPanel(tester);
+      expect(find.widgetWithText(TextField, '48.7'), findsOneWidget);
+      expect(find.textContaining('Enter 47'), findsOneWidget);
+    });
+
     testWidgets('does not slide where the phone leaves out motion', (
       tester,
     ) async {

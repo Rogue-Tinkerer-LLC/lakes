@@ -84,6 +84,10 @@ class _DepthScreenState extends State<DepthScreen> {
   bool _gaugeFailed = false;
   bool _lookingUp = false;
   String? _note;
+  final _noteKey = GlobalKey();
+
+  /// Whether a bad level was typed that nothing has yet said was not used.
+  bool _refusalUnseen = false;
   Fix? _fix;
 
   /// When the last fix came, kept after the fix itself is dropped.
@@ -107,6 +111,7 @@ class _DepthScreenState extends State<DepthScreen> {
 
   /// Whether the depth and the water level are out over the map.
   bool _panelOpen = false;
+  bool _menuOpen = false;
 
   @override
   void initState() {
@@ -316,6 +321,7 @@ class _DepthScreenState extends State<DepthScreen> {
   /// Waits for a pause, so that half a number is not taken for a bad one.
   void _onTyped(String _) {
     _typing?.cancel();
+    _refusalUnseen = false;
     setState(() => _typing = Timer(typingPause, _useTyped));
   }
 
@@ -348,6 +354,7 @@ class _DepthScreenState extends State<DepthScreen> {
     if (feet == null) {
       // The level in use stays until a good one replaces it, since a bad one
       // may only be half typed.
+      _refusalUnseen = true;
       setState(
         () => _note = strings.levelOutOfRange(
           lake.minLevelFt.toStringAsFixed(1),
@@ -396,9 +403,24 @@ class _DepthScreenState extends State<DepthScreen> {
       _panelOpen ? _closePanel() : setState(() => _panelOpen = true);
 
   void _closePanel() {
-    // Uses what was typed, as leaving the field always does.
+    // Uses what was typed, as leaving the field always does. Not left to the
+    // focus, which reports only later.
     _fieldFocus.unfocus();
-    setState(() => _panelOpen = false);
+    _finishTyping();
+    if (_refusalUnseen) {
+      // Stays this once, or the reason would go away with it.
+      _refusalUnseen = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final note = _noteKey.currentContext;
+        if (note != null) Scrollable.ensureVisible(note, alignment: 1);
+      });
+      return;
+    }
+    setState(() {
+      _panelOpen = false;
+      // Not beside a good level the next time.
+      if (_field.text == _fieldText(_saved)) _note = null;
+    });
   }
 
   @override
@@ -410,7 +432,8 @@ class _DepthScreenState extends State<DepthScreen> {
           MediaQuery.viewPaddingOf(context).bottom,
     );
     return PopScope(
-      canPop: !_panelOpen,
+      // Back closes an open menu first.
+      canPop: !_panelOpen || _menuOpen,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _closePanel();
       },
@@ -431,8 +454,8 @@ class _DepthScreenState extends State<DepthScreen> {
         ),
         drawer: MenuDrawer(about: (_) => AboutPage(lake: widget.lake)),
         drawerEdgeDragWidth: menuEdge + MediaQuery.paddingOf(context).left,
-        // Back would else close the panel, under an open menu.
         onDrawerChanged: (isOpen) {
+          setState(() => _menuOpen = isOpen);
           if (isOpen && _panelOpen) _closePanel();
         },
         body: SafeArea(
@@ -528,7 +551,11 @@ class _DepthScreenState extends State<DepthScreen> {
                       decimal: true,
                     ),
                     onChanged: _onTyped,
-                    onSubmitted: (_) => _finishTyping(),
+                    onSubmitted: (_) {
+                      _finishTyping();
+                      // The reason is right below.
+                      _refusalUnseen = false;
+                    },
                     // The iPhone's number pad has no key that closes
                     // it. Not the scope's unfocus, which remembers
                     // the field and hands it back when a dialog or
@@ -568,7 +595,7 @@ class _DepthScreenState extends State<DepthScreen> {
                   ),
                 ),
               ),
-              if (_note case final note?) _Notice(note),
+              if (_note case final note?) _Notice(note, key: _noteKey),
             ],
           ),
         ),
@@ -704,7 +731,7 @@ String _keepUnits(String value) => value.replaceAll(' ft', '\u00A0ft');
 
 /// Something the user must not miss, such as a level out of range.
 class _Notice extends StatelessWidget {
-  const _Notice(this.text);
+  const _Notice(this.text, {super.key});
 
   final String text;
 
