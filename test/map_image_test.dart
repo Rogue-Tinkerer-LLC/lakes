@@ -37,6 +37,7 @@ void main() {
     List<int?> row, {
     MapColors colors = MapColors.dark,
     double levelFt = level,
+    bool stipple = false,
   }) {
     final frame = (
       zoom: 3,
@@ -48,7 +49,7 @@ void main() {
       colors: colors,
     );
     final floor = lakeOf([row, row, row]).floor;
-    final painted = paintCells(floor, null, frame);
+    final painted = paintCells(floor, null, frame, stipple: stipple);
     return (
       cell: (cell) => [
         for (var y = 0; y < 8; y++)
@@ -117,6 +118,38 @@ void main() {
         shadeAt(depth.feet, bands),
         if (depth.feet < 3) MapColors.hatch,
       }, reason: '$value');
+    }
+  });
+
+  test('a stipple never makes a depth look deeper', () {
+    // The middle of the row sets the fine bands.
+    for (final middle in [15, 40, 57, 80, 105]) {
+      final depths = [
+        for (var feet = 3; feet <= 110; feet++) feet,
+        for (var i = 0; i < 60; i++) middle,
+        for (var feet = 110; feet >= 3; feet--) feet,
+      ];
+      final painted = paint([
+        for (final feet in depths) value(feet + 0.5),
+      ], stipple: true);
+      final bands = painted.bands!;
+      var stippledDepths = 0;
+      for (final (cell, feet) in depths.indexed) {
+        final own = shadeAt(feet, bands);
+        final colors = painted.cell(cell).toSet();
+        expect(colors, contains(own), reason: '$feet ft of $bands');
+        for (final color in colors) {
+          expect(
+            color.computeLuminance(),
+            greaterThanOrEqualTo(own.computeLuminance()),
+            reason: '$feet ft of $bands',
+          );
+        }
+        if (colors.length > 1) stippledDepths++;
+        // The bands that are the same in every view.
+        if (feet < 10) expect(colors, {own});
+      }
+      expect(stippledDepths, greaterThan(0), reason: '$bands');
     }
   });
 

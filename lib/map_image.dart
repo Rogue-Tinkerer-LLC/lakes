@@ -45,6 +45,7 @@ PaintedCells paintCells(
   MapFrame frame, {
   DepthBands? were,
   bool keepBands = false,
+  bool stipple = stippled,
 }) {
   // Zoomed in, a cell is several pixels. Zoomed out, a pixel is one block.
   final shift = max(frame.zoom, 0);
@@ -115,13 +116,13 @@ PaintedCells paintCells(
       for (final shade in MapColors.shadesOf(bands)) _rgba(shade),
   ];
   final shades = Uint32List(dryFrom);
-  final deeper = Uint32List(stippled ? dryFrom : 0);
-  final quarters = Uint8List(stippled ? dryFrom : 0);
+  final shallower = Uint32List(stipple ? dryFrom : 0);
+  final quarters = Uint8List(stipple ? dryFrom : 0);
   for (var value = 0; bands != null && value < dryFrom; value++) {
     final band = bands.bandOf(depths[value]);
     shades[value] = shadeOf[band];
-    if (!stippled) continue;
-    deeper[value] = shadeOf[min(band + 1, shadeOf.length - 1)];
+    if (!stipple) continue;
+    shallower[value] = shadeOf[max(band - 1, 0)];
     quarters[value] = bands.quartersOf(depths[value]);
   }
   final hatchedFrom = depths.indexWhere((feet) => feet < hatchedFt);
@@ -145,8 +146,8 @@ PaintedCells paintCells(
       if (value < dryFrom) {
         pixel = hatchedFt > 0 && value >= hatchedFrom && onHatch(x, y)
             ? hatch
-            : stippled && onStipple(x, y, quarters[value])
-            ? deeper[value]
+            : stipple && onStipple(x, y, quarters[value])
+            ? shallower[value]
             : shades[value];
       } else {
         final atShore =

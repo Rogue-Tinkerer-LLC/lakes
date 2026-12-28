@@ -166,14 +166,17 @@ class LegendPainter extends CustomPainter {
         Paint()..color = shade,
       );
     }
-    for (var band = 1; stippled && band < shades.length - 1; band++) {
-      final steps = stippleSteps(bands.starts[band], bands.starts[band + 1]);
+    for (var band = 1; stippled && band < shades.length; band++) {
+      final steps = bands.stepsOf(band).length;
       final left = ((band + 1) * width).ceil();
-      final next = Paint()..color = shades[band + 1];
+      final before = Paint()..color = shades[band - 1];
       for (var y = 0; y < barHeight; y++) {
         for (var x = 0; x < width.floor(); x++) {
-          if (onStipple(x, y, x * steps.length ~/ width)) {
-            canvas.drawRect(Rect.fromLTWH(left + x + 0.0, y + 0.0, 1, 1), next);
+          if (onStipple(x, y, steps - 1 - x * steps ~/ width)) {
+            canvas.drawRect(
+              Rect.fromLTWH(left + x + 0.0, y + 0.0, 1, 1),
+              before,
+            );
           }
         }
       }

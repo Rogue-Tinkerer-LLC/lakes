@@ -18,7 +18,7 @@ List<int> stippleSteps(int from, int to) => to - from < 4
     ? [from]
     : [for (var i = 0; i < 4; i++) from + i * (to - from) ~/ 4];
 
-/// Whether a pixel has the shade of the next deeper band, where [quarters] of 4
+/// Whether a pixel has the shade of the next shallower band, where [quarters] of 4
 /// have it.
 bool onStipple(int x, int y, int quarters) =>
     const [0, 2, 3, 1][(y & 1) * 2 + (x & 1)] < quarters;
@@ -166,15 +166,22 @@ class DepthBands {
   /// depths are rounded down.
   int bandOf(int depthFt) => starts.lastIndexWhere((start) => start <= depthFt);
 
-  /// How many quarters of the way to the next band's shade a depth is. The
-  /// first band is told by its hatch, and the last has no next one.
+  /// Where the steps within a band start. The bands up to 10 ft have only one,
+  /// as they look the same in every view, and so does the next one, or where
+  /// 10 ft is would not show.
+  List<int> stepsOf(int band) => band < _shallow.length
+      ? [starts[band]]
+      : stippleSteps(
+          starts[band],
+          band == count - 1 ? deepest : starts[band + 1],
+        );
+
+  /// How many quarters of the pixels at a depth have the shade of the band
+  /// before it. Never that of the next one, as nothing on the map may look
+  /// deeper than it is.
   int quartersOf(int depthFt) {
-    final band = bandOf(depthFt);
-    if (!stippled || band == 0 || band == count - 1) return 0;
-    return stippleSteps(
-      starts[band],
-      starts[band + 1],
-    ).lastIndexWhere((start) => start <= depthFt);
+    final steps = stepsOf(bandOf(depthFt));
+    return steps.length - 1 - steps.lastIndexWhere((from) => from <= depthFt);
   }
 
   /// The bands for a new view, given that this was the last one. They grow as
