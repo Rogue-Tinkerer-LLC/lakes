@@ -157,6 +157,60 @@ def test_source_cells_are_read_back_unchanged(bundled):
     assert same.all()
 
 
+def test_fitted_formula_matches_the_accurate_pipeline(bundled):
+    grid = bundled[0]["grid"]
+    lon, lat, easting, northing = build.points_over(grid, 701)  # fitted on 60
+    fitted_easting, fitted_northing = lakegrid.to_grid_ft(grid, lat, lon)
+    misfit_ft = np.hypot(fitted_easting - easting, fitted_northing - northing)
+    print(
+        f"\nmisfit ft: max {misfit_ft.max():.3f}, "
+        f"P99.9 {np.percentile(misfit_ft, 99.9):.3f}"
+    )
+
+    assert misfit_ft.max() <= 0.2
+
+
+def test_points_away_from_the_center_find_their_cell(bundled):
+    header, values = bundled
+    grid = header["grid"]
+    rng = np.random.default_rng(2023)
+    row, col = np.nonzero(values != lakegrid.NODATA)
+    pick = rng.choice(len(row), 1_000_000, replace=False)
+    row, col = row[pick], col[pick]
+    lon, lat = cells_to_wgs84(
+        grid, row + rng.random(len(row)), col + rng.random(len(col))
+    )
+    easting, northing = lakegrid.to_grid_ft(grid, lat, lon)
+    found_row = np.floor((grid["north_ft"] - northing) / grid["cell_ft"])
+    found_col = np.floor((easting - grid["west_ft"]) / grid["cell_ft"])
+    right = (found_row == row) & (found_col == col)
+    print(f"\n{right.mean():.2%} of random points found their own cell")
+
+    assert right.mean() >= 0.99
+
+
+@pytest.mark.parametrize(
+    ("lat", "lon", "crest_ft"),
+    [
+        (38.28054, -104.80025, 4865.1),  # Middle Island
+        (38.27320, -104.75055, 4866.6),  # Shiprock Island
+        (38.26645, -104.78497, 4864.5),  # ridge north of Peck Creek Cove
+    ],
+)
+def test_crests_read_at_their_surveyed_height(bundled, lat, lon, crest_ft):
+    header, values = bundled
+    x, y = pyproj.Transformer.from_pipeline(WGS84_TO_GRID).transform(lon, lat)
+    east, north = np.meshgrid(np.arange(-150, 151), np.arange(-150, 151))
+    near = np.hypot(east, north) <= 150
+    around = pyproj.Transformer.from_pipeline(GRID_TO_WGS84).transform(
+        x + east[near], y + north[near], errcheck=True
+    )
+    found = lakegrid.read_floor(header["grid"], values, around[1], around[0])
+    print(f"\ncrest {np.nanmax(found):.1f} ft, surveyed {crest_ft} ft")
+
+    assert np.nanmax(found) == pytest.approx(crest_ft, abs=0.01)
+
+
 def test_sonar_agrees_with_the_bundled_floor(bundled, sonar):
     header, values = bundled
     lon, lat, navd88_ft = sonar
@@ -168,13 +222,15 @@ def test_sonar_agrees_with_the_bundled_floor(bundled, sonar):
     print(
         f"\n{read.sum()} of {len(read)} soundings read. Residual ft: "
         f"mean {residual.mean():.3f}, median {np.median(residual):.3f}, "
-        f"SD {residual.std():.3f}, P95 abs {p95:.3f}. "
+        f"SD {residual.std():.3f}, P95 abs {p95:.3f}, "
+        f"over 1 ft above the floor shown {(residual > 1).mean():.2%}. "
         f"Mean without the datum step {without_datum.mean():.3f}"
     )
 
     assert read.sum() >= 200_000
     assert read.mean() > 0.99
     assert abs(residual.mean()) < 0.1
+    assert (residual > 1).mean() < 0.02
     assert without_datum.mean() == pytest.approx(2.73, abs=0.1)
 
 
