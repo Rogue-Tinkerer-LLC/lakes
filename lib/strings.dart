@@ -186,10 +186,9 @@ String speed(int mph) => '$mph mph';
 const headingLabel = 'Heading';
 const headingInfo =
     'When the boat is moving, this is the direction it is going, from true '
-    'north. Otherwise it is where the phone points, from magnetic north. Do '
-    'not steer by it.';
-String gpsHeading(String heading) => '$heading true (GPS)';
-String compassHeading(String heading) => '$heading magnetic (compass)';
+    'north. A heading marked magnetic is where the phone points, from '
+    'magnetic north. Do not steer by it.';
+String magneticHeading(String heading) => '$heading (magnetic)';
 const accuracyLabel = 'GPS accuracy';
 const accuracyInfo =
     'How close the phone thinks its position is. The boat can be farther off '

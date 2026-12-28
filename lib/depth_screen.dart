@@ -300,11 +300,11 @@ class _DepthScreenState extends State<DepthScreen> {
                   label: strings.headingLabel,
                   info: strings.headingInfo,
                   child: _Value(
-                    (heading.fromCourse
-                        ? strings.gpsHeading
-                        : strings.compassHeading)(
-                      formatHeading(heading.degrees),
-                    ),
+                    heading.fromCourse
+                        ? formatHeading(heading.degrees)
+                        : strings.magneticHeading(
+                            formatHeading(heading.degrees),
+                          ),
                   ),
                 ),
               if (fix?.accuracyM case final accuracyM?)

@@ -142,7 +142,7 @@ void main() {
     expect(find.textContaining('GPS accuracy is poor'), findsNothing);
     expectRow('Level in use', '4861.7 ft, typed 2 days ago');
     expectRow('Speed', '20 mph');
-    expectRow('Heading', '274° W true (GPS)');
+    expectRow('Heading', '274° W');
     expectRow('GPS accuracy', '20 ft');
     expectRow('Position', '38°16\'12.0"N');
     expectRow('Position', '104°46\'48.0"W');
@@ -170,7 +170,7 @@ void main() {
     await tester.pump();
     await fixAt(tester, 0, speedMps: 0, courseDeg: 274);
 
-    expectRow('Heading', '45° NE magnetic (compass)');
+    expectRow('Heading', '45° NE (magnetic)');
   });
 
   testWidgets('says why there is no fix', (tester) async {
