@@ -163,6 +163,8 @@ class _DepthScreenState extends State<DepthScreen> {
         case NoFix(:final reason):
           _dropFix(reason);
         case GotFix(:final fix):
+          // A delayed position must not replace a newer one.
+          if (_fix?.time.isAfter(fix.time) ?? false) return;
           _fix = fix;
           _fixArrived = widget.now();
           _tooShallowSince = tooShallowSince(

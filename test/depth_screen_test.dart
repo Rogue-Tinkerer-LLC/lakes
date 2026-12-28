@@ -348,6 +348,40 @@ void main() {
     expect(find.textContaining('was 0 seconds ago.'), findsOneWidget);
   });
 
+  testWidgets('ignores a position older than the one held', (tester) async {
+    await show(tester, savedLevel: typed);
+    Future<void> stamped(int second, double col) async {
+      location.add(
+        GotFix(
+          Fix(
+            time: noon.add(Duration(seconds: second)),
+            lat: latOf(0),
+            lon: lonOf(col),
+            accuracyM: 1,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+    }
+
+    now = noon.add(const Duration(seconds: 14));
+    await stamped(14, 0);
+    now = noon.add(const Duration(seconds: 15));
+    await stamped(1, 1);
+    expect(depth('21 ft'), findsOneWidget);
+    expect(depth('11 ft'), findsNothing);
+
+    // The ignored one did not count as hearing from the GPS.
+    now = noon.add(const Duration(seconds: 30));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('was 16 seconds ago.'), findsOneWidget);
+
+    // With nothing held, an earlier stamp is all there is.
+    await stamped(1, 1);
+    expect(depth('11 ft'), findsOneWidget);
+  });
+
   testWidgets('shows no depth without a level', (tester) async {
     await show(tester);
     await fixAt(tester, 0);
