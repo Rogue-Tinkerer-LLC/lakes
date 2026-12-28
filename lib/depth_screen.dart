@@ -304,7 +304,7 @@ class _DepthScreenState extends State<DepthScreen> {
                 estimate == null
                     ? strings.noGpsEstimate
                     : strings.gpsEstimate(
-                        estimate.feet.round(),
+                        estimate.feet.floor(),
                         estimate.spreadFt.ceil(),
                         estimate.minutes,
                       ),
@@ -401,7 +401,7 @@ class _DepthScreenState extends State<DepthScreen> {
       LevelSource.detected => strings.detectedLevel(feet, age),
       LevelSource.gps when level.age != null => strings.setGpsLevel(feet, age),
       LevelSource.gps => strings.gpsLevel(
-        estimate!.feet.round(),
+        estimate!.feet.floor(),
         estimate.spreadFt.ceil(),
         estimate.minutes,
       ),
@@ -409,9 +409,10 @@ class _DepthScreenState extends State<DepthScreen> {
   }
 }
 
-/// A GPS level is too rough for tenths.
+/// A GPS level is too rough for tenths. It rounds down, since a level that is
+/// too high reads too deep.
 String _levelFeet(double feet, LevelSource source) =>
-    feet.toStringAsFixed(source == LevelSource.gps ? 0 : 1);
+    source == LevelSource.gps ? '${feet.floor()}' : feet.toStringAsFixed(1);
 
 String _fieldText(SavedLevel? level) =>
     level == null ? '' : _levelFeet(level.feet, level.source);

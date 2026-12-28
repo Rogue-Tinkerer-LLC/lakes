@@ -273,7 +273,7 @@ void main() {
     await tester.enterText(heightField, '13');
     await tester.pump();
 
-    expect(find.textContaining('Level about 4852 ft'), findsOneWidget);
+    expect(find.textContaining('Level about 4851 ft'), findsOneWidget);
     expect(find.text('11 ft'), findsOneWidget);
     expect(storedHeights, [13]);
   });
@@ -295,7 +295,7 @@ void main() {
 
     expect(
       find.text(
-        'Level about 4862 ft from GPS. Rough: GPS height can be off by tens '
+        'Level about 4861 ft from GPS. Rough: GPS height can be off by tens '
         'of feet. Readings steady to 4 ft over 2 min.',
       ),
       findsOneWidget,
@@ -314,7 +314,7 @@ void main() {
     expect(find.text('Level 4861.7 ft, typed 2 minutes ago'), findsOneWidget);
     expect(
       find.text(
-        'GPS level about 4862 ft. Rough: GPS height can be off by tens of '
+        'GPS level about 4861 ft. Rough: GPS height can be off by tens of '
         'feet. Readings steady to 4 ft over 2 min.',
       ),
       findsOneWidget,
@@ -511,9 +511,9 @@ void main() {
       await tapText(tester, 'Set from GPS');
       await tester.pump();
 
-      expect(find.widgetWithText(TextField, '4862'), findsOneWidget);
+      expect(find.widgetWithText(TextField, '4861'), findsOneWidget);
       expect(
-        find.text('Level 4862 ft, rough, set from GPS just now'),
+        find.text('Level 4861 ft, rough, set from GPS just now'),
         findsOneWidget,
       );
       expect(stored.single!.feet, closeTo(4861.55, 0.01));
@@ -522,18 +522,15 @@ void main() {
 
       await tester.enterText(heightField, '13');
       await tester.pump();
-      expect(find.widgetWithText(TextField, '4862'), findsOneWidget);
+      expect(find.widgetWithText(TextField, '4861'), findsOneWidget);
     });
 
-    testWidgets('keeps whole feet for a saved GPS level', (tester) async {
-      await show(
-        tester,
-        savedLevel: SavedLevel(4861.55, LevelSource.gps, noon),
-      );
+    testWidgets('rounds down for a saved GPS level', (tester) async {
+      await show(tester, savedLevel: SavedLevel(4859.7, LevelSource.gps, noon));
 
-      expect(find.widgetWithText(TextField, '4862'), findsOneWidget);
+      expect(find.widgetWithText(TextField, '4859'), findsOneWidget);
       expect(
-        find.text('Level 4862 ft, rough, set from GPS just now'),
+        find.text('Level 4859 ft, rough, set from GPS just now'),
         findsOneWidget,
       );
 
@@ -541,7 +538,7 @@ void main() {
       await fixAt(tester, 0);
       expect(
         find.text(
-          'The saved level, 4862 ft, was set 9 days ago. It is too old to use.',
+          'The saved level, 4859 ft, was set 9 days ago. It is too old to use.',
         ),
         findsOneWidget,
       );
