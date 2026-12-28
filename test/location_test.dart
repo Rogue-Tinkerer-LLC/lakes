@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter_rotation_sensor/flutter_rotation_sensor.dart';
@@ -7,6 +8,35 @@ import 'package:lakes/level.dart';
 import 'package:lakes/location.dart';
 
 import 'fixtures.dart';
+
+/// A phone with location on and allowed, whose position stream never ends.
+class FakeGeolocator extends GeolocatorPlatform {
+  LocationAccuracyStatus accuracy = LocationAccuracyStatus.precise;
+  final _positions = StreamController<Position>.broadcast();
+
+  void send({required double accuracy}) => _positions.add(
+    Position.fromMap({
+      'latitude': 38.27,
+      'longitude': -104.78,
+      'accuracy': accuracy,
+      'timestamp': DateTime.now().millisecondsSinceEpoch.toDouble(),
+    }),
+  );
+
+  @override
+  Future<bool> isLocationServiceEnabled() async => true;
+
+  @override
+  Future<LocationPermission> checkPermission() async =>
+      LocationPermission.whileInUse;
+
+  @override
+  Future<LocationAccuracyStatus> getLocationAccuracy() async => accuracy;
+
+  @override
+  Stream<Position> getPositionStream({LocationSettings? locationSettings}) =>
+      _positions.stream;
+}
 
 void main() {
   group('fixFromAndroid', () {
@@ -164,7 +194,7 @@ void main() {
   // The third number was a height once, and old commands still pass it.
   for (final text in ['38.2700,-104.7800', '38.2700,-104.7800,1463.3']) {
     test('parseFakeFix reads the position in "$text"', () {
-      final fix = parseFakeFix(text, noon);
+      final fix = parseFakeFix(text, noon)!;
 
       expect(fix.time, noon);
       expect(fix.lat, 38.27);
@@ -176,16 +206,35 @@ void main() {
   }
 
   test('parseFakeFix reads a speed in mph, and a course', () {
-    final fix = parseFakeFix('38.2700,-104.7800,1463.3,12,300', noon);
+    final fix = parseFakeFix('38.2700,-104.7800,1463.3,12,300', noon)!;
 
     expect(fix.lat, 38.27);
     expect(fix.lon, -104.78);
     expect(fix.speedMps, closeTo(5.36, 0.01));
     expect(fix.courseDeg, 300);
     // The course can be left out too.
-    final noCourse = parseFakeFix('38.2700,-104.7800,1463.3,12', noon);
+    final noCourse = parseFakeFix('38.2700,-104.7800,1463.3,12', noon)!;
     expect(noCourse.speedMps, fix.speedMps);
     expect(noCourse.courseDeg, isNull);
+  });
+
+  group('locationUpdates', () {
+    late FakeGeolocator geolocator;
+    setUp(() => GeolocatorPlatform.instance = geolocator = FakeGeolocator());
+
+    // A widget test for its fake clock.
+    for (final text in ['38.27', '38.27,-104.78,', '38.27,-104.78,0,fast']) {
+      testWidgets('reads the GPS when FAKE_FIX is "$text"', (tester) async {
+        final updates = <LocationUpdate>[];
+        final subscription = locationUpdates(fakeFix: text).listen(updates.add);
+        await tester.pump(const Duration(seconds: 1));
+        geolocator.send(accuracy: 4);
+        await tester.pump();
+
+        expect(updates.last, isA<GotFix>());
+        unawaited(subscription.cancel());
+      });
+    }
   });
 
   group('compassFromOrientation', () {

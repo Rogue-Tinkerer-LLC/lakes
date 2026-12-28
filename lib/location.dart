@@ -38,13 +38,16 @@ const maxFixAge = Duration(seconds: 15);
 
 /// Fixes for as long as someone listens, with the reason whenever there are
 /// none. Settings changed while the app is open are picked up by the retry.
-Stream<LocationUpdate> locationUpdates() async* {
-  if (!kReleaseMode && _fakeFix.isNotEmpty) {
-    yield* Stream.periodic(
-      const Duration(seconds: 1),
-      (_) => GotFix(parseFakeFix(_fakeFix, DateTime.now())),
-    );
-    return;
+Stream<LocationUpdate> locationUpdates({String fakeFix = _fakeFix}) async* {
+  if (!kReleaseMode && fakeFix.isNotEmpty) {
+    if (parseFakeFix(fakeFix, DateTime.now()) != null) {
+      yield* Stream.periodic(
+        const Duration(seconds: 1),
+        (_) => GotFix(parseFakeFix(fakeFix, DateTime.now())!),
+      );
+      return;
+    }
+    debugPrint('Ignoring a malformed FAKE_FIX: $fakeFix');
   }
   var asked = false;
   while (true) {
@@ -135,10 +138,11 @@ Fix fixFromApple(Position position) => Fix(
 
 /// Latitude, longitude, a height that is ignored, speed in mph, and course in
 /// degrees clockwise from true north. All after the longitude can be left out.
-/// The position stays put, whatever the speed.
-Fix parseFakeFix(String text, DateTime time) {
-  final values = text.split(',').map(double.parse).toList();
-  final [lat, lon, ...] = values;
+/// The position stays put, whatever the speed. Null when [text] is malformed.
+Fix? parseFakeFix(String text, DateTime time) {
+  final values = text.split(',').map(double.tryParse).toList();
+  if (values.length < 2 || values.contains(null)) return null;
+  final [lat!, lon!, ...] = values;
   return Fix(
     time: time,
     lat: lat,
