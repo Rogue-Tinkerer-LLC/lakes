@@ -34,7 +34,11 @@ const dryOrVeryShallow = 'Dry or very shallow';
 const underOneFoot = 'Less than 1 ft';
 String feet(int feet) => '$feet ft';
 
-String shallowest(String depth) => 'Shallowest within GPS accuracy: $depth';
+String shallowest(int radius, String depth) =>
+    'Shallowest within $radius ft: $depth';
+String wideAccuracy(int accuracy, int radius) =>
+    'GPS accuracy is poor: $accuracy ft. The boat could be outside the '
+    '$radius ft searched for the shallowest spot.';
 
 // The level in use.
 String typedLevel(String feet, String age) => 'Level $feet ft, typed $age';

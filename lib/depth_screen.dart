@@ -345,11 +345,16 @@ class _DepthScreenState extends State<DepthScreen> {
       fix.lon,
       fix.nearbyRadiusM,
     );
+    final radiusFt = (fix.nearbyRadiusM * feetPerMetre).round();
     final shallowest = depthOver(nearby?.max, level?.feet);
     return [
       _BigText(_describeDepth(depth)),
       if (shallowest != null)
-        _Line(strings.shallowest(_describeDepth(shallowest))),
+        _Line(strings.shallowest(radiusFt, _describeDepth(shallowest))),
+      if (fix.accuracyM case final accuracyM? when accuracyM > maxNearbyRadiusM)
+        _Line(
+          strings.wideAccuracy((accuracyM * feetPerMetre).ceil(), radiusFt),
+        ),
     ];
   }
 

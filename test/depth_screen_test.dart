@@ -119,13 +119,29 @@ void main() {
     await fixAt(tester, 0, accuracyM: 6, speedMps: 8.94, courseDeg: 274);
 
     expect(find.text('21 ft'), findsOneWidget);
-    expect(find.text('Shallowest within GPS accuracy: 11 ft'), findsOneWidget);
+    expect(find.text('Shallowest within 20 ft: 11 ft'), findsOneWidget);
+    expect(find.textContaining('GPS accuracy is poor'), findsNothing);
     expect(find.text('Level 4861.7 ft, typed 2 days ago'), findsOneWidget);
     expect(find.text('Speed: 20 mph'), findsOneWidget);
     expect(find.text('Heading: 274° W (true, GPS course)'), findsOneWidget);
     expect(find.text('GPS accuracy: 20 ft'), findsOneWidget);
     expect(find.text('Position: 38.27000, -104.78000'), findsOneWidget);
     expect(find.text('Lake floor here: 4840.0 ft elevation'), findsOneWidget);
+  });
+
+  testWidgets('says when GPS accuracy is past the search', (tester) async {
+    await show(tester, savedLevel: typed);
+    const warning =
+        'GPS accuracy is poor: 197 ft. The boat could be outside the 98 ft '
+        'searched for the shallowest spot.';
+
+    await fixAt(tester, 0, accuracyM: 30);
+    expect(find.textContaining('Shallowest within 98 ft: '), findsOneWidget);
+    expect(find.textContaining('GPS accuracy is poor'), findsNothing);
+
+    await fixAt(tester, 0, accuracyM: 60);
+    expect(find.textContaining('Shallowest within 98 ft: '), findsOneWidget);
+    expect(find.text(warning), findsOneWidget);
   });
 
   testWidgets('shows the compass when still', (tester) async {
