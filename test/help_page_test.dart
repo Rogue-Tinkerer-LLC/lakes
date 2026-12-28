@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lakes/heading.dart';
 import 'package:lakes/help_page.dart';
 import 'package:lakes/map_bands.dart';
 import 'package:lakes/strings.dart' as strings;
@@ -17,10 +18,10 @@ const entries = [
   (strings.helpNoLevelTitle, strings.helpNoLevel),
   (strings.helpDepthTitle, strings.helpDepth),
   (strings.shallowestLabel, strings.shallowestInfo),
-  (strings.compassTitle, strings.compassInfo),
   (strings.helpMapMoveTitle, strings.helpMapMove),
   (strings.helpMapShadesTitle, strings.helpMapShades),
   (strings.helpMapMarksTitle, strings.helpMapMarks),
+  (strings.helpMapBoatTitle, strings.helpMapBoat),
   (strings.helpMapWrongTitle, strings.helpMapWrong),
   (strings.helpBottomTitle, strings.helpBottom),
   (strings.helpPositionTitle, strings.helpPosition),
@@ -66,6 +67,7 @@ void main() {
     'set from GPS',
     'magnetic',
     'true north',
+    'compass',
   ];
 
   void expectNoneRemoved(Iterable<String> texts) {
@@ -98,7 +100,6 @@ void main() {
     const dialogs = {
       'levelInfo': strings.levelInfo,
       'shallowestInfo': strings.shallowestInfo,
-      'compassInfo': strings.compassInfo,
     };
     // A new one must be added above.
     final declared = RegExp(r'const (\w+Info) =')
@@ -116,10 +117,12 @@ void main() {
     );
   });
 
-  test('the Compass text names the speed where the course takes over', () {
+  test('the boat text names the speed where the course takes over', () {
     expect(
-      strings.compassInfo,
-      contains('Above 2 mph, it shows where the boat is going.'),
+      strings.helpMapBoat,
+      contains(
+        'Above ${courseMinMph.round()} mph, it shows where the boat is going.',
+      ),
     );
   });
 

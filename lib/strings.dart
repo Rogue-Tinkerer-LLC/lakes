@@ -131,6 +131,9 @@ const recenter = 'Center on the boat';
 const northUp = 'North is up';
 const openMap = 'Open the map';
 
+/// Under the boat.
+String speed(int mph) => '$mph mph';
+
 // Setting the level.
 const levelLabel = 'Water level';
 const levelInfo =
@@ -186,14 +189,18 @@ const helpMapShades =
     'they change as the boat or the view moves, with the smallest steps for '
     'the depths near the middle of the map. The last number is the deepest '
     'water the survey shows at this level.';
-const helpMapMarksTitle = 'Lines, gray, and the boat';
+const helpMapMarksTitle = 'Lines, gray, and the star';
 const helpMapMarks =
     'Slanted lines mark depths under 3 ft, the first part of the key. The line '
     'along the shore is where the water should end. Gray is dry or was not '
-    'surveyed. The boat points the same way as the compass, or is a dot with '
-    'no heading. The circle around it is how close the phone thinks its GPS '
-    'position is. Without a good GPS position, the map shows no boat. Do not '
-    'steer by the map.';
+    'surveyed. The star with an N shows north.';
+const helpMapBoatTitle = 'The boat';
+const helpMapBoat =
+    'The arrow shows where the phone points. Above 2 mph, it shows where the '
+    'boat is going. With no heading, the boat is a dot. Its speed is under it '
+    'while it moves over water. The circle around it is how close the phone '
+    'thinks its GPS position is. Without a good GPS position, the map shows no '
+    'boat. Do not steer by the map or the arrow.';
 const helpMapWrongTitle = 'How it can be wrong';
 const helpMapWrong =
     'The map uses the same survey and water level as the depth, so it is wrong '
@@ -215,10 +222,3 @@ const helpWrongLevel =
     'looks too low and hides the depth and the map. It cannot tell when the '
     'level is too high. That makes every depth read too deep.';
 const helpSupportTitle = 'Questions and problems';
-
-// The rest of the readings.
-String speed(int mph) => '$mph mph';
-const compassTitle = 'Compass';
-const compassInfo =
-    'The compass shows where the phone points. Above 2 mph, it shows where the '
-    'boat is going. Do not steer by it.';
