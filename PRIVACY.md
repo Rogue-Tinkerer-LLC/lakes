@@ -23,7 +23,7 @@ The lookup can fail, and either agency can change or end it at any time. The app
 The app saves three things in its private storage on your phone:
 
 - **The water level you typed**, and when. The app removes it after 7 days. A new level you type replaces it.
-- **The last gauge level**, with its source and the time of the reading. The app uses it for up to 7 days and then ignores it. The next successful lookup replaces it.
+- **The last gauge level**, with its source and the time of the reading. The app uses it for up to 7 days and then ignores it. A newer reading replaces it.
 - **Your agreement to the terms of service**, as the date of the terms and the time you agreed.
 
 GPS readings are kept only in memory. They are gone when the app closes.

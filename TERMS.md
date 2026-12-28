@@ -106,7 +106,7 @@ These terms cover your use of the App as we publish it. If someone else publishe
 - **Your location is used on the phone only.** The App uses it to look up the lake floor and show your place on the map, your heading, and your speed. It does not save your position.
 - **The App saves three things on your phone, and sends none of them anywhere:**
   - **The last water level you typed**, and when. The App uses it to work out the depth and to show its age. The App removes it after 7 days. A new level you type replaces it.
-  - **The last gauge level**, with its source and the time of the reading. The App uses it for up to 7 days and then ignores it. The next successful lookup replaces it.
+  - **The last gauge level**, with its source and the time of the reading. The App uses it for up to 7 days and then ignores it. A newer reading replaces it.
   - **Your agreement to these terms**, as the date of the terms and the time you agreed.
 - **Deleting the App removes what it saved.** Your phone's own backup may still hold a copy. That backup is between you and Google or Apple. We never see it.
 - **Your phone and its app store have their own rules.** Google and Apple run the location service, the store, and any crash reporting you turned on. They may show us store totals or crash reports under their own terms. The App itself sends us nothing.
