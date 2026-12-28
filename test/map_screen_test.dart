@@ -1019,8 +1019,13 @@ void main() {
         Color from(double x, double y) =>
             pixel(at.topLeft + Offset(16 + x, 30 + y));
         // Longer to the north than to the other three sides.
-        expect(from(0, 0), MapColors.mark);
-        expect(from(0, -13), MapColors.mark);
+        expect(from(0, -13), MapColors.north);
+        expect(from(0, 8), MapColors.mark);
+        expect(from(-8, 0), MapColors.mark);
+        expect(from(8, 0), MapColors.mark);
+        // The upright of the N, with its light edge.
+        expect(from(-4, -26), MapColors.north);
+        expect(from(-7, -26).computeLuminance(), greaterThan(0.5));
         for (final (x, y) in [(13.0, 0.0), (0.0, 13.0), (-14.0, 0.0)]) {
           expect(from(x, y), isNot(MapColors.mark), reason: '$x, $y');
         }

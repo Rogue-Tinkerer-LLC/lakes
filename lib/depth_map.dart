@@ -823,7 +823,7 @@ class CellsPainter extends CustomPainter {
       old.view.exactZoom != view.exactZoom;
 }
 
-/// A star with a longer point to the top of the map, under an N. The map does
+/// A star with a longer, red point to the top of the map, under a red N. The map does
 /// not turn, so neither does this. The grid's up is less than half a degree
 /// from true north, which would not show.
 class RosePainter extends CustomPainter {
@@ -846,6 +846,13 @@ class RosePainter extends CustomPainter {
           _center + Offset.fromDirection((i - 0.5) * pi / 2, _waist),
         ],
       ], true);
+    final north = Path()
+      ..addPolygon([
+        _center,
+        _center + Offset.fromDirection(-0.75 * pi, _waist),
+        _center + Offset(0, -_points.first),
+        _center + Offset.fromDirection(-0.25 * pi, _waist),
+      ], true);
     // Not text, whose size and place depend on the font.
     const letter = [Offset(12, 9), Offset(12, 0), Offset(20, 9), Offset(20, 0)];
     Paint stroke(Color color, double width) => Paint()
@@ -862,7 +869,8 @@ class RosePainter extends CustomPainter {
         stroke(MapColors.markEdge, 5.5),
       )
       ..drawPath(star, Paint()..color = MapColors.mark)
-      ..drawPoints(ui.PointMode.polygon, letter, stroke(MapColors.mark, 2.5));
+      ..drawPath(north, Paint()..color = MapColors.north)
+      ..drawPoints(ui.PointMode.polygon, letter, stroke(MapColors.north, 2.5));
   }
 
   @override

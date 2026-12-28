@@ -29,6 +29,10 @@ class MapColors {
   static const mark = Colors.black;
   static const markEdge = Colors.white;
 
+  /// North on the rose. A red that is brighter than [mark], for those who see
+  /// little of the red. It too stands out by its [markEdge].
+  static const north = Color(0xFFD50000);
+
   /// Dry land, and ground that the survey does not cover.
   final Color ground;
 
