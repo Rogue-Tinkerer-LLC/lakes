@@ -28,7 +28,7 @@ The App does one subtraction:
 The lake floor comes from a 2023 Bureau of Reclamation survey that is stored in the App. The position comes from your phone. The water level comes from one of these:
 
 - **A level you type.** This is usually a published gauge reading. A level you enter replaces the gauge level below, even when the gauge is newer.
-- **The lake gauge.** The App looks this up from the U.S. Geological Survey (USGS), which runs the gauge. If that gives no usable level, it asks the Colorado Division of Water Resources, which passes on the same gauge. The App uses the gauge level when you have not entered one.
+- **The lake gauge.** The App looks this up from the U.S. Geological Survey (USGS), which runs the gauge. If that gives no usable level, it asks the Colorado Division of Water Resources, which passes on the same gauge. It uses neither if your phone's clock is far behind. The App uses the gauge level when you have not entered one.
 
 A level you type is used for up to 7 days. A gauge level is used for up to 7 days from the time of the reading. The lookup can fail, and either agency can change or end it at any time. The App then uses the last gauge level it saved and shows its age. If it has none, you can enter a level. Without a level, the App shows no depth.
 
@@ -118,7 +118,7 @@ An error in the water level moves every depth on the lake by the same amount. A 
 | Source of error | Measured or published | Pessimistic figure |
 | --- | --- | --- |
 | The level gets old | In state gauge records from 2011 to 2026, a 7-day change was over 1.6 ft 10% of the time and over 3.5 ft 1% of the time. The largest was 7.4 ft, during the June 2015 rise. | **10 ft** in 7 days. It **reads deep** when the lake is falling. |
-| The gauge level the App looks up is wrong | The state's feed has false spikes, wrong values that stick for up to a day, and gaps. On 10/13/2026 it read ~91 ft low. USGS's readings since 2/26/2026 show no spikes, but a fresh reading could still be wrong. From either source, the App takes the middle of the last 8 readings, all under 24 hours old. It ignores them if they are more than 3 ft from the middle of the last 3 days. We replayed ~52,000 past moments from the state's feed. One result was more than 3 ft wrong, by 4.1 ft. | **5 ft**, or **50 ft** if the gauge is wrong for days |
+| The gauge level the App looks up is wrong | The state's feed has false spikes, wrong values that stick for up to a day, and gaps. On 10/13/2026 it read ~91 ft low. USGS's readings since 2/26/2026 show no spikes, but a fresh reading could still be wrong. From either source, the App takes the middle of the last 8 readings, all under 24 hours old. It ignores them if they are more than 3 ft from the middle of the last 3 days. We replayed ~52,000 past moments from the state's feed with an earlier version of this rule. One result was more than 3 ft wrong, by 4.1 ft. | **5 ft**, or **50 ft** if the gauge is wrong for days |
 | A published gauge reading you type is wrong | Of 5,814 daily values from the state, 55 were more than 4 ft away from the weeks around them, and 18 were more than 20 ft away. The worst was 47 ft. Most look like gauge faults. A single reading can be worse, such as the ~91 ft above. | **100 ft** |
 | The gauge's height reference | Confirmed. USGS reports this gauge in NGVD 1929, the same reference as the survey. The state's and USGS's readings differ by 0.00 ft at the median and 0.17 ft at most. | 0.2 ft |
 | A typing mistake | The App accepts any number from 4751.4 to 4898.7 ft. | **~147 ft** |
@@ -128,12 +128,12 @@ An error in the water level moves every depth on the lake by the same amount. A 
 
 | Source of error | Measured or published | Pessimistic figure |
 | --- | --- | --- |
-| Compass heading | In a 2020 study the typical error was 24° with the phone still and 42° with it moving. The worst outdoor error was 51°. Motors, speakers, and metal make it worse. | **90°** |
-| Compass north | The compass heading is from magnetic north. The GPS heading is from true north. The App marks a compass heading "(magnetic)" and leaves a GPS heading unmarked, and it switches between them as you speed up or slow down. | ~10° (unsourced) |
-| GPS heading | Unmeasured. The App uses it only above 2 mph. It is where the boat is going, not where the bow points. | 45° (assumed), more when slow or turning |
+| The phone's compass | In a 2020 study the typical error was 24° with the phone still and 42° with it moving. The worst outdoor error was 51°. Motors, speakers, and metal make it worse. | **90°** |
+| Compass north | The compass in the App always reads from magnetic north. When you are still, it follows the phone's compass. Above 2 mph, it follows the GPS course, turned to magnetic by a fixed 7.2° from NOAA's magnetic model for December 2026. The real difference drifts slowly and is not exactly the same everywhere on the lake. | Unmeasured |
+| GPS course | Unmeasured. The App uses it only above 2 mph. It is where the boat is going, not where the bow points. | 45° (assumed), more when slow or turning |
 | Speed | Median error 0.9 to 1.4 mph (0.41 to 0.63 m/s) across four phone models. Largest error 48 mph. | 5 mph, with rare errors of 50 mph |
 
-Please do not steer by the heading or the speed.
+Please do not steer by the compass or the speed.
 
 ### 3.7 The phone, the App, and everything else
 
