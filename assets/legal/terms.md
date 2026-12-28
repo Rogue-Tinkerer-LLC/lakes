@@ -1,13 +1,12 @@
-# Lake Pueblo (Depth Finder): Terms of Service
+# Lake Pueblo Depth Map: Terms of Service
 
 2026-12-29
 
 ## The short version
 
 - **The depth is an estimate.** Nothing in the app measures the water under your boat.
-- **It can be badly wrong.** Expect errors of up to ~10 ft on an ordinary day with a good water level. Near steep floor, or with a bad water level, the error can be larger than the whole depth.
-- **It is not a depth sounder and not for navigation.** You are the operator. Watch the water, and carry a real depth sounder where depth matters.
-- **Believe the shallow end.** When the app shows more than one number, plan on the smallest. The real depth can be less than that too.
+- **It can be badly wrong.** The error can be more than the whole depth. The real depth can be less than any number shown.
+- **It is a depth map, for reference only.** It is not a depth sounder and not for navigation. You are the operator. Watch the water, and carry a real depth sounder where depth matters.
 - **We collect nothing.** The app looks up the lake level from the U.S. Geological Survey, with the State of Colorado as the backup. That is its only use of the network. Your position never leaves the phone.
 - **The app is free and open source.** It comes with no warranty.
 
@@ -19,7 +18,7 @@ If you are under 18, please use the App only with a parent or guardian who accep
 
 ## 2. What the App is, and what it is not
 
-The App estimates the depth of the water at your phone's position on Pueblo Reservoir, Colorado, and draws a map of estimated depths. The lake is also called Lake Pueblo.
+The App is a depth map of Pueblo Reservoir, Colorado, for reference only. It shows estimated depths, including at your phone's position. The lake is also called Lake Pueblo.
 
 The App does one subtraction:
 
@@ -39,134 +38,32 @@ The App is **not**:
 - a warning system for rocks, shoals, shallow water, or anything else
 - a source of rescue or emergency help
 
-If the App and your eyes disagree, believe your eyes. If the App and a working depth sounder disagree, believe the depth sounder.
+If the App and your eyes disagree, go by your eyes. If the App and a working depth sounder disagree, go by the depth sounder.
 
 ## 3. How wrong the depth can be
 
-Please read this section before you rely on any number in the App.
+**We make no claim about how accurate any depth is.** A depth can be wrong by more than the whole depth of the water, and the App can show water where there is none. The real depth can be less than any depth the App shows.
 
-Each table has two kinds of figures. "Measured or published" is what was measured or published. "Pessimistic figure" is deliberately pessimistic. **The pessimistic figures are not limits.** The real error can be larger.
+### 3.1 What can make it wrong
 
-Some errors make the App show too much water. Those are the dangerous ones, and they are marked **reads deep**. Any row without a mark can go either way.
+Any of these can, and they add up:
 
-### 3.1 The survey
+- **The survey.** It has errors of its own, larger at cliffs and undercut banks. Parts of the floor were filled in where soundings were few or missing. Some flat ground may be the water's surface on the day of the survey.
+- **Changes since 2023.** Silt builds up, and a flood or wildfire can bring a lot at once. The App cannot see rocks, trees, stumps, wrecks, debris, docks, cables, or anything else that was missed, moved, or built.
+- **Your position.** It depends on the phone, its case, the satellites, the weather, and nearby cliffs. Over a steep floor, a small error changes the depth a lot. The distance in the "Shallow" row is the phone's own guess at its error, up to 98 ft, and the boat can be farther off. The App still shows a depth until that guess passes 328 ft. It keeps the last position for up to 15 seconds after the GPS goes quiet.
+- **The water level.** An error here moves every depth on the lake, and a level that is too high makes them all read too deep. A level gets old. The gauge or a published reading can be wrong for days, and the App's checks can miss it. You can mistype a level. A wrong phone clock makes its age wrong. Waves, wakes, and wind move the water. The "level looks too low" message misses some low levels and every high one.
+- **The compass and the speed.** Metal, motors, and speakers throw off the phone's compass. Above 2 mph, the compass follows the GPS course until you drop below 1.5 mph. That is where the boat is going, not where the bow points. Its correction to magnetic north is fixed, and the real one drifts. Please do not steer by the compass or the speed.
+- **The phone and the App.** GPS can be jammed, faulty, or faked. Heat, cold, water, glare, or a dead battery can stop or freeze the App. The App, the phone's software, and our copy of the survey can have bugs. Nobody has checked the App against a depth sounder on the lake.
 
-The surveyors' report states no accuracy figure for the lake floor. The figures below are our own comparisons, unless the row says otherwise.
+### 3.2 The map
 
-| Source of error | Measured or published | Pessimistic figure |
-| --- | --- | --- |
-| Survey surface against the raw sonar | 95% of 200,000 sonar points agree within ~0.7 ft. The floor is more than 1 ft shallower than the surface at 0.86% of points, and more than 3 ft at 0.04%. The sonar's own error is not included. | 3 ft |
-| Cliffs and undercut banks | Largest disagreement with the sonar: 62 ft. The report found 7 to 66 ft between sonar and aerial laser (lidar) where the two overlap. | **70 ft** |
-| Areas filled in between soundings | ~10% of the floor below 4861.72 ft has no sonar point in its 5 ft cell. ~2.5% has none within ~30 ft. The error there is unmeasured. | 10 ft (assumed) |
-| The band just above ~4862 ft | Sonar thins out here. Only 39% of cells hold a sonar point from 4862 to 4866 ft. Only 0.6% do from 4870 to 4873 ft. The error there is unmeasured. | 10 ft (assumed) |
-| Flat patches near 4873.6 ft | ~57 acres look like the water surface on the day of the lidar flight, stored as if it were floor. This is our inference. | Unknown. If we are right, they read too shallow or dry. |
-| Survey elevation reference | The report found its control point within 0.16 ft of the design drawing. | 0.5 ft (assumed) |
+All of that applies to every spot on the map. It is not a nautical chart, and it shows no routes, hazards, buoys, or markers.
 
-### 3.2 Changes since 2023
-
-Nobody has measured the floor again for the App. It does not know about anything that changed after the survey.
-
-| Source of error | Measured or published | Pessimistic figure |
-| --- | --- | --- |
-| Sediment, **reads deep** | ~0.1 ft a year averaged over the lake, worked out from the storage loss in the report. It gathers unevenly, mostly at the upstream end. The report warns that one flood or wildfire season can bring decades' worth. | 5 ft. 10 ft or more at the upstream end or after a flood (assumed). |
-| Rocks, trees, stumps, wrecks, and debris, **reads deep** | Unmeasured. The App cannot see them. The survey may have missed or smoothed over small ones. | **The whole depth** |
-| Anything floating, placed, moved, dug, or built | Unmeasured. This includes docks, buoys, cables, and shoreline work. | **The whole depth** |
-
-### 3.3 The copy of the survey in the App
-
-The survey has 5 ft cells. The App carries those same cells, unchanged. It works out which cell your GPS position is in and reads that one.
-
-| Source of error | Measured or published | Pessimistic figure |
-| --- | --- | --- |
-| App's copy against the raw sonar | 95% of 250,000 points agree within ~0.9 ft. The floor is more than 1 ft shallower than the App's copy at 1.7% of points. | 3 ft |
-| App's copy against the full survey | All 40,551 cells we checked match the survey within 0.1 ft. | 0.1 ft |
-| Finding the right cell from a GPS position | The App's formula is off by at most ~2 inches (0.155 ft). In our test, 0.9% of positions fell close enough to a cell's border to read the cell next door. Neighboring cells differ by under 0.8 ft 90% of the time and under 2.7 ft 99% of the time. At a cliff they can differ by 48 ft. | **3 ft**, or **48 ft** at a cliff |
-| Rounding | The App drops the fraction of a foot, so it shows up to 1 ft less water. | 1 ft, always shallow |
-
-### 3.4 Your phone's position
-
-Phone accuracy depends on the phone, the case, the satellites, the weather, and nearby cliffs. These are horizontal errors:
-
-| Phone | Published | Pessimistic figure |
-| --- | --- | --- |
-| Any smartphone, open sky | Typically ~16 ft (4.9 m), per GPS.gov. | See below |
-| **Android** | Median error 12 ft (3.6 m) on a high-end phone and 22 ft (6.8 m) on a low-end one, while skiing. Largest error 286 ft (87 m). In a separate test of six older Samsung phones, the worst had a 95% radius of 59 ft (17.9 m). | **66 ft (20 m)**, with rare errors of 450 ft |
-| **iPhone** | Median error 13 ft (4.1 m) on a high-end phone and 21 ft (6.4 m) on a low-end one, in the same skiing study. Largest error 442 ft (135 m). | **66 ft (20 m)**, with rare errors of 450 ft |
-
-The distance in the "Shallow" row is the phone's own accuracy figure, up to 98 ft. The circle that figure describes is smaller than it sounds. On Android it means a 68% chance that you are inside it. So you are outside it about one time in three. Apple calls it a "radius of uncertainty" and gives no percentage.
-
-A position error matters little over flat floor and a lot over steep floor. This is how far the depth moves when the position is wrong, for the floor below 4861.72 ft:
-
-| Position error | Half the time, under | 90% of the time, under | 99% of the time, under | Share of the lake over 3 ft |
-| --- | --- | --- | --- | --- |
-| 16 ft (5 m) | 0.2 ft | 2.2 ft | 8 ft | 7% |
-| 33 ft (10 m) | 0.3 ft | 4.4 ft | 16 ft | 14% |
-| **66 ft (20 m)** | 0.6 ft | **8.6 ft** | **28 ft** | 24% |
-| 98 ft (30 m) | 0.9 ft | 12 ft | 38 ft | 30% |
-| 328 ft (100 m) | 2.9 ft | 32 ft | 67 ft | 49% |
-
-Three limits in the App add to this:
-
-- It still shows a depth when the phone reports an accuracy as poor as 328 ft (100 m).
-- The "Shallow" depth looks no farther than 98 ft (30 m) from you, however poor the GPS is.
-- It keeps showing the last position for up to 15 seconds after the GPS goes quiet. A boat at 30 mph travels 660 ft in that time.
-
-### 3.5 The water level
-
-An error in the water level moves every depth on the lake by the same amount. A level that is too high makes everything **read deep**.
-
-| Source of error | Measured or published | Pessimistic figure |
-| --- | --- | --- |
-| The level gets old | In state gauge records from 2011 to 2026, a 7-day change was over 1.6 ft 10% of the time and over 3.5 ft 1% of the time. The largest was 7.4 ft, during the June 2015 rise. | **10 ft** in 7 days. It **reads deep** when the lake is falling. |
-| The gauge level the App looks up is wrong | The state's feed has false spikes, wrong values that stick for up to a day, and gaps. On 10/13/2026 it read ~91 ft low. USGS's readings since 2/26/2026 show no spikes, but a fresh reading could still be wrong. From either source, the App takes the middle of the last 8 readings, all under 24 hours old. It ignores them if they are more than 3 ft from the middle of the last 3 days. We replayed ~52,000 past moments from the state's feed with an earlier version of this rule. One result was more than 3 ft wrong, by 4.1 ft. | **5 ft**, or **50 ft** if the gauge is wrong for days |
-| A published gauge reading you type is wrong | Of 5,814 daily values from the state, 55 were more than 4 ft away from the weeks around them, and 18 were more than 20 ft away. The worst was 47 ft. Most look like gauge faults. A single reading can be worse, such as the ~91 ft above. | **100 ft** |
-| The gauge's height reference | Confirmed. USGS reports this gauge in NGVD 1929, the same reference as the survey. The state's and USGS's readings differ by 0.00 ft at the median and 0.17 ft at most. | 0.2 ft |
-| A typing mistake | The App accepts any number from 4751.4 to 4898.7 ft. | **~147 ft** |
-| Waves, wakes, and wind | Unmeasured. A trough takes water away for a moment. | 3 ft (assumed) |
-
-### 3.6 Heading and speed
-
-| Source of error | Measured or published | Pessimistic figure |
-| --- | --- | --- |
-| The phone's compass | In a 2020 study the typical error was 24° with the phone still and 42° with it moving. The worst outdoor error was 51°. Motors, speakers, and metal make it worse. | **90°** |
-| Compass north | The compass in the App always reads from magnetic north. When you are still, it follows the phone's compass. Once you go above 2 mph, it follows the GPS course until you drop below 1.5 mph. The course is turned to magnetic by a fixed 7.2° from NOAA's magnetic model for December 2026. The real difference drifts slowly and is not exactly the same everywhere on the lake. | Unmeasured |
-| GPS course | Unmeasured. The App starts using it above 2 mph and stops below 1.5 mph. It is where the boat is going, not where the bow points. | 45° (assumed), more when slow or turning |
-| Speed | Median error 0.9 to 1.4 mph (0.41 to 0.63 m/s) across four phone models. Largest error 48 mph. | 5 mph, with rare errors of 50 mph |
-
-Please do not steer by the compass or the speed.
-
-### 3.7 The phone, the App, and everything else
-
-| Source of error | Measured or published | Pessimistic figure |
-| --- | --- | --- |
-| GPS interference, faults, and "mock" positions | Unmeasured. A phone can report a wrong position with confidence. | **The whole depth** |
-| Heat, cold, water, glare, and a dead battery | Unmeasured. The App keeps the screen on, which uses more battery. | No reading, or a frozen one |
-| Bugs in the App, the phone's software, or our data work | Unmeasured. We test the App, and tests miss things. | **The whole depth** |
-| The "level looks too low" message | It only catches a level that is too low, and only after 5 seconds above 10 mph. It never warns that a level is too high, which is the dangerous case. | No protection |
-| No on-water test yet | As of this draft, the App has not been checked against a depth sounder on the lake. | Unknown |
-
-### 3.8 All of it together
-
-These are estimates made by adding up the rows above. They are not guarantees.
-
-| Situation | How wrong the depth can be |
-| --- | --- |
-| **Ordinary day, good level.** A fresh, correct level from the gauge, or one that you typed, open sky, gentle floor. | Up to **~10 ft** |
-| **Bad case, good level.** Weak GPS, steep floor, or a level several days old. | **~50 ft** |
-| **Bad case, wrong level.** | **More than 100 ft**, which is as much as the deepest water in the lake |
-| **Rocks, trees, debris, a fault, or a bug** | **Any amount.** The App can show deep water where there is none. |
-
-**The shallow end is the one to believe.** Plan on the smallest depth the App shows, then assume there may be less. Never treat a deep reading as proof that the water is deep.
-
-### 3.9 The map
-
-The map does the same subtraction for every spot it shows, with the same survey and the same water level. **Every error above applies to it.** It is not a nautical chart, and it shows no routes, hazards, buoys, or markers.
-
-- **A shade of blue has no fixed depth.** Only the key under the map says what a shade means, and the key changes as the boat or the view moves. The lightest shade also covers everything shallower and the darkest everything deeper, so the lightest shade can be deep water or water too shallow for your boat.
-- **Nothing on the map marks safe water.** The shoreline and the slanted lines, which mark water under 3 ft, are estimates like every other depth.
+- **Only the key under the map says what a shade of blue means.** Past 10 ft, the shades change as the boat or the view moves.
+- **Nothing on the map marks safe water.** The shoreline and the slanted lines, which mark water under 3 ft, are estimates too.
 - **Gray is dry land or a place the survey did not cover.** They look the same.
 - **Zoomed out, the map is coarser.** Each point, and each depth you tap, is the shallowest spot in a wider area. Small features run together.
-- **The boat can be in the wrong place or point the wrong way.** Sections 3.4 and 3.6 say by how much. The circle around it is the phone's own accuracy figure, and the boat can be outside it.
+- **The boat can be in the wrong place or point the wrong way.** The circle around it is the phone's own guess at its error, and the boat can be outside it.
 
 ## 4. Your responsibility as the operator
 
@@ -175,7 +72,7 @@ You are in charge of your boat and the people on it. The App does not change tha
 - keep a proper lookout, and never let the App take your eyes off the water
 - slow down, or stay away, wherever shallow water would be a problem
 - use a working depth sounder, or another direct method, wherever the depth matters
-- check the water level yourself before you trust any depth
+- check the water level yourself
 - obey buoys, signs, closures, speed limits, and the law, whatever the App shows
 - carry the safety gear the law requires, and a way to call for help that is not this phone
 

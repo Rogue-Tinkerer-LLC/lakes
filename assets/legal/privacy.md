@@ -1,4 +1,4 @@
-# Lake Pueblo (Depth Finder): Privacy Policy
+# Lake Pueblo Depth Map: Privacy Policy
 
 2026-12-28
 
