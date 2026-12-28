@@ -5,22 +5,25 @@ import 'level.dart';
 /// Below this the direction of travel is mostly GPS noise.
 const courseMinMph = 2.0;
 
-/// [fromCourse] is the direction of travel from true north. Otherwise it is
-/// where the phone points, from magnetic north.
-typedef Heading = ({double degrees, bool fromCourse});
-
-Heading? chooseHeading({
+/// Degrees from magnetic north, or null when nothing gives a direction.
+///
+/// The direction of travel while moving, and otherwise where the phone points.
+/// [courseDeg] is from true north, and [compassDeg] from magnetic north.
+double? chooseHeading({
   required double? speedMps,
   required double? courseDeg,
   required double? compassDeg,
+  required double declinationDeg,
 }) {
   final moving = speedMps != null && speedMps * mphPerMps > courseMinMph;
-  if (moving && courseDeg != null) {
-    return (degrees: courseDeg, fromCourse: true);
-  }
-  if (compassDeg != null) return (degrees: compassDeg, fromCourse: false);
-  return null;
+  return moving && courseDeg != null
+      ? magneticFromTrue(courseDeg, declinationDeg)
+      : compassDeg;
 }
+
+/// [declinationDeg] is how far magnetic north is east of true north.
+double magneticFromTrue(double trueDeg, double declinationDeg) =>
+    (trueDeg - declinationDeg) % 360;
 
 /// The short way around from one direction to another, from -180 up to 180.
 /// Clockwise is positive.

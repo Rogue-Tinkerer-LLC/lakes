@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sonar/compass.dart';
 import 'package:sonar/depth_screen.dart';
 import 'package:sonar/info_button.dart';
 import 'package:sonar/level.dart';
@@ -176,11 +177,11 @@ void main() {
     await fix(tester, speedMps: 0);
     expect(find.text('0 ft within 98 ft'), findsNothing);
     expect(find.text('Under 1 ft within 98 ft'), findsOneWidget);
-    expect(find.text('225° SW (magnetic)'), findsOneWidget);
+    expect(find.text('225° SW'), findsOneWidget);
     expectOneLineEach(tester);
 
     await fix(tester, speedMps: 30);
-    expect(find.text('225° SW'), findsOneWidget);
+    expect(find.text('218° SW'), findsOneWidget);
     expectOneLineEach(tester);
   });
 
@@ -275,10 +276,12 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a depth and every row fit a 360 by 800 screen', (tester) async {
+  testWidgets('everything fits a 360 by 800 screen', (tester) async {
     now = noon;
     await show(tester, typed);
     tester.view.physicalSize = const Size(360, 800);
+    // A status bar, and the bar for gestures.
+    tester.view.padding = const FakeViewPadding(top: 32, bottom: 24);
     compass.add(225);
     await fix(tester, speedMps: 0);
 
@@ -287,7 +290,13 @@ void main() {
       tester.getBottomLeft(find.text('Accuracy')).dy,
       lessThanOrEqualTo(tester.getTopLeft(footer).dy),
     );
-    expect(tester.getBottomLeft(footer).dy, lessThanOrEqualTo(800));
+    final dial = tester.getRect(find.byType(Compass));
+    expect(tester.getBottomLeft(footer).dy, lessThanOrEqualTo(dial.top));
+    expect(dial.bottom, lessThanOrEqualTo(800 - 24));
+    final scrolling = tester.state<ScrollableState>(
+      find.byType(Scrollable).first,
+    );
+    expect(scrolling.position.maxScrollExtent, 0);
   });
 
   testWidgets('nothing overflows above the rows with large text', (
@@ -466,7 +475,7 @@ void main() {
           final error = tester.takeException();
           if (error != null) wrong.add('$state: $error');
           final stacked = stackedRows(tester);
-          expect(stacked, hasLength(greaterThan(4)));
+          expect(stacked, hasLength(greaterThan(3)));
           expect(stacked.values.toSet(), hasLength(1), reason: '$stacked');
           if (width == 360 && scale == 1) {
             expect(stacked.values, everyElement(isFalse));
@@ -489,7 +498,7 @@ void main() {
           compass.add(257);
           await fix(tester, speedMps: 0);
           expect(find.text('4898.7'), findsOneWidget);
-          expect(find.text('257° W (magnetic)'), findsOneWidget);
+          expect(find.text('257° W'), findsOneWidget);
           check('$name hint');
 
           final field = find.byType(TextField);

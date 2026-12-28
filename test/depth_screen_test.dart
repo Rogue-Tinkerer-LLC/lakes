@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sonar/about_page.dart';
+import 'package:sonar/compass.dart';
 import 'package:sonar/depth_screen.dart';
 import 'package:sonar/help_page.dart';
 import 'package:sonar/info_button.dart';
@@ -110,6 +111,19 @@ void main() {
     reason: label,
   );
 
+  void expectHeading(String text) => expect(
+    find.descendant(of: find.byType(Compass), matching: find.text(text)),
+    findsOneWidget,
+  );
+
+  /// Where the dial is turned to.
+  double dial(WidgetTester tester) => tester
+      .widgetList<CustomPaint>(find.byType(CustomPaint))
+      .map((paint) => paint.painter)
+      .whereType<CompassPainter>()
+      .single
+      .heading!;
+
   final levelField = fieldIn(strings.levelLabel);
   final typed = SavedLevel(4861.7, LevelSource.typed, noon);
 
@@ -134,12 +148,13 @@ void main() {
     expect(find.widgetWithText(TextField, '4861.7'), findsOneWidget);
     expect(find.text('Entered 2 days ago'), findsOneWidget);
     expectRow('Speed', '20 mph');
-    expectRow('Heading', '274° W');
+    expect(find.text('Heading'), findsNothing);
+    expectHeading('267° W');
     expectRow('Position', '38°16\'12.0"N');
     expectRow('Position', '104°46\'48.0"W');
     expectRow('Accuracy', '20 ft');
     final tops = [
-      for (final label in ['Speed', 'Heading', 'Position', 'Accuracy'])
+      for (final label in ['Speed', 'Position', 'Accuracy'])
         tester.getTopLeft(row(label)).dy,
     ];
     expect(tops, orderedEquals([...tops]..sort()));
@@ -175,8 +190,104 @@ void main() {
     await tester.pump();
     await fixAt(tester, 0, speedMps: 0, courseDeg: 274);
 
-    expectRow('Heading', '45° NE (magnetic)');
+    expectHeading('45° NE');
   });
+
+  testWidgets('the compass follows the phone without waiting', (tester) async {
+    await show(tester);
+    expectHeading('No heading');
+
+    compass.add(45);
+    await tester.pump();
+    await tester.pump();
+    expectHeading('45° NE');
+
+    compass.addError(Exception('no sensor'));
+    await tester.pump();
+    await tester.pump();
+    expectHeading('No heading');
+  });
+
+  testWidgets('the compass holds still as the boat sets off', (tester) async {
+    await show(tester);
+    compass.add(82.76);
+    await fixAt(tester, 0, speedMps: 0, courseDeg: 90);
+    expectHeading('83° E');
+    await tester.pumpAndSettle();
+    final still = dial(tester);
+
+    await fixAt(tester, 0, speedMps: 8.94, courseDeg: 90);
+    await tester.pumpAndSettle();
+    expectHeading('83° E');
+    expect(dial(tester), closeTo(still, 1e-9));
+  });
+
+  testWidgets('the compass goes back to the phone when fixes stop', (
+    tester,
+  ) async {
+    await show(tester);
+    compass.add(45);
+    await fixAt(tester, 0, speedMps: 8.94, courseDeg: 274);
+    expectHeading('267° W');
+
+    now = now.add(const Duration(seconds: 16));
+    await tester.pump(const Duration(seconds: 1));
+    expectHeading('45° NE');
+  });
+
+  testWidgets('the compass is one label for a screen reader', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await show(tester);
+    expect(
+      tester.getSemantics(find.byType(Compass)),
+      isSemantics(label: 'No heading', isLiveRegion: false),
+    );
+
+    compass.add(257);
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+      tester.getSemantics(find.byType(Compass)),
+      isSemantics(label: 'Heading 257 degrees, west', isLiveRegion: false),
+    );
+    expect(find.bySemanticsLabel(RegExp('°')), findsNWidgets(0));
+
+    // The dial is live, but the words wait for the next second.
+    compass.add(200);
+    await tester.pump(const Duration(milliseconds: 10));
+    await tester.pump(const Duration(milliseconds: 10));
+    expectHeading('200° S');
+    expect(find.bySemanticsLabel('Heading 257 degrees, west'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.bySemanticsLabel('Heading 200 degrees, south'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  for (final (size, textScale, scrolls) in [
+    (const Size(360, 740), 1.0, false),
+    (const Size(740, 360), 1.0, true),
+    (const Size(360, 740), 2.0, true),
+  ]) {
+    testWidgets('the compass ${scrolls ? 'scrolls' : 'stays in view'} at $size '
+        'and text scale $textScale', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await show(tester);
+      tester.view.physicalSize = size;
+      await fixAt(tester, 0, accuracyM: 6);
+
+      expect(tester.takeException(), isNull);
+      expect(
+        find.descendant(
+          of: find.byType(SingleChildScrollView),
+          matching: find.byType(Compass),
+        ),
+        scrolls ? findsOneWidget : findsNothing,
+      );
+      await tester.ensureVisible(find.byType(Compass));
+      await tester.pumpAndSettle();
+      expect(find.text('No heading').hitTestable(), findsOneWidget);
+    });
+  }
 
   testWidgets('says why there is no fix', (tester) async {
     await show(tester, savedLevel: typed);
@@ -911,7 +1022,6 @@ void main() {
       for (final label in [
         strings.shallowestLabel,
         strings.levelLabel,
-        strings.headingLabel,
         strings.accuracyLabel,
       ]) {
         await tapField(tester);
@@ -980,7 +1090,6 @@ void main() {
     final infos = {
       strings.shallowestLabel: strings.shallowestInfo,
       strings.levelLabel: strings.levelInfo,
-      strings.headingLabel: strings.headingInfo,
       strings.accuracyLabel: strings.accuracyInfo,
     };
     expect(find.byType(InfoButton), findsNWidgets(infos.length));

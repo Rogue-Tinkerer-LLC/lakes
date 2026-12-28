@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import 'about_page.dart';
+import 'compass.dart';
 import 'format.dart';
 import 'heading.dart';
 import 'info_button.dart';
@@ -79,6 +80,9 @@ class _DepthScreenState extends State<DepthScreen> {
   DateTime? _tooShallowSince;
   double? _compassDeg;
 
+  /// Apart from the rest of the screen, since it changes many times a second.
+  final _heading = ValueNotifier<double?>(null);
+
   @override
   void initState() {
     super.initState();
@@ -87,10 +91,9 @@ class _DepthScreenState extends State<DepthScreen> {
     _fieldFocus.addListener(_onFieldFocus);
     _dropOldText();
     _location = widget.location.listen(_onLocation);
-    // Many readings a second, so these wait for the next fix or tick to show.
     _compass = widget.compass.listen(
-      (degrees) => _compassDeg = degrees,
-      onError: (_) => _compassDeg = null,
+      _onCompass,
+      onError: (_) => _onCompass(null),
     );
     // Keeps ages current and notices when fixes stop coming.
     _tick = Timer.periodic(const Duration(seconds: 1), (_) => _onTick());
@@ -105,6 +108,7 @@ class _DepthScreenState extends State<DepthScreen> {
     _typing?.cancel();
     _compass.cancel();
     _location.cancel();
+    _heading.dispose();
     _field.dispose();
     _fieldFocus.dispose();
     super.dispose();
@@ -127,6 +131,18 @@ class _DepthScreenState extends State<DepthScreen> {
     });
     if (level != null) widget.onGaugeLevelChanged(level);
   }
+
+  void _onCompass(double? degrees) {
+    _compassDeg = degrees;
+    _updateHeading();
+  }
+
+  void _updateHeading() => _heading.value = chooseHeading(
+    speedMps: _fix?.speedMps,
+    courseDeg: _fix?.courseDeg,
+    compassDeg: _compassDeg,
+    declinationDeg: widget.lake.declinationDeg,
+  );
 
   void _onTick() {
     setState(() {
@@ -155,6 +171,7 @@ class _DepthScreenState extends State<DepthScreen> {
             floorFt: widget.lake.floor.floorFt(fix.lat, fix.lon),
             levelFt: _level?.feet,
           );
+          _updateHeading();
       }
     });
   }
@@ -163,6 +180,7 @@ class _DepthScreenState extends State<DepthScreen> {
     _fix = null;
     _tooShallowSince = null;
     _noFixReason = reason;
+    _updateHeading();
   }
 
   /// The gauge level while it is good to use.
@@ -245,14 +263,28 @@ class _DepthScreenState extends State<DepthScreen> {
     final gauge = _freshGauge;
     final onGauge = gauge != null && !_gaugeFailed;
     final hasText = _field.text.isNotEmpty;
-    final heading = chooseHeading(
-      speedMps: fix?.speedMps,
-      courseDeg: fix?.courseDeg,
-      compassDeg: _compassDeg,
-    );
     final floorFt = fix == null || _isPoor(fix)
         ? null
         : lake.floor.floorFt(fix.lat, fix.lon);
+
+    // With large text, or on a phone on its side, the compass would leave the
+    // rows too little room, so it scrolls with them.
+    final pinCompass =
+        MediaQuery.sizeOf(context).height >=
+        MediaQuery.textScalerOf(context).scale(600);
+    final spoken = _heading.value;
+    // The words change with the screen, once a second, and not with the dial.
+    final compass = Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: spoken == null
+          ? strings.noHeading
+          : strings.heading(spokenHeading(spoken)),
+      child: ValueListenableBuilder(
+        valueListenable: _heading,
+        builder: (context, heading, _) => Compass(heading: heading),
+      ),
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -360,17 +392,6 @@ class _DepthScreenState extends State<DepthScreen> {
                       labelWidth: labelWidth,
                       strings.speed(wholeMph(speedMps)),
                     ),
-                  if (heading != null)
-                    _valueRow(
-                      strings.headingLabel,
-                      labelWidth: labelWidth,
-                      info: strings.headingInfo,
-                      heading.fromCourse
-                          ? formatHeading(heading.degrees)
-                          : strings.magneticHeading(
-                              formatHeading(heading.degrees),
-                            ),
-                    ),
                   if (fix != null)
                     LabeledRow(
                       label: strings.positionLabel,
@@ -397,21 +418,29 @@ class _DepthScreenState extends State<DepthScreen> {
                       info: strings.accuracyInfo,
                       strings.feet((accuracyM * feetPerMetre).ceil()),
                     ),
+                  if (!pinCompass) ...[const SizedBox(height: 24), compass],
                 ],
               ),
             );
           },
         ),
       ),
-      // Outside the scrolling part, so it is always in view.
+      // Outside the scrolling part, so it is always in view. The compass is cut
+      // off by the bottom of the screen, so the words go above it.
       bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: Text(
-            strings.caution,
-            style: _smallStyle,
-            textAlign: TextAlign.center,
-          ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Text(
+                strings.caution,
+                style: _smallStyle,
+                textAlign: TextAlign.center,
+              ),
+            ),
+            if (pinCompass) compass,
+          ],
         ),
       ),
     );
@@ -429,7 +458,6 @@ class _DepthScreenState extends State<DepthScreen> {
       width * 2 / 5,
       labelWidth(context, strings.levelLabel, info: true),
       labelWidth(context, strings.shallowestLabel, info: true),
-      labelWidth(context, strings.headingLabel, info: true),
       labelWidth(context, strings.accuracyLabel, info: true),
       labelWidth(context, strings.positionLabel, info: false),
     ].reduce(max);
@@ -442,7 +470,6 @@ class _DepthScreenState extends State<DepthScreen> {
           value(strings.ft) +
           kMinInteractiveDimension +
           _fieldPadding,
-      value(strings.magneticHeading('257° NW')),
       value('104°44\'44.4"W'),
     ].reduce(max);
     return label + widest > width ? null : label;

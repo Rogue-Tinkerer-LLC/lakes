@@ -182,7 +182,6 @@ const headingInfo =
     'When the boat is moving, this is the direction it is going, from true '
     'north. A heading marked magnetic is where the phone points, from '
     'magnetic north. Do not steer by it.';
-String magneticHeading(String heading) => '$heading (magnetic)';
 String heading(String spoken) => 'Heading $spoken';
 const noHeading = 'No heading';
 const accuracyLabel = 'Accuracy';
