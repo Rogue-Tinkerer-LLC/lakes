@@ -89,7 +89,7 @@ String wideAccuracy(int accuracy, int radius) =>
 // Setting the level.
 const levelLabel = 'Water level';
 const levelInfo =
-    "Type today's water level, or use one of the two Set buttons. It is used "
+    "Type today's water level, or use the $setAtEdge button. It is used "
     'for 7 days. Leave it blank to use the rough GPS level, shown in fainter '
     'text. That takes about a minute in water at least 10 ft deep.';
 const noGpsLevel = 'No GPS level';
@@ -100,18 +100,8 @@ const edgeInfo =
     'Stand where the water meets the land, then press the button. The level '
     'is set to the height of the ground there. Standing uphill from the water '
     'makes the depth read too deep.';
-const setFromGps = 'Set from GPS';
-const setFromGpsInfo =
-    'Saves the level worked out from GPS height. It needs 1 minute of '
-    'readings taken on the water, where it is at least 10 ft deep. $_gpsRough '
-    'Use it only when you have no better level.';
-const _gpsRough =
-    'The result is rough, because GPS height can be off by tens of feet.';
 const gpsNotStarted = 'GPS lock requires 1 minute over open water.';
 String gpsNotReady(String timeLeft) => 'Scanning for GPS. ETA $timeLeft.';
-String gpsLevelOutOfRange(int feet) =>
-    'GPS puts the level at $feet ft, which this lake cannot reach. The level '
-    'was not changed.';
 String levelOutOfRange(String min, String max) => 'Enter $min to $max ft.';
 const detectNeedsGps = 'No good GPS position yet. Try again in a moment.';
 const detectOffGrid =
@@ -130,7 +120,6 @@ String steepBank(int spread) =>
 // Where the level in use came from.
 String typedLevel(String age) => 'Entered $age';
 String detectedLevel(String age) => "Set at the water's edge $age";
-String setGpsLevel(String age) => 'Rough, set from GPS $age';
 const liveGpsLevel = 'Rough, using the GPS level';
 const noLevel = 'No level in use';
 String staleLevel(String age) => 'Set $age, too old to use';
@@ -139,7 +128,7 @@ String staleLevel(String age) => 'Set $age, too old to use';
 const phoneHeightLabel = 'Phone height above water (ft)';
 const phoneHeightInfo =
     'Only used for a level from GPS. If this number is too low, the depth '
-    'reads too deep. It does not change a level you already set from GPS.';
+    'reads too deep.';
 String phoneHeightOutOfRange(String min, String max, String inUse) =>
     'Enter a height from $min to $max ft. Still using $inUse ft.';
 
@@ -194,6 +183,7 @@ const positionLabel = 'Position';
 // For comparing GPS against the published gauge.
 const gpsLevelLabel = 'GPS level';
 const gpsLevelInfo =
-    'The water level worked out from GPS height. $_gpsRough Compare '
-    'it with the published level.';
+    'The water level worked out from GPS height. The result is rough, because '
+    'GPS height can be off by tens of feet. Compare it with the published '
+    'level.';
 const noGpsEstimate = 'None yet';

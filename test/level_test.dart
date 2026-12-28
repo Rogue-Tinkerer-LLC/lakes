@@ -34,7 +34,7 @@ void main() {
       final level = levelInUse(saved, estimate, now)!;
 
       expect(level.feet, 4863.0);
-      expect(level.source, LevelSource.gps);
+      expect(level.source, isNull);
       expect(level.age, isNull);
     });
 
@@ -51,7 +51,7 @@ void main() {
     test('survives a round trip through storage however it was set', () {
       for (final source in LevelSource.values) {
         final saved = SavedLevel(4861.7, source, noon);
-        final loaded = SavedLevel.fromJson(saved.toJson());
+        final loaded = SavedLevel.fromJson(saved.toJson())!;
 
         expect(loaded.feet, 4861.7);
         expect(loaded.source, source);
@@ -62,11 +62,22 @@ void main() {
     test('reads a level with no source as typed', () {
       final loaded = SavedLevel.fromJson(
         '{"feet":4861.7,"set_at":"2027-06-01T12:00:00.000Z"}',
-      );
+      )!;
 
       expect(loaded.feet, 4861.7);
       expect(loaded.source, LevelSource.typed);
       expect(loaded.setAt, noon);
+    });
+  });
+
+  group('SavedLevel with a source it does not know', () {
+    test('is no level', () {
+      expect(
+        SavedLevel.fromJson(
+          '{"feet":4861.7,"source":"gps","set_at":"2027-06-01T12:00:00.000Z"}',
+        ),
+        isNull,
+      );
     });
   });
 

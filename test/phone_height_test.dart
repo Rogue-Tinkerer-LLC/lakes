@@ -48,8 +48,7 @@ void main() {
       expect(
         find.text(
           'Only used for a level from GPS. If this number is too low, the '
-          'depth reads too deep. It does not change a level you already set '
-          'from GPS.',
+          'depth reads too deep.',
         ),
         findsOneWidget,
       );

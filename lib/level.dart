@@ -53,21 +53,20 @@ enum LevelSource {
 
   /// Set at the water's edge.
   detected,
-  gps,
 }
 
 /// The water level the user set.
 class SavedLevel {
   const SavedLevel(this.feet, this.source, this.setAt);
 
-  factory SavedLevel.fromJson(String json) {
+  /// Null when the source is one this app does not know.
+  static SavedLevel? fromJson(String json) {
     final saved = jsonDecode(json) as Map<String, Object?>;
+    final source = LevelSource.values.asNameMap()[saved['source'] ?? 'typed'];
+    if (source == null) return null;
     return SavedLevel(
       (saved['feet'] as num).toDouble(),
-      switch (saved['source']) {
-        final String source => LevelSource.values.byName(source),
-        _ => LevelSource.typed,
-      },
+      source,
       DateTime.parse(saved['set_at'] as String),
     );
   }
@@ -94,9 +93,9 @@ double? parseFeet(String text, double min, double max) {
 /// A water level worked out from GPS heights.
 typedef LevelEstimate = ({double feet, int minutes});
 
-/// The level depths are computed from. [age] is null for a GPS estimate the
-/// user has not set.
-typedef LevelInUse = ({double feet, LevelSource source, Duration? age});
+/// The level depths are computed from. [source] and [age] are null for the GPS
+/// estimate, which nobody set.
+typedef LevelInUse = ({double feet, LevelSource? source, Duration? age});
 
 LevelInUse? levelInUse(
   SavedLevel? saved,
@@ -111,7 +110,7 @@ LevelInUse? levelInUse(
     );
   }
   if (estimate == null) return null;
-  return (feet: estimate.feet, source: LevelSource.gps, age: null);
+  return (feet: estimate.feet, source: null, age: null);
 }
 
 sealed class Depth {

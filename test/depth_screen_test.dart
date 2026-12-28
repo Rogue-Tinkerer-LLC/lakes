@@ -389,7 +389,10 @@ void main() {
     });
 
     testWidgets('leaves a level alone when nothing was typed', (tester) async {
-      await show(tester, savedLevel: SavedLevel(4859.7, LevelSource.gps, noon));
+      await show(
+        tester,
+        savedLevel: SavedLevel(4859.7, LevelSource.detected, noon),
+      );
       now = noon.add(const Duration(days: 2));
       await tester.tap(levelField);
       await tester.pump();
@@ -397,7 +400,7 @@ void main() {
       await tester.tap(find.text('Lake Pueblo'));
       await tester.pump(typingPause);
 
-      expect(find.text('Rough, set from GPS 2 days ago'), findsOneWidget);
+      expect(find.text("Set at the water's edge 2 days ago"), findsOneWidget);
       expect(stored, isEmpty);
     });
 
@@ -464,8 +467,8 @@ void main() {
     testWidgets('gives way to text and comes back', (tester) async {
       await show(tester);
       await sitOnTheLake(tester);
-      await tapText(tester, 'Set from GPS');
-      await tester.pump();
+      await tester.enterText(levelField, '4861');
+      await tester.pump(typingPause);
       expect(find.widgetWithText(TextField, '4861'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Clear the water level'));
@@ -604,7 +607,7 @@ void main() {
         // 4903 ft, so 3 ft above the ground there.
         await fixAt(tester, 3, height: const Height.meanSeaLevel(1494.6));
       }
-      expect(find.text(strings.gpsNotStarted), findsOneWidget);
+      expectRow('GPS level', 'None yet');
       await fixAt(tester, 2);
       await detect(tester);
 
@@ -622,72 +625,12 @@ void main() {
     });
   });
 
-  group('Set from GPS', () {
-    final button = find.widgetWithText(OutlinedButton, 'Set from GPS');
-    bool enabled(WidgetTester tester) =>
-        tester.widget<OutlinedButton>(button).enabled;
+  testWidgets('has no button that saves the GPS level', (tester) async {
+    await show(tester);
+    await sitOnTheLake(tester);
 
-    testWidgets('waits for 1 minute of data and says so', (tester) async {
-      await show(tester);
-      expect(enabled(tester), isFalse);
-      expect(find.text(strings.gpsNotStarted), findsOneWidget);
-
-      expect(strings.setFromGpsInfo, contains('at least 10 ft deep'));
-
-      await sitOnTheLake(tester, seconds: 25);
-      expect(enabled(tester), isFalse);
-      expect(find.text('Scanning for GPS. ETA 40 seconds.'), findsOneWidget);
-    });
-
-    testWidgets('fills the field with the GPS level', (tester) async {
-      await show(tester);
-      await sitOnTheLake(tester);
-      expect(enabled(tester), isTrue);
-      expect(find.textContaining('Scanning for GPS'), findsNothing);
-      await tapText(tester, 'Set from GPS');
-      await tester.pump();
-
-      expect(find.widgetWithText(TextField, '4861'), findsOneWidget);
-      expect(find.text('Rough, set from GPS just now'), findsOneWidget);
-      expect(stored.single!.feet, closeTo(4861.55, 0.01));
-      expect(stored.single!.source, LevelSource.gps);
-      expect(stored.single!.setAt, now);
-
-      await setPhoneHeight(tester, '13');
-      expect(find.widgetWithText(TextField, '4861'), findsOneWidget);
-    });
-
-    testWidgets('rounds down for a saved GPS level', (tester) async {
-      await show(tester, savedLevel: SavedLevel(4859.7, LevelSource.gps, noon));
-
-      expect(find.widgetWithText(TextField, '4859'), findsOneWidget);
-      expect(find.text('Rough, set from GPS just now'), findsOneWidget);
-
-      now = noon.add(const Duration(days: 9));
-      await fixAt(tester, 0);
-      await tester.pump(const Duration(seconds: 1));
-      expect(find.text('Set 9 days ago, too old to use'), findsOneWidget);
-      expect(find.text('4859'), findsNothing);
-    });
-
-    testWidgets('refuses a level the lake cannot reach', (tester) async {
-      await show(tester);
-      for (var second = 0; second <= 60; second++) {
-        now = noon.add(Duration(seconds: second));
-        await fixAt(tester, 0, height: const Height.meanSeaLevel(1600));
-      }
-      await tapText(tester, 'Set from GPS');
-      await tester.pump();
-
-      expect(
-        find.text(
-          'GPS puts the level at 5246 ft, which this lake cannot reach. The '
-          'level was not changed.',
-        ),
-        findsOneWidget,
-      );
-      expect(stored, isEmpty);
-    });
+    expect(find.textContaining('Set from GPS'), findsNothing);
+    expect(find.byType(OutlinedButton), findsOneWidget);
   });
 
   testWidgets('says the level is too low for a fast boat', (tester) async {
@@ -739,7 +682,6 @@ void main() {
       strings.shallowestLabel: strings.shallowestInfo,
       strings.levelLabel: strings.levelInfo,
       strings.setAtEdge: strings.edgeInfo,
-      strings.setFromGps: strings.setFromGpsInfo,
       strings.headingLabel: strings.headingInfo,
       strings.accuracyLabel: strings.accuracyInfo,
       strings.gpsLevelLabel: strings.gpsLevelInfo,

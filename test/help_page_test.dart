@@ -30,7 +30,6 @@ void main() {
     for (final text in [
       strings.helpType,
       strings.edgeInfo,
-      strings.setFromGpsInfo,
       strings.phoneHeightInfo,
       strings.shallowestInfo,
       strings.gpsLevelInfo,
@@ -40,6 +39,17 @@ void main() {
     ]) {
       await scrollTo(tester, text);
     }
+  });
+
+  testWidgets('does not mention a level set from GPS', (tester) async {
+    await show(tester);
+    for (var page = 0; page < 20; page++) {
+      expect(find.textContaining('Set from GPS'), findsNothing);
+      expect(find.textContaining('set from GPS'), findsNothing);
+      await tester.drag(find.byType(ListView), const Offset(0, -300));
+      await tester.pump();
+    }
+    expect(find.text(issues), findsOneWidget);
   });
 
   testWidgets('fits a narrow phone with large text', (tester) async {

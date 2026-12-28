@@ -153,7 +153,7 @@ class _DepthScreenState extends State<DepthScreen> {
     widget.onLevelChanged(level);
   }
 
-  /// Uses a level that one of the buttons worked out, and shows it.
+  /// Uses a level that the button worked out, and shows it.
   void _setLevel(SavedLevel level, {String? note}) {
     _typing?.cancel();
     FocusScope.of(context).unfocus();
@@ -246,15 +246,6 @@ class _DepthScreenState extends State<DepthScreen> {
     );
   }
 
-  void _setFromGps(double feet) {
-    final lake = widget.lake;
-    if (feet < lake.minLevelFt || feet > lake.maxLevelFt) {
-      setState(() => _note = strings.gpsLevelOutOfRange(feet.round()));
-      return;
-    }
-    _setLevel(SavedLevel(feet, LevelSource.gps, widget.now()));
-  }
-
   @override
   Widget build(BuildContext context) {
     final fix = _fix;
@@ -336,18 +327,6 @@ class _DepthScreenState extends State<DepthScreen> {
                 info: strings.edgeInfo,
                 onPressed: _setAtWatersEdge,
               ),
-              _SetButton(
-                label: strings.setFromGps,
-                info: strings.setFromGpsInfo,
-                onPressed: estimate == null
-                    ? null
-                    : () => _setFromGps(estimate.feet),
-              ),
-              if (estimate == null)
-                Text(switch (_estimator.timeLeft) {
-                  null => strings.gpsNotStarted,
-                  final left => strings.gpsNotReady(formatTimeLeft(left)),
-                }, style: _smallStyle),
               const Divider(height: 24),
               if (fix?.speedMps case final speedMps?)
                 LabeledRow(
@@ -476,23 +455,17 @@ class _DepthScreenState extends State<DepthScreen> {
         formatAge(widget.now().difference(saved.setAt)),
       );
     }
-    final age = level.age;
-    if (age == null) return strings.liveGpsLevel;
-    return switch (level.source) {
+    final describe = switch (level.source) {
+      null => null,
       LevelSource.typed => strings.typedLevel,
       LevelSource.detected => strings.detectedLevel,
-      LevelSource.gps => strings.setGpsLevel,
-    }(formatAge(age));
+    };
+    if (describe == null) return strings.liveGpsLevel;
+    return describe(formatAge(level.age!));
   }
 }
 
-/// A GPS level is too rough for tenths. It rounds down, since a level that is
-/// too high reads too deep.
-String _levelFeet(double feet, LevelSource source) =>
-    source == LevelSource.gps ? '${feet.floor()}' : feet.toStringAsFixed(1);
-
-String _fieldText(SavedLevel? level) =>
-    level == null ? '' : _levelFeet(level.feet, level.source);
+String _fieldText(SavedLevel? level) => level?.feet.toStringAsFixed(1) ?? '';
 
 bool _isPoor(Fix fix) => (fix.accuracyM ?? 0) > worstAccuracyM;
 
@@ -531,7 +504,7 @@ class _Notice extends StatelessWidget {
   );
 }
 
-/// One of the two buttons that work out the level.
+/// The button that works out the level, with its explanation.
 class _SetButton extends StatelessWidget {
   const _SetButton({
     required this.label,
