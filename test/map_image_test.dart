@@ -145,6 +145,12 @@ void main() {
             reason: '$feet ft of $bands',
           );
         }
+        // At least half of it is, or the edge of the band would look blurred.
+        expect(
+          painted.cell(cell).where((color) => color == own).length,
+          greaterThanOrEqualTo(32),
+          reason: '$feet ft of $bands',
+        );
         if (colors.length > 1) stippledDepths++;
         // The bands that are the same in every view.
         if (feet < 10) expect(colors, {own});

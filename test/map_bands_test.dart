@@ -2,9 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lakes/map_bands.dart';
 
 void main() {
-  test('a wide band has four steps of a whole foot or more', () {
-    expect(stippleSteps(23, 57), [23, 31, 40, 48]);
-    expect(stippleSteps(6, 10), [6, 7, 8, 9]);
+  test('a wide band has three steps of a whole foot or more', () {
+    expect(stippleSteps(23, 57), [23, 34, 45]);
+    expect(stippleSteps(6, 10), [6, 7, 8]);
     expect(stippleSteps(104, 107), [104]);
     for (final quarters in [0, 1, 2, 3]) {
       final on = [

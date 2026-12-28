@@ -13,10 +13,11 @@ const _scheme = String.fromEnvironment('MAP_BANDS');
 const stippled = _scheme == 'fibdither' || _scheme == 'hybriddither';
 
 /// Where the steps within a band start. One that is less than 4 ft wide has
-/// only one step.
+/// only one step. More than three would start so close to the band before that
+/// the edge looks blurred.
 List<int> stippleSteps(int from, int to) => to - from < 4
     ? [from]
-    : [for (var i = 0; i < 4; i++) from + i * (to - from) ~/ 4];
+    : [for (var i = 0; i < 3; i++) from + i * (to - from) ~/ 3];
 
 /// Whether a pixel has the shade of the next shallower band, where [quarters] of 4
 /// have it.
