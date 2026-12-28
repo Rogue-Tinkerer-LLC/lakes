@@ -17,6 +17,12 @@ String credit(String publisher, int year, String license) =>
 
 // The menu.
 const settingsTitle = 'Settings';
+const helpTitle = 'Help';
+
+// Links, which open in the phone's browser.
+const issuesUrl = 'https://github.com/Rogue-Tinkerer-LLC/pueblo/issues';
+const issuesLabel = 'Ask a question or report a problem';
+const noBrowser = 'No browser opened. The address is shown on the page.';
 
 // The circled i beside a label.
 String explain(String label) => 'Explain $label';
@@ -116,6 +122,39 @@ const phoneHeightInfo =
     'reads too deep. It does not change a level you already set from GPS.';
 String phoneHeightOutOfRange(String min, String max, String inUse) =>
     'Enter a height from $min to $max ft. Still using $inUse ft.';
+
+// Help, along with the explanations above and below.
+const helpLevelTitle = 'Setting the water level';
+const helpTypeTitle = 'Type it';
+const helpType =
+    'The best choice when you can look up the published level. Type it and '
+    'press Use. A typing mistake or an old level makes every depth wrong.';
+const helpNoLevelTitle = 'If you do not set a level';
+const helpNoLevel =
+    'GPS gives a rough level after a few minutes in water at least 10 ft '
+    'deep. A level you set is used for 7 days. After that the app asks again.';
+const helpReadingsTitle = 'What the readings mean';
+const helpDepthTitle = 'Depth';
+const helpDepth =
+    'The water level minus the lake floor at your GPS position, rounded down '
+    'to a whole foot. It is worked out from a survey, not measured.';
+const helpShallowestTitle = 'Shallowest nearby';
+const helpUnknownTitle = 'What the app cannot know';
+const helpBottomTitle = 'What is on the bottom now';
+const helpBottom =
+    'The survey is from 2023. The app does not know about silt, rocks, trees, '
+    'or anything else that has moved or built up since. The real depth can be '
+    'much less than shown.';
+const helpPositionTitle = 'Exactly where you are';
+const helpPosition =
+    'GPS can be off by many feet. Over a steep floor, that changes the depth a '
+    'lot.';
+const helpWrongLevelTitle = 'Whether the level is right';
+const helpWrongLevel =
+    'If you are moving fast over ground the app reads as dry or under 2 ft, it '
+    'says the level looks too low and hides the depth. It cannot tell when the '
+    'level is too high, which makes every depth read too deep.';
+const helpSupportTitle = 'Questions and problems';
 
 // The rest of the readings.
 const speedLabel = 'Speed';

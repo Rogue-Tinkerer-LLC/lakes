@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sonar/depth_screen.dart';
 import 'package:sonar/height.dart';
+import 'package:sonar/help_page.dart';
 import 'package:sonar/info_button.dart';
 import 'package:sonar/level.dart';
 import 'package:sonar/location.dart';
@@ -575,6 +576,17 @@ void main() {
     await fixAt(tester, 0, speedMps: 10);
     expect(find.text(strings.levelTooLow), findsNothing);
     expect(depth('21 ft'), findsOneWidget);
+  });
+
+  testWidgets('the menu opens Help and comes back', (tester) async {
+    await show(tester);
+    await openFromMenu(tester, 'Help');
+    expect(find.byType(HelpPage), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(HelpPage), findsNothing);
+    expect(find.byType(Drawer), findsNothing);
   });
 
   testWidgets('every circled i explains its label', (tester) async {

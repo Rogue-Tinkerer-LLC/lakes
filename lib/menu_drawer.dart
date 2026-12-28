@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'help_page.dart';
 import 'strings.dart' as strings;
 
 /// The menu that slides out from the top left corner.
@@ -24,6 +25,11 @@ class MenuDrawer extends StatelessWidget {
             leading: const Icon(Icons.settings_outlined),
             title: const Text(strings.settingsTitle),
             onTap: () => _open(context, settings),
+          ),
+          ListTile(
+            leading: const Icon(Icons.help_outline),
+            title: const Text(strings.helpTitle),
+            onTap: () => _open(context, (_) => const HelpPage()),
           ),
         ],
       ),
