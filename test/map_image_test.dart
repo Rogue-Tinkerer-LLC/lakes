@@ -226,32 +226,50 @@ void main() {
         (light.computeLuminance() + 0.05) / (dark.computeLuminance() + 0.05);
 
     /// As the screen can show them.
-    List<Color> shadesFor(int from, int to, int shallowest, int lowest) => [
+    List<Color> shadesFor(
+      int from,
+      int to,
+      int shallowest,
+      int lowest, [
+      int deepest = 147,
+    ]) => [
       for (final shade in MapColors.shadesOf(
         DepthBands.covering(
           near: (from: from, to: to),
           view: (from: shallowest, to: lowest),
-          deepest: 147,
+          deepest: deepest,
         ),
       ))
         Color(shade.toARGB32()),
     ];
 
     test('are each darker than the one before by a clear step', () {
-      for (var from = 0; from <= 147; from += 3) {
-        for (var to = from; to <= 147; to += 2) {
-          for (final (shallowest, lowest) in [(from, to), (0, to), (0, 147)]) {
-            final shades = shadesFor(from, to, shallowest, lowest);
-            for (var i = 1; i < shades.length; i++) {
-              expect(
-                contrast(shades[i - 1], shades[i]),
-                greaterThan(1.23),
-                reason: '$i for $from to $to in $shallowest to $lowest',
-              );
+      final counts = <int>{};
+      for (var deepest = 0; deepest <= 147; deepest += 3) {
+        for (var from = 0; from <= deepest; from += 3) {
+          for (var to = from; to <= deepest; to += 2) {
+            for (final (shallowest, lowest) in [
+              (from, to),
+              (0, to),
+              (0, deepest),
+            ]) {
+              final shades = shadesFor(from, to, shallowest, lowest, deepest);
+              counts.add(shades.length);
+              for (var i = 1; i < shades.length; i++) {
+                expect(
+                  contrast(shades[i - 1], shades[i]),
+                  // Rounding to 8 bits costs up to 0.0064 of the 1.245 aimed for.
+                  greaterThanOrEqualTo(1.238),
+                  reason:
+                      '$i for $from to $to in $shallowest to $lowest of '
+                      '$deepest',
+                );
+              }
             }
           }
         }
       }
+      expect(counts, {for (var count = 1; count <= 12; count++) count});
     });
 
     test('are the same under 10 ft for any view, and end at the darkest', () {
