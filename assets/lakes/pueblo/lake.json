@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "id": "pueblo",
+  "name": "Pueblo Reservoir",
+  "source": {
+    "publisher": "Bureau of Reclamation",
+    "title": "Pueblo Reservoir (Colorado) Sedimentation Survey Geospatial Data 2023",
+    "url": "https://data.usbr.gov/catalog/4596/item/133939",
+    "survey_year": 2023,
+    "license": "CC0-1.0"
+  },
+  "horizontal_datum": "WGS84",
+  "vertical_datum": "NGVD29",
+  "grid": {
+    "file": "floor.u16.gz",
+    "rows": 2038,
+    "cols": 3123,
+    "north": 38.3232425,
+    "west": -104.9031345,
+    "dlat": 4.5e-05,
+    "dlon": 5.7e-05,
+    "base_ft": 4700.0,
+    "step_ft": 0.1,
+    "nodata": 65535
+  },
+  "level_ft": {
+    "min": 4751.7,
+    "max": 4898.7
+  },
+  "ellipsoid_to_datum_ft": {
+    "c": 60.98,
+    "lon0": -104.78,
+    "lat0": 38.27,
+    "per_deg_lon": 14.551,
+    "per_deg_lat": -0.44
+  },
+  "msl_to_datum_ft": -0.6
+}
