@@ -13,7 +13,9 @@ const gaugeTimeout = Duration(seconds: 10);
 const _history = Duration(days: 3);
 
 const _recentCount = 8;
-const _minReadings = 96;
+
+/// Two days' worth, so that a day of fault is not most of them in a gappy feed.
+const _minReadings = 192;
 const _maxRecentAge = Duration(hours: 24);
 
 /// More than [_maxAheadCount] readings over [_maxAhead] after now mean the

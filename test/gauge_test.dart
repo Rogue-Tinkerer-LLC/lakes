@@ -103,6 +103,14 @@ void main() {
       });
     }
 
+    for (final count in [100, 150]) {
+      test('refuses a value stuck for 20 hours in $count readings', () {
+        final stuck = readings(newest: List.filled(80, 4884), count: count);
+
+        expect(choose(stuck), isNull);
+      });
+    }
+
     test('follows a fast but real rise', () {
       // 7.4 ft in a week.
       final rising = readings(
@@ -112,10 +120,10 @@ void main() {
       expect(choose(rising)!.feet, closeTo(4869, 0.1));
     });
 
-    test('needs a day of readings', () {
+    test('needs two days of readings', () {
       expect(choose([]), isNull);
-      expect(choose(readings(count: 95)), isNull);
-      expect(choose(readings(count: 96))!.feet, 4861.7);
+      expect(choose(readings(count: 191)), isNull);
+      expect(choose(readings(count: 192))!.feet, 4861.7);
     });
 
     test('needs the last 8 to be under 24 hours old', () {
@@ -193,16 +201,16 @@ void main() {
     test('counts a reading exactly 3 days old, and none older', () {
       const limit = Duration(days: 3);
 
-      expect(choose(withOld(95, limit))!.feet, 4861.7);
-      expect(choose(withOld(95, limit + const Duration(seconds: 1))), isNull);
-      expect(choose(withOld(95, const Duration(days: 4), old: 90)), isNull);
+      expect(choose(withOld(191, limit))!.feet, 4861.7);
+      expect(choose(withOld(191, limit + const Duration(seconds: 1))), isNull);
+      expect(choose(withOld(191, const Duration(days: 4), old: 90)), isNull);
     });
 
     test('takes the middle of only the last 3 days', () {
       // Counted, the old ones would make the new value the usual one.
       final level = choose([
-        ...readings(count: 96, newest: List.filled(8, 4866)),
-        for (var i = 0; i < 90; i++)
+        ...readings(count: 192, newest: List.filled(8, 4866)),
+        for (var i = 0; i < 180; i++)
           (
             time: noon.subtract(Duration(days: 3, minutes: 1 + i)),
             feet: 4866.0,
@@ -218,7 +226,7 @@ void main() {
         feet: 4880.0,
       );
 
-      expect(choose(List.filled(96, one)), isNull);
+      expect(choose(List.filled(192, one)), isNull);
     });
 
     test('is not moved by a repeated spike', () {
@@ -243,8 +251,8 @@ void main() {
       final good = (time: time, feet: 4861.7);
       final bad = (time: time, feet: -999999.0);
 
-      expect(choose([...readings(count: 95), good, bad]), isNull);
-      expect(choose([...readings(count: 95), bad, good])!.feet, 4861.7);
+      expect(choose([...readings(count: 191), good, bad]), isNull);
+      expect(choose([...readings(count: 191), bad, good])!.feet, 4861.7);
     });
 
     test('takes readings in any order', () {

@@ -1449,6 +1449,127 @@ void main() {
       expect(find.byIcon(Icons.priority_high), findsNothing);
     });
 
+    group('a feed with too few readings', () {
+      /// [count] readings up to 20 minutes ago, the newest [stuck] of them
+      /// wrong.
+      List<(DateTime, double)> feed(int count, {int stuck = 0}) => [
+        for (var i = 0; i < count; i++)
+          (
+            now.subtract(Duration(minutes: 20 + 15 * i)),
+            i < stuck ? 4884.0 : 4861.7,
+          ),
+      ];
+
+      Future<SavedLevel?> Function() real({
+        required List<(DateTime, double)> usgs,
+        required List<(DateTime, double)> state,
+        required List<String> asked,
+      }) =>
+          () => fetchGaugeLevel(
+            lake,
+            now: () => now,
+            newClient: () => MockClient((request) async {
+              asked.add(request.url.host);
+              return http.Response(
+                jsonEncode(
+                  request.url.host.contains('usgs')
+                      ? {
+                          'features': [
+                            for (final (time, feet) in usgs)
+                              {
+                                'properties': {
+                                  'time': time.toIso8601String(),
+                                  'value': '$feet',
+                                  'unit_of_measure': 'ft',
+                                },
+                              },
+                          ],
+                        }
+                      : {
+                          'ResultList': [
+                            for (final (time, feet) in state)
+                              {
+                                'measDateTime': time.toIso8601String(),
+                                'measValue': feet,
+                                'measUnit': 'ft',
+                              },
+                          ],
+                        },
+                ),
+                200,
+              );
+            }),
+          );
+
+      const both = ['api.waterdata.usgs.gov', 'dwr.state.co.us'];
+
+      testWidgets('sends the lookup on to the backup', (tester) async {
+        final asked = <String>[];
+        await show(
+          tester,
+          fetch: real(
+            usgs: feed(100, stuck: 80),
+            state: feed(288),
+            asked: asked,
+          ),
+        );
+        await fixAt(tester, 0);
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(asked, both);
+        expectOnlyTheRow(tester, '4861.7');
+        expect(readout('21 ft'), findsOneWidget);
+        expect(storedGauge.single.source, LevelSource.state);
+      });
+
+      testWidgets('from both leaves the gauge level held in use', (
+        tester,
+      ) async {
+        now = noon.add(const Duration(days: 1));
+        final asked = <String>[];
+        await show(
+          tester,
+          savedGaugeLevel: SavedLevel(4861.8, LevelSource.usgs, noon),
+          fetch: real(
+            usgs: feed(150, stuck: 80),
+            state: feed(150, stuck: 80),
+            asked: asked,
+          ),
+        );
+        await fixAt(tester, 0);
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(asked, both);
+        expectTheRowAndLine(tester, 'USGS gauge, 1 day ago');
+        expect(hint(tester), '4861.8');
+        expect(readout('21 ft'), findsOneWidget);
+        expect(storedGauge, isEmpty);
+        expect(find.byIcon(Icons.priority_high), findsNothing);
+      });
+
+      testWidgets('from both leaves a typed level as it is', (tester) async {
+        final asked = <String>[];
+        await show(
+          tester,
+          savedLevel: typed,
+          fetch: real(
+            usgs: feed(150, stuck: 80),
+            state: feed(150, stuck: 80),
+            asked: asked,
+          ),
+        );
+        await fixAt(tester, 0);
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(asked, both);
+        expect(find.widgetWithText(TextField, '4861.7'), findsOneWidget);
+        expect(find.text('Entered just now'), findsOneWidget);
+        expect(readout('21 ft'), findsOneWidget);
+        expect(stored, isEmpty);
+        expect(storedGauge, isEmpty);
+      });
+    });
+
     testWidgets('takes a reading older than one too far ahead to use', (
       tester,
     ) async {
