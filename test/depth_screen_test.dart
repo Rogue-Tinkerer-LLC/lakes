@@ -1,0 +1,306 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:sonar/depth_screen.dart';
+import 'package:sonar/height.dart';
+import 'package:sonar/level.dart';
+import 'package:sonar/location.dart';
+import 'package:sonar/strings.dart' as strings;
+
+import 'fixtures.dart';
+
+void main() {
+  // Floors of 4840, 4850, 4860, 4900 ft, then a hole.
+  final lake = lakeOf([
+    [1400, 1500, 1600, 2000, nodata],
+  ]);
+
+  late StreamController<LocationUpdate> location;
+  late StreamController<double> compass;
+  late DateTime now;
+  late List<SavedLevel?> stored;
+
+  setUp(() {
+    location = StreamController();
+    compass = StreamController();
+    now = noon;
+    stored = [];
+  });
+
+  Future<void> show(WidgetTester tester, {SavedLevel? savedLevel}) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DepthScreen(
+          lake: lake,
+          location: location.stream,
+          compass: compass.stream,
+          savedLevel: savedLevel,
+          onLevelChanged: stored.add,
+          now: () => now,
+        ),
+      ),
+    );
+  }
+
+  Future<void> fixAt(
+    WidgetTester tester,
+    double col, {
+    double? accuracyM = 1,
+    double? speedMps,
+    double? courseDeg,
+    Height? height,
+  }) async {
+    location.add(
+      GotFix(
+        Fix(
+          time: now,
+          lat: latOf(0),
+          lon: lonOf(col),
+          accuracyM: accuracyM,
+          speedMps: speedMps,
+          courseDeg: courseDeg,
+          height: height,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+  }
+
+  Future<void> tapText(WidgetTester tester, String text) async {
+    await tester.ensureVisible(find.text(text));
+    await tester.pump();
+    await tester.tap(find.text(text));
+  }
+
+  final typed = SavedLevel(4861.7, LevelSource.typed, noon);
+
+  testWidgets('always shows the name, warning, and credit', (tester) async {
+    await show(tester);
+
+    expect(find.text('Lake Pueblo'), findsOneWidget);
+    expect(find.text('Depth Finder'), findsOneWidget);
+    expect(
+      find.text(
+        'Estimated depth from a 2023 survey. Not a depth sounder and not for '
+        'navigation. Water level, silt, rocks, trees, and GPS error can make '
+        'the real depth much less than shown.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Survey data: Bureau of Reclamation, 2023. CC0-1.0.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('shows every reading for a moving boat', (tester) async {
+    await show(tester, savedLevel: typed);
+    now = noon.add(const Duration(days: 2));
+    await fixAt(tester, 0, accuracyM: 6, speedMps: 8.94, courseDeg: 274);
+
+    expect(find.text('21 ft'), findsOneWidget);
+    expect(find.text('Shallowest within GPS accuracy: 11 ft'), findsOneWidget);
+    expect(find.text('Level 4861.7 ft, typed 2 days ago'), findsOneWidget);
+    expect(find.text('Speed: 20 mph'), findsOneWidget);
+    expect(find.text('Heading: 274° W (GPS course)'), findsOneWidget);
+    expect(find.text('GPS accuracy: 20 ft'), findsOneWidget);
+    expect(find.text('Position: 38.27000, -104.78000'), findsOneWidget);
+    expect(find.text('Lake floor here: 4840.0 ft elevation'), findsOneWidget);
+  });
+
+  testWidgets('shows the compass when still', (tester) async {
+    await show(tester, savedLevel: typed);
+    compass.add(45);
+    await tester.pump();
+    await fixAt(tester, 0, speedMps: 0, courseDeg: 274);
+
+    expect(find.text('Heading: 45° NE (compass)'), findsOneWidget);
+  });
+
+  testWidgets('says why there is no fix', (tester) async {
+    await show(tester, savedLevel: typed);
+    expect(find.text(strings.waitingForGps), findsOneWidget);
+
+    for (final (reason, text) in [
+      (NoFixReason.locationOff, strings.locationOff),
+      (NoFixReason.permissionDenied, strings.permissionDenied),
+      (NoFixReason.approximateOnly, strings.approximateOnly),
+    ]) {
+      location.add(NoFix(reason));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text(text), findsOneWidget);
+    }
+  });
+
+  testWidgets('drops an old depth when fixes stop', (tester) async {
+    await show(tester, savedLevel: typed);
+    await fixAt(tester, 0);
+    expect(find.text('21 ft'), findsOneWidget);
+
+    now = now.add(const Duration(seconds: 16));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text('21 ft'), findsNothing);
+    expect(find.text(strings.waitingForGps), findsOneWidget);
+  });
+
+  testWidgets('shows no depth without a level', (tester) async {
+    await show(tester);
+    await fixAt(tester, 0);
+
+    expect(find.text(strings.needsLevel), findsOneWidget);
+    expect(find.text(strings.noLevel), findsOneWidget);
+  });
+
+  testWidgets('never shows a negative depth', (tester) async {
+    await show(tester, savedLevel: typed);
+    await fixAt(tester, 3);
+
+    expect(find.text('Dry or very shallow'), findsOneWidget);
+  });
+
+  testWidgets('shows no reading off the grid', (tester) async {
+    await show(tester, savedLevel: typed);
+    await fixAt(tester, 4);
+
+    expect(find.text('No reading'), findsOneWidget);
+  });
+
+  testWidgets('shows no depth for a very rough position', (tester) async {
+    await show(tester, savedLevel: typed);
+    await fixAt(tester, 0, accuracyM: 500);
+
+    expect(find.text(strings.poorAccuracy), findsOneWidget);
+  });
+
+  testWidgets('says a level over 7 days old is not used', (tester) async {
+    await show(tester, savedLevel: typed);
+    now = noon.add(const Duration(days: 9));
+    await fixAt(tester, 0);
+
+    expect(
+      find.text(
+        'The saved level, 4861.7 ft, was set 9 days ago. It is too old to use.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text(strings.needsLevel), findsOneWidget);
+  });
+
+  testWidgets('estimates a level from GPS on the lake', (tester) async {
+    await show(tester);
+    for (var second = 0; second <= 120; second++) {
+      now = noon.add(Duration(seconds: second));
+      await fixAt(tester, 0, height: const Height.meanSeaLevel(1482.9));
+    }
+
+    // 1482.9 m is 4865.15 ft, less 0.6 for the datum and 3 for the phone.
+    expect(
+      find.text('Level about 4862 ft from GPS, rough, plus or minus 4 ft'),
+      findsOneWidget,
+    );
+    expect(find.text('21 ft'), findsOneWidget);
+  });
+
+  testWidgets('uses and stores a typed level', (tester) async {
+    await show(tester);
+    await fixAt(tester, 0);
+    await tester.enterText(find.byType(TextField), '4,870.5');
+    await tapText(tester, strings.useLevel);
+    await tester.pump();
+
+    expect(find.text('Level 4870.5 ft, typed just now'), findsOneWidget);
+    expect(find.text('30 ft'), findsOneWidget);
+    expect(stored.single!.feet, 4870.5);
+    expect(stored.single!.source, LevelSource.typed);
+    expect(stored.single!.setAt, noon);
+  });
+
+  testWidgets('turns down a level outside the range', (tester) async {
+    await show(tester, savedLevel: typed);
+    await tester.enterText(find.byType(TextField), '486');
+    await tapText(tester, strings.useLevel);
+    await tester.pump();
+
+    expect(
+      find.text('Enter a level from 4751.7 to 4898.7 ft.'),
+      findsOneWidget,
+    );
+    expect(stored, isEmpty);
+  });
+
+  testWidgets('clears the level', (tester) async {
+    await show(tester, savedLevel: typed);
+    await tapText(tester, strings.clearLevel);
+    await tester.pump();
+
+    expect(find.text(strings.noLevel), findsOneWidget);
+    expect(find.text('4861.7'), findsNothing);
+    expect(stored, [null]);
+  });
+
+  group('Detect', () {
+    Future<void> detect(WidgetTester tester) async {
+      await tapText(tester, strings.detect);
+      await tester.pump();
+    }
+
+    testWidgets('fills the field with the ground here', (tester) async {
+      await show(tester);
+      await fixAt(tester, 2);
+      await detect(tester);
+
+      expect(find.text('4860.0'), findsOneWidget);
+      expect(find.text('Level 4860.0 ft, detected just now'), findsOneWidget);
+      expect(stored.single!.source, LevelSource.detected);
+    });
+
+    testWidgets('warns about a steep bank and still fills it', (tester) async {
+      await show(tester);
+      await fixAt(tester, 1, accuracyM: 6);
+      await detect(tester);
+
+      expect(find.text('4850.0'), findsOneWidget);
+      expect(find.text(strings.steepBank(20)), findsOneWidget);
+    });
+
+    testWidgets('says why it cannot', (tester) async {
+      await show(tester);
+      await detect(tester);
+      expect(find.text(strings.detectNeedsGps), findsOneWidget);
+
+      await fixAt(tester, 4);
+      await detect(tester);
+      expect(find.text(strings.detectOffGrid), findsOneWidget);
+
+      await fixAt(tester, 3);
+      await detect(tester);
+      expect(find.text(strings.detectTooHigh), findsOneWidget);
+
+      expect(stored, isEmpty);
+    });
+  });
+
+  testWidgets('says the level is too low for a fast boat', (tester) async {
+    await show(tester, savedLevel: typed);
+    for (var second = 0; second <= 5; second++) {
+      now = noon.add(Duration(seconds: second));
+      expect(find.text(strings.levelTooLow), findsNothing);
+      await fixAt(tester, 3, speedMps: 10);
+    }
+    expect(find.text(strings.levelTooLow), findsOneWidget);
+    expect(find.text('Dry or very shallow'), findsNothing);
+    expect(stored, isEmpty);
+
+    now = now.add(const Duration(seconds: 1));
+    await fixAt(tester, 0, speedMps: 10);
+    expect(find.text(strings.levelTooLow), findsNothing);
+    expect(find.text('21 ft'), findsOneWidget);
+  });
+}

@@ -1,5 +1,61 @@
-import 'package:material_ui/material_ui.dart';
+import 'dart:async';
+import 'dart:isolate';
 
-void main() {
-  runApp(const MaterialApp(home: Scaffold()));
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
+
+import 'depth_screen.dart';
+import 'lake.dart';
+import 'level_store.dart';
+import 'location.dart';
+import 'strings.dart' as strings;
+
+const _lakeFolder = 'assets/lakes/pueblo';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final (lake, savedLevel) = await (
+    loadLake(rootBundle, _lakeFolder),
+    loadLevel(),
+  ).wait;
+  runApp(
+    MaterialApp(
+      title: strings.appName,
+      theme: ThemeData(colorScheme: _blackOnWhite),
+      darkTheme: ThemeData(colorScheme: _whiteOnBlack),
+      home: DepthScreen(
+        lake: lake,
+        location: locationUpdates(),
+        compass: compassUpdates(),
+        savedLevel: savedLevel,
+        onLevelChanged: saveLevel,
+      ),
+    ),
+  );
+  unawaited(WakelockPlus.enable());
 }
+
+/// Unpacking the grid takes long enough to stall the UI, so it runs apart.
+Future<Lake> loadLake(AssetBundle bundle, String folder) async {
+  final json = await bundle.loadString('$folder/lake.json');
+  final grid = await bundle.load('$folder/${Lake.gridFile(json)}');
+  final bytes = grid.buffer.asUint8List(grid.offsetInBytes, grid.lengthInBytes);
+  return Isolate.run(() => Lake.decode(json, bytes));
+}
+
+const _blackOnWhite = ColorScheme.light(
+  primary: Colors.black,
+  surface: Colors.white,
+  onSurface: Colors.black,
+  onSurfaceVariant: Colors.black,
+  outline: Colors.black,
+);
+
+const _whiteOnBlack = ColorScheme.dark(
+  primary: Colors.white,
+  surface: Colors.black,
+  onSurface: Colors.white,
+  onSurfaceVariant: Colors.white,
+  outline: Colors.white,
+);
