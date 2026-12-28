@@ -8,7 +8,7 @@
 - **It can be badly wrong.** Expect errors of up to ~10 ft on an ordinary day with a good water level. Near steep floor, or with a bad water level, the error can be larger than the whole depth.
 - **It is not a depth sounder and not for navigation.** You are the operator. Watch the water, and carry a real depth sounder where depth matters.
 - **Believe the shallow end.** When the app shows more than one number, plan on the smallest. The real depth can be less than that too.
-- **We collect nothing.** The app makes no network requests. Your position never leaves the phone.
+- **We collect nothing.** The app looks up the lake level from the State of Colorado, and that is its only network request. Your position never leaves the phone.
 - **The app is free and open source.** It comes with no warranty.
 
 ## 1. Agreement
@@ -27,11 +27,12 @@ The App does one subtraction:
 
 The lake floor comes from a 2023 Bureau of Reclamation survey that is stored in the App. The position comes from your phone. The water level comes from one of these:
 
-- **A level you type.** This is usually a published gauge reading.
+- **A level you type.** This is usually a published gauge reading. A level you enter replaces the gauge level below, even when the gauge is newer.
 - **A level you set at the water's edge.** The App uses the surveyed ground height where the phone is.
-- **An automatic estimate from GPS altitude.** The App uses this when no fresh level is set. **It is an estimate, not a measured level.**
+- **The state gauge.** The App looks this up from the Colorado Division of Water Resources. It uses it when you have not entered a level.
+- **An automatic estimate from GPS altitude.** The App uses this when it has none of the others. **It is an estimate, not a measured level.**
 
-A level you type or set is used for up to 7 days. The GPS level is rough, and it is the least accurate by a wide margin.
+A level you type or set is used for up to 7 days. A gauge level is used for up to 7 days from the time of the reading. The lookup can fail, and the state can change or end it at any time. The App then uses the last gauge level it saved and shows its age. If it has none, you can enter a level, or use the GPS level. The GPS level is rough, and it is the least accurate by a wide margin.
 
 The App is **not**:
 
@@ -116,13 +117,14 @@ Three limits in the App add to this:
 
 An error in the water level moves every depth on the lake by the same amount. A level that is too high makes everything **read deep**.
 
-**A level you type, or set at the water's edge:**
+**A level from the state gauge, one you type, or one you set at the water's edge:**
 
 | Source of error | Measured or published | Pessimistic figure |
 | --- | --- | --- |
 | The level gets old | In state gauge records from 2011 to 2026, a 7-day change was over 1.6 ft 10% of the time and over 3.5 ft 1% of the time. The largest was 7.4 ft, during the June 2015 rise. | **10 ft** in 7 days. It **reads deep** when the lake is falling. |
-| The published gauge is wrong | Of 5,814 daily values, 55 were more than 4 ft away from the weeks around them, and 18 were more than 20 ft away. The worst was 47 ft. Most look like gauge faults. | **50 ft** |
-| The gauge uses another height reference | The gauge page does not state its reference. It appears to match the survey's. If it does not, the error is ~2.7 ft. | 3 ft |
+| The gauge level the App looks up is wrong | The gauge sends false spikes, sticks on a wrong value for up to a day, and has gaps. On 10/13/2026 it read ~91 ft low. The App takes the middle of the last 8 readings, all under 24 hours old. It ignores them if they are more than 3 ft from the middle of the last 3 days. We replayed ~52,000 past moments. One result was more than 3 ft wrong, by 4.1 ft. | **5 ft**, or **50 ft** if the gauge is wrong for days |
+| A published gauge reading you type is wrong | Of 5,814 daily values, 55 were more than 4 ft away from the weeks around them, and 18 were more than 20 ft away. The worst was 47 ft. Most look like gauge faults. A single reading can be worse, such as the ~91 ft above. | **100 ft** |
+| The gauge's height reference | Confirmed. The U.S. Geological Survey (USGS) reports this gauge in NGVD 1929, the same reference as the survey. The state's and USGS's readings differ by 0.00 ft at the median and 0.17 ft at most. | 0.2 ft |
 | A typing mistake | The App accepts any number from 4751.4 to 4898.7 ft. | **~147 ft** |
 | A level set at the water's edge, gentle bank | At the median shoreline slope of 5.3%, a 16 ft (5 m) position error is ~0.9 ft of level. A 33 ft (10 m) error is ~1.8 ft. | 5 ft |
 | A level set at the water's edge, steep bank | On the steepest tenth of the shoreline, a 16 ft (5 m) error is ~5.5 ft of level. With a 66 ft (20 m) error, one spot in a hundred is off by ~32 ft. | **35 ft** |
@@ -171,8 +173,8 @@ These are estimates made by adding up the rows above. They are not guarantees.
 
 | Situation | How wrong the depth can be |
 | --- | --- |
-| **Ordinary day, good level.** A fresh, correct level that you typed or set at the water's edge, open sky, gentle floor. | Up to **~10 ft** |
-| **Ordinary day, GPS level.** The same, with an automatic level and the right phone height. | Up to **~45 ft** |
+| **Ordinary day, good level.** A fresh, correct level from the gauge, or one that you typed or set at the water's edge, open sky, gentle floor. | Up to **~10 ft** |
+| **Ordinary day, GPS level.** The same, with a level from GPS altitude and the right phone height. | Up to **~45 ft** |
 | **Bad case, good level.** Weak GPS, steep floor, or a level several days old. | **~50 ft** |
 | **Bad case, wrong level or GPS level.** | **More than 100 ft**, which is as much as the deepest water in the lake |
 | **Rocks, trees, debris, a fault, or a bug** | **Any amount.** The App can show deep water where there is none. |
@@ -218,10 +220,12 @@ These terms cover your use of the App as we publish it. If someone else publishe
 ## 8. Privacy
 
 - **We collect nothing.** There are no accounts, no ads, no analytics, and no tracking.
-- **The App makes no network requests.** The Android version does not ask for the network permission at all. iPhone has no such permission to show you, but the App makes no requests there either.
+- **The App makes one kind of network request.** It asks the Colorado Division of Water Resources (dwr.state.co.us) for the lake level, over an encrypted connection. It asks each time you open the App and when you return to it, at most once every 5 minutes while it runs. It never asks before you agree to these terms.
+- **The state's server sees a request.** It can see your phone's IP address, the time, and the standard details any web request carries. The request asks for the same gauge for everyone. It holds no position, no identifier, and nothing you typed. The state's own privacy policy covers what it does with this. Nothing goes to us.
 - **Your location is used on the phone only.** The App uses it to look up the lake floor, work out the water level, and show your speed and heading. It does not save your position.
-- **The App saves three things on your phone, and sends none of them anywhere:**
+- **The App saves four things on your phone, and sends none of them anywhere:**
   - **The last water level you typed or set**, with how you set it and when. The App uses it to work out the depth and to show its age. Empty the water level field to remove it.
+  - **The last gauge level**, with its source and the time of the reading. The App uses it for up to 7 days and then ignores it. The next successful lookup replaces it.
   - **The phone height you entered.** The App uses it to work out the water level from GPS altitude.
   - **Your agreement to these terms**, as the date of the terms and the time you agreed.
 - **GPS altitude readings stay in memory.** They are gone when the App closes.
@@ -230,13 +234,17 @@ These terms cover your use of the App as we publish it. If someone else publishe
 
 If a later version changes any of this, we will say so before it takes effect.
 
-## 9. The survey data, and who we are not
+## 9. The data, and who we are not
 
 The lake floor comes from the Bureau of Reclamation's "Pueblo Reservoir (Colorado) Sedimentation Survey Geospatial Data 2023". The file that comes with the data marks it CC0 1.0, a public domain dedication. We kept the survey's own cells. We rounded each floor elevation to 0.1 ft, left out ground above 4900 ft, and stored the result in a smaller file.
 
 Reclamation provides its data "as is" and gives no warranty that it is complete, accurate, useful, or up to date. Reclamation accepts no responsibility for errors in the data. Any mistake we made while preparing it is ours and not theirs.
 
-The App is not affiliated with, endorsed by, or approved by the Bureau of Reclamation, Lake Pueblo State Park, Colorado Parks and Wildlife, or the State of Colorado. "Lake Pueblo" is used only as the name of the lake.
+Water level data: Colorado Division of Water Resources, station PUERESCO, from U.S. Geological Survey gauge 07099350. USGS operates the gauge. The state provides the reading and may change or end access at any time. It asks us to include this:
+
+> The data presented here may have been modified, processed, or incorporated into other data, products, or analyses, and may differ from the original source data obtained from the State of Colorado. The State of Colorado has not verified the appropriateness or accuracy of the data's use for this purpose. THE STATE OF COLORADO MAKES NO REPRESENTATIONS OR WARRANTY AS TO THE COMPLETENESS, ACCURACY, TIMELINESS, OR CONTENT OF ANY DATA MADE AVAILABLE UNDER THESE TERMS OF SERVICE. THE STATE OF COLORADO EXPRESSLY DISCLAIMS ALL WARRANTIES, WHETHER EXPRESS OR IMPLIED, INCLUDING ANY IMPLIED WARRANTIES OF MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE. The source data is subject to change as corrections, modifications, and updates are made. Use of the data is at one's own risk.
+
+The App is not affiliated with, endorsed by, or approved by the Bureau of Reclamation, the U.S. Geological Survey, Lake Pueblo State Park, Colorado Parks and Wildlife, or the State of Colorado. "Lake Pueblo" is used only as the name of the lake.
 
 ## 10. App stores
 
@@ -244,7 +252,7 @@ These terms are between you and us. They are not with Apple or Google. Neither c
 
 ## 11. Changes to these terms
 
-We may update these terms. The date at the top will change when we do. The App makes no network requests, so new terms arrive with an App update. When they change in substance, the App asks you to agree to the new terms before you can use it.
+We may update these terms. The date at the top will change when we do. New terms arrive with an App update. When they change in substance, the App asks you to agree to the new terms before you can use it.
 
 ## 12. Governing law
 

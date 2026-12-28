@@ -4,17 +4,26 @@
 
 ## The short version
 
-We collect nothing. There are no accounts, no ads, no analytics, and no tracking. The app makes no network requests, so nothing you do in it reaches us or anyone else.
+We collect nothing. There are no accounts, no ads, no analytics, and no tracking. The app makes one kind of network request, to look up the lake level from the State of Colorado. Nothing you do in the app reaches us.
 
 ## Your location
 
 The app asks for your precise location. It uses it on the phone, while the app is open, to look up the lake floor, work out the water level, and show your speed, heading, and position. It does not save your position or send it anywhere.
 
+## The lake level lookup
+
+The app asks the Colorado Division of Water Resources (dwr.state.co.us) for the lake level, over an encrypted connection. It asks each time you open the app and when you return to it, at most once every 5 minutes while it runs. It never asks before you agree to the terms of service.
+
+The state's server can see your phone's IP address, the time, and the standard details any web request carries. The request holds no position, no identifier, and nothing you typed. The state's own privacy policy covers what it does with this.
+
+The lookup can fail, and the state can end it at any time. The app then works without it.
+
 ## What stays on your phone
 
-The app saves three things in its private storage on your phone:
+The app saves four things in its private storage on your phone:
 
 - **The water level you typed or set**, with how you set it and when. Empty the water level field to remove it.
+- **The last gauge level**, with its source and the time of the reading. The app uses it for up to 7 days and then ignores it. The next successful lookup replaces it.
 - **The phone height you entered** in Settings.
 - **Your agreement to the terms of service**, as the date of the terms and the time you agreed.
 
@@ -24,7 +33,7 @@ Deleting the app removes what it saved. Your phone's own backup may still hold a
 
 ## Permissions
 
-Location is the only permission the app asks you for. The Android version does not have the network permission at all.
+Location is the only permission the app asks you for. The Android version also has the network permission, which Android grants without asking. iPhone has no such permission.
 
 ## Links
 
