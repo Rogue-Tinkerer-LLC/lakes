@@ -1,0 +1,112 @@
+import 'dart:math';
+import 'dart:ui';
+
+import 'lake.dart';
+import 'level.dart';
+
+/// Which part of the grid a map shows, and how large. North on the grid is up.
+class MapView {
+  const MapView({required this.center, required this.zoom});
+
+  /// All of the grid, on a phone.
+  MapView.whole(FloorGrid floor)
+    : center = (row: floor.rows / 2, col: floor.cols / 2),
+      zoom = minZoom;
+
+  /// Zoom levels are powers of two: at 0 a survey cell is 1 logical pixel.
+  static const minZoom = -5;
+  static const defaultZoom = 1;
+  static const maxZoom = 3;
+
+  final GridPoint center;
+  final int zoom;
+
+  double get pxPerCell => pow(2, zoom).toDouble();
+
+  /// How many cells across one pixel is, at least one.
+  int get block => zoom < 0 ? 1 << -zoom : 1;
+
+  Offset toScreen(GridPoint point, Size size) =>
+      size.center(Offset.zero) +
+      Offset(point.col - center.col, point.row - center.row) * pxPerCell;
+
+  GridPoint toGrid(Offset position, Size size) {
+    final from = (position - size.center(Offset.zero)) / pxPerCell;
+    return (row: center.row + from.dy, col: center.col + from.dx);
+  }
+
+  MapView panned(Offset delta) => MapView(
+    center: (
+      row: center.row - delta.dy / pxPerCell,
+      col: center.col - delta.dx / pxPerCell,
+    ),
+    zoom: zoom,
+  );
+
+  /// Zooms to the nearest level, keeping what is at [focal] there.
+  MapView zoomedTo(int zoom, Offset focal, Size size) {
+    final fixed = toGrid(focal, size);
+    final view = MapView(center: center, zoom: zoom.clamp(minZoom, maxZoom));
+    return view.panned(focal - view.toScreen(fixed, size));
+  }
+
+  /// Moved so that no room goes to what is past the edge of the grid.
+  MapView within(FloorGrid floor, Size size) {
+    double keep(double center, int cells, double length) {
+      final half = length / pxPerCell / 2;
+      return half * 2 >= cells ? cells / 2 : center.clamp(half, cells - half);
+    }
+
+    return MapView(
+      center: (
+        row: keep(center.row, floor.rows, size.height),
+        col: keep(center.col, floor.cols, size.width),
+      ),
+      zoom: zoom,
+    );
+  }
+}
+
+/// Where a position is on the grid, or null when it is outside of it.
+GridPoint? pointOnGrid(FloorGrid floor, double lat, double lon) {
+  final point = floor.position(lat, lon);
+  return point.row >= 0 &&
+          point.row < floor.rows &&
+          point.col >= 0 &&
+          point.col < floor.cols
+      ? point
+      : null;
+}
+
+/// Where true north points on the grid, in degrees clockwise from its up.
+double trueNorthOnGrid(FloorGrid floor, double lat, double lon) {
+  final from = floor.toGridFt(lat, lon);
+  final to = floor.toGridFt(lat + 0.001, lon);
+  return atan2(to.easting - from.easting, to.northing - from.northing) *
+      180 /
+      pi;
+}
+
+/// The direction on the map, in degrees clockwise from up, of a heading from
+/// magnetic north.
+double headingOnGrid(Lake lake, double lat, double lon, double magneticDeg) =>
+    (magneticDeg +
+        lake.declinationDeg +
+        trueNorthOnGrid(lake.floor, lat, lon)) %
+    360;
+
+double metresToPx(double metres, FloorGrid floor, MapView view) =>
+    metres * feetPerMetre / floor.cellFt * view.pxPerCell;
+
+/// The longest of 1, 2, or 5 times a power of ten that fits in [maxPx].
+({int feet, double px}) scaleBar(FloorGrid floor, MapView view, double maxPx) {
+  final pxPerFt = view.pxPerCell / floor.cellFt;
+  final most = maxPx / pxPerFt;
+  var feet = 1;
+  for (final next in [
+    for (var ten = 1; ten <= most; ten *= 10) ...[ten, ten * 2, ten * 5],
+  ]) {
+    if (next <= most) feet = next;
+  }
+  return (feet: feet, px: feet * pxPerFt);
+}
