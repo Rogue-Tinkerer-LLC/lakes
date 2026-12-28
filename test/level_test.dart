@@ -49,13 +49,41 @@ void main() {
     });
   });
 
-  test('SavedLevel survives a round trip through storage', () {
-    final saved = SavedLevel(4861.7, LevelSource.detected, noon);
-    final loaded = SavedLevel.fromJson(saved.toJson());
+  group('SavedLevel', () {
+    test('survives a round trip through storage however it was set', () {
+      for (final source in LevelSource.values) {
+        final saved = SavedLevel(4861.7, source, noon);
+        final loaded = SavedLevel.fromJson(saved.toJson());
 
-    expect(loaded.feet, 4861.7);
-    expect(loaded.source, LevelSource.detected);
-    expect(loaded.setAt, noon);
+        expect(loaded.feet, 4861.7);
+        expect(loaded.source, source);
+        expect(loaded.setAt, noon);
+      }
+    });
+
+    test('reads a level with no source as typed', () {
+      final loaded = SavedLevel.fromJson(
+        '{"feet":4861.7,"set_at":"2027-06-01T12:00:00.000Z"}',
+      );
+
+      expect(loaded.feet, 4861.7);
+      expect(loaded.source, LevelSource.typed);
+      expect(loaded.setAt, noon);
+    });
+  });
+
+  group('looksOverWater', () {
+    const estimate = (feet: 4863.0, spreadFt: 4.0, minutes: 5);
+
+    test('is true only when the ground is over 15 ft below GPS', () {
+      expect(looksOverWater(4847.9, estimate), isTrue);
+      expect(looksOverWater(4848, estimate), isFalse);
+      expect(looksOverWater(4870, estimate), isFalse);
+    });
+
+    test('is false with no GPS level', () {
+      expect(looksOverWater(4700, null), isFalse);
+    });
   });
 
   group('parseFeet', () {

@@ -49,6 +49,20 @@ void main() {
       expect(estimator.estimate(phoneAboveWaterFt)!.minutes, 2);
     });
 
+    test('counts down to the first estimate', () {
+      final estimator = LevelEstimator(lake);
+      expect(estimator.timeLeft, const Duration(minutes: 2));
+
+      feed(estimator, from: 0, to: 31);
+      expect(estimator.timeLeft, const Duration(seconds: 90));
+
+      feed(estimator, from: 31, to: 101);
+      expect(estimator.timeLeft, const Duration(seconds: 20));
+
+      feed(estimator, from: 101, to: 121);
+      expect(estimator.timeLeft, Duration.zero);
+    });
+
     test('takes the phone height above the water back off', () {
       final estimator = LevelEstimator(lake);
       feed(estimator, from: 0, to: 121);

@@ -39,30 +39,47 @@ String shallowest(String depth) => 'Shallowest within GPS accuracy: $depth';
 // The level in use.
 String typedLevel(String feet, String age) => 'Level $feet ft, typed $age';
 String detectedLevel(String feet, String age) =>
-    'Level $feet ft, detected $age';
+    "Level $feet ft, set at the water's edge $age";
+String setGpsLevel(String feet, String age) =>
+    'Level $feet ft, rough, set from GPS $age';
 String gpsLevel(int feet, int spread) =>
     'Level about $feet ft from GPS, rough, plus or minus $spread ft';
 const noLevel =
-    "Type today's water level, or press Detect at the water's edge. After a "
-    'few minutes on the lake, GPS will give a rough one.';
+    "Type today's water level, or use one of the two Set buttons. After a few "
+    'minutes on the lake, GPS will give a rough one.';
 String staleLevel(String feet, String age) =>
     'The saved level, $feet ft, was set $age. It is too old to use.';
 
 // Setting the level.
+const levelHeading = 'Water level';
 const levelLabel = 'Water level (ft)';
-const detect = 'Detect';
+const setAtEdge = "Set at water's edge";
+const edgeInstruction =
+    "To set at water's edge, stand where the water meets the land.";
+const setFromGps = 'Set from GPS';
+String gpsNotReady(String timeLeft) =>
+    'Set from GPS needs 2 minutes of GPS height readings on the lake. About '
+    '$timeLeft to go.';
+String gpsLevelOutOfRange(int feet) =>
+    'GPS puts the level at $feet ft, which this lake cannot reach. The level '
+    'was not changed.';
 const useLevel = 'Use this level';
 const clearLevel = 'Clear';
 String levelOutOfRange(String min, String max) =>
     'Enter a level from $min to $max ft.';
-const detectNeedsGps = 'No GPS position yet. Try Detect again in a moment.';
+const detectNeedsGps = 'No good GPS position yet. Try again in a moment.';
 const detectOffGrid =
-    "The survey does not cover this spot. Try Detect at the water's edge.";
+    'The survey does not cover this spot. This button only works standing at '
+    "the water's edge.";
 const detectTooHigh =
-    "This spot is above the full lake. Try Detect at the water's edge.";
+    'This spot is above the full lake. This button only works standing at the '
+    "water's edge.";
+const overWater =
+    'The phone looks to be over water. This button only works standing at the '
+    "water's edge. The level was not changed.";
 String steepBank(int spread) =>
-    'The bank is steep here, so this level could be off by $spread ft. Try '
-    'Detect again on a gentler spot.';
+    'The bank is steep here, so this level could be off by $spread ft '
+    'or more. Try again on a gentler spot.';
 const phoneHeightLabel = 'Phone height above water (ft)';
 String phoneHeightOutOfRange(String min, String max, String inUse) =>
     'Enter a height from $min to $max ft. Still using $inUse ft.';

@@ -122,8 +122,9 @@ class _DepthScreenState extends State<DepthScreen> {
     _noFixReason = reason;
   }
 
-  LevelInUse? get _level =>
-      levelInUse(_saved, _estimator.estimate(_phoneHeightFt), widget.now());
+  LevelEstimate? get _estimate => _estimator.estimate(_phoneHeightFt);
+
+  LevelInUse? get _level => levelInUse(_saved, _estimate, widget.now());
 
   void _setLevel(SavedLevel? level, {String? note}) {
     FocusScope.of(context).unfocus();
@@ -156,7 +157,7 @@ class _DepthScreenState extends State<DepthScreen> {
     _setLevel(SavedLevel(feet, LevelSource.typed, widget.now()));
   }
 
-  void _detect() {
+  void _setAtWatersEdge() {
     final fix = _fix;
     if (fix == null || _isPoor(fix)) {
       setState(() => _note = strings.detectNeedsGps);
@@ -171,6 +172,10 @@ class _DepthScreenState extends State<DepthScreen> {
       setState(() => _note = strings.detectTooHigh);
       return;
     }
+    if (looksOverWater(detected.feet, _estimate)) {
+      setState(() => _note = strings.overWater);
+      return;
+    }
     _setLevel(
       SavedLevel(detected.feet, LevelSource.detected, widget.now()),
       note: detected.spreadFt > steepBankFt
@@ -179,10 +184,20 @@ class _DepthScreenState extends State<DepthScreen> {
     );
   }
 
+  void _setFromGps(double feet) {
+    final lake = widget.lake;
+    if (feet < lake.minLevelFt || feet > lake.maxLevelFt) {
+      setState(() => _note = strings.gpsLevelOutOfRange(feet.round()));
+      return;
+    }
+    _setLevel(SavedLevel(feet, LevelSource.gps, widget.now()));
+  }
+
   @override
   Widget build(BuildContext context) {
     final fix = _fix;
     final level = _level;
+    final estimate = _estimate;
     final lake = widget.lake;
     final heading = chooseHeading(
       speedMps: fix?.speedMps,
@@ -205,30 +220,20 @@ class _DepthScreenState extends State<DepthScreen> {
               const SizedBox(height: 16),
               ..._depthLines(fix, floorFt, level),
               const SizedBox(height: 16),
+              const Text(strings.levelHeading, style: _headingStyle),
               _Line(_describeLevel(level)),
               const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _field,
-                      style: _textStyle,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      onSubmitted: (_) => _useTyped(),
-                      decoration: const InputDecoration(
-                        labelText: strings.levelLabel,
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  OutlinedButton(
-                    onPressed: _detect,
-                    child: const Text(strings.detect, style: _textStyle),
-                  ),
-                ],
+              TextField(
+                controller: _field,
+                style: _textStyle,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                onSubmitted: (_) => _useTyped(),
+                decoration: const InputDecoration(
+                  labelText: strings.levelLabel,
+                  border: OutlineInputBorder(),
+                ),
               ),
               Wrap(
                 spacing: 8,
@@ -243,7 +248,25 @@ class _DepthScreenState extends State<DepthScreen> {
                   ),
                 ],
               ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  OutlinedButton(
+                    onPressed: _setAtWatersEdge,
+                    child: const Text(strings.setAtEdge, style: _textStyle),
+                  ),
+                  OutlinedButton(
+                    onPressed: estimate == null
+                        ? null
+                        : () => _setFromGps(estimate.feet),
+                    child: const Text(strings.setFromGps, style: _textStyle),
+                  ),
+                ],
+              ),
               if (_note case final note?) _Line(note),
+              const _Line(strings.edgeInstruction),
+              if (estimate == null)
+                _Line(strings.gpsNotReady(formatTimeLeft(_estimator.timeLeft))),
               const SizedBox(height: 8),
               PhoneHeightField(
                 feet: _phoneHeightFt,
@@ -344,6 +367,7 @@ class _DepthScreenState extends State<DepthScreen> {
     return switch (level.source) {
       LevelSource.typed => strings.typedLevel(feet, age),
       LevelSource.detected => strings.detectedLevel(feet, age),
+      LevelSource.gps when level.age != null => strings.setGpsLevel(feet, age),
       LevelSource.gps => strings.gpsLevel(
         level.feet.round(),
         level.spreadFt!.ceil(),
@@ -362,6 +386,7 @@ String _describeDepth(Depth depth) => switch (depth) {
 };
 
 const _titleStyle = TextStyle(fontSize: 28, fontWeight: FontWeight.bold);
+const _headingStyle = TextStyle(fontSize: 20, fontWeight: FontWeight.bold);
 const _textStyle = TextStyle(fontSize: 18);
 
 class _Line extends StatelessWidget {

@@ -12,6 +12,7 @@ const mphPerMps = feetPerMetre * 3600 / feetPerMile;
 const maxLevelAge = Duration(days: 7);
 const maxNearbyRadiusM = 30.0;
 const steepBankFt = 2.0;
+const overWaterFt = 15.0;
 const afloatMph = 10.0;
 const afloatMinDepthFt = 2.0;
 const afloatHold = Duration(seconds: 5);
@@ -46,9 +47,16 @@ class Fix {
       min(accuracyM ?? maxNearbyRadiusM, maxNearbyRadiusM);
 }
 
-enum LevelSource { typed, detected, gps }
+/// How a level was set. Saved levels store these names, so they cannot change.
+enum LevelSource {
+  typed,
 
-/// The water level the user typed or detected.
+  /// Set at the water's edge.
+  detected,
+  gps,
+}
+
+/// The water level the user set.
 class SavedLevel {
   const SavedLevel(this.feet, this.source, this.setAt);
 
@@ -56,7 +64,10 @@ class SavedLevel {
     final saved = jsonDecode(json) as Map<String, Object?>;
     return SavedLevel(
       (saved['feet'] as num).toDouble(),
-      LevelSource.values.byName(saved['source'] as String),
+      switch (saved['source']) {
+        final String source => LevelSource.values.byName(source),
+        _ => LevelSource.typed,
+      },
       DateTime.parse(saved['set_at'] as String),
     );
   }
@@ -153,6 +164,11 @@ DetectedLevel? detectLevel(FloorGrid floor, Fix fix) {
   if (here == null || range == null) return null;
   return (feet: here, spreadFt: range.max - range.min);
 }
+
+/// Whether the ground here is too far under the GPS level to be the water's
+/// edge.
+bool looksOverWater(double groundFt, LevelEstimate? estimate) =>
+    estimate != null && estimate.feet - groundFt > overWaterFt;
 
 /// Follows how long a boat that must be afloat has been over ground that reads
 /// as too shallow. Give it the previous result with each fix; null means it is

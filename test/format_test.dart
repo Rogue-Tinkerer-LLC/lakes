@@ -23,6 +23,12 @@ void main() {
     expect(wholeMph(13.6), 30);
   });
 
+  test('formatTimeLeft rounds up to ten seconds', () {
+    expect(formatTimeLeft(const Duration(seconds: 120)), '120 seconds');
+    expect(formatTimeLeft(const Duration(seconds: 81)), '90 seconds');
+    expect(formatTimeLeft(const Duration(seconds: 1)), '10 seconds');
+  });
+
   test('formatAge uses plain words', () {
     expect(formatAge(const Duration(seconds: 59)), 'just now');
     expect(formatAge(const Duration(minutes: 1)), '1 minute ago');

@@ -17,5 +17,9 @@ String formatAge(Duration age) {
   return _ago(age.inDays, 'day');
 }
 
+/// Rounded up to ten seconds, since it is only an estimate.
+String formatTimeLeft(Duration left) =>
+    '${(left.inSeconds / 10).ceil() * 10} seconds';
+
 String _ago(int count, String unit) =>
     '$count $unit${count == 1 ? '' : 's'} ago';

@@ -288,9 +288,9 @@ void main() {
     expect(stored, [null]);
   });
 
-  group('Detect', () {
+  group("Set at water's edge", () {
     Future<void> detect(WidgetTester tester) async {
-      await tapText(tester, strings.detect);
+      await tapText(tester, "Set at water's edge");
       await tester.pump();
     }
 
@@ -300,7 +300,10 @@ void main() {
       await detect(tester);
 
       expect(find.text('4860.0'), findsOneWidget);
-      expect(find.text('Level 4860.0 ft, detected just now'), findsOneWidget);
+      expect(
+        find.text("Level 4860.0 ft, set at the water's edge just now"),
+        findsOneWidget,
+      );
       expect(stored.single!.source, LevelSource.detected);
     });
 
@@ -310,7 +313,13 @@ void main() {
       await detect(tester);
 
       expect(find.text('4850.0'), findsOneWidget);
-      expect(find.text(strings.steepBank(20)), findsOneWidget);
+      expect(
+        find.text(
+          'The bank is steep here, so this level could be off by 20 ft or '
+          'more. Try again on a gentler spot.',
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('says why it cannot', (tester) async {
@@ -326,6 +335,88 @@ void main() {
       await detect(tester);
       expect(find.text(strings.detectTooHigh), findsOneWidget);
 
+      expect(stored, isEmpty);
+    });
+
+    testWidgets('refuses over water', (tester) async {
+      await show(tester);
+      await sitOnTheLake(tester);
+      await detect(tester);
+
+      expect(find.text(strings.overWater), findsOneWidget);
+      expect(stored, isEmpty);
+    });
+
+    testWidgets('still works on shore with a GPS level', (tester) async {
+      await show(tester);
+      await sitOnTheLake(tester);
+      await fixAt(tester, 2);
+      await detect(tester);
+
+      expect(find.text(strings.overWater), findsNothing);
+      expect(stored.single!.feet, closeTo(4860, 0.001));
+    });
+  });
+
+  group('Set from GPS', () {
+    final button = find.widgetWithText(OutlinedButton, 'Set from GPS');
+    bool enabled(WidgetTester tester) =>
+        tester.widget<OutlinedButton>(button).enabled;
+
+    testWidgets('waits for 2 minutes of data and says so', (tester) async {
+      await show(tester);
+      expect(enabled(tester), isFalse);
+      expect(find.text(strings.gpsNotReady('120 seconds')), findsOneWidget);
+
+      await sitOnTheLake(tester, seconds: 85);
+      expect(enabled(tester), isFalse);
+      expect(
+        find.text(
+          'Set from GPS needs 2 minutes of GPS height readings on the lake. '
+          'About 40 seconds to go.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('fills the field with the GPS level', (tester) async {
+      await show(tester);
+      await sitOnTheLake(tester);
+      expect(enabled(tester), isTrue);
+      expect(find.textContaining('to go.'), findsNothing);
+      await tapText(tester, 'Set from GPS');
+      await tester.pump();
+
+      expect(find.widgetWithText(TextField, '4861.5'), findsOneWidget);
+      expect(
+        find.text('Level 4861.5 ft, rough, set from GPS just now'),
+        findsOneWidget,
+      );
+      expect(stored.single!.feet, closeTo(4861.55, 0.01));
+      expect(stored.single!.source, LevelSource.gps);
+      expect(stored.single!.setAt, now);
+
+      await tester.enterText(heightField, '13');
+      await tester.pump();
+      expect(find.widgetWithText(TextField, '4861.5'), findsOneWidget);
+    });
+
+    testWidgets('refuses a level the lake cannot reach', (tester) async {
+      await show(tester);
+      for (var second = 0; second <= 120; second++) {
+        now = noon.add(Duration(seconds: second));
+        await fixAt(tester, 0, height: const Height.meanSeaLevel(1600));
+      }
+      await tapText(tester, 'Set from GPS');
+      await tester.pump();
+
+      expect(
+        find.text(
+          'GPS puts the level at 5246 ft, which this lake cannot reach. The '
+          'level was not changed.',
+        ),
+        findsOneWidget,
+      );
       expect(stored, isEmpty);
     });
   });

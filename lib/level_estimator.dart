@@ -57,6 +57,17 @@ class LevelEstimator {
     _count++;
   }
 
+  /// How much more data the first estimate needs, if every minute is good.
+  Duration get timeLeft {
+    if (_minutes.length >= minMinutes) return Duration.zero;
+    final start = _start;
+    final last = _last;
+    final soFar = start == null || last == null
+        ? Duration.zero
+        : last.difference(start);
+    return _minute * (minMinutes - _minutes.length) - soFar;
+  }
+
   LevelEstimate? estimate(double phoneAboveWaterFt) {
     if (_minutes.length < minMinutes) return null;
     final phoneFt = _median([for (final m in _minutes) m.meanFt]);
