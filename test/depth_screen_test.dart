@@ -408,6 +408,24 @@ void main() {
     expect(paints, lessThanOrEqualTo(5));
   });
 
+  testWidgets('the dial ignores jitter under a degree', (tester) async {
+    await show(tester);
+    compass.add(90);
+    await tester.pumpAndSettle();
+
+    for (var sample = 0; sample < 30; sample++) {
+      compass.add(sample.isEven ? 90.4 : 89.6);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpAndSettle();
+      expect(dial(tester), closeTo(90, 0.001));
+    }
+
+    compass.add(91.5);
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(dial(tester), closeTo(91.5, 0.001));
+  });
+
   testWidgets('the dial keeps up with a slow turn', (tester) async {
     final semantics = tester.ensureSemantics();
     await show(tester);
@@ -978,6 +996,25 @@ void main() {
       expect(clear, findsNothing);
       expect(stored, [null]);
       expect(tester.testTextInput.isVisible, isFalse);
+    });
+
+    testWidgets('removes the saved level when tapped mid-typing', (
+      tester,
+    ) async {
+      final gauge = SavedLevel(4860.2, LevelSource.usgs, noon);
+      await show(tester, savedLevel: typed, savedGaugeLevel: gauge);
+      await tester.enterText(levelField, '48');
+      await tester.pump();
+      await tester.tap(clear);
+      await tester.pump();
+
+      expect(stored, [null]);
+      expect(
+        tester.widget<TextField>(levelField).decoration!.hintText,
+        '4860.2',
+      );
+      await tester.pump(typingPause);
+      expect(stored, [null]);
     });
 
     testWidgets('keeps the keyboard open while typing', (tester) async {
