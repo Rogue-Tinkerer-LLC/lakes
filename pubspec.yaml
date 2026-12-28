@@ -37,6 +37,7 @@ dependencies:
       url: https://github.com/tagadvance/flutter_rotation_sensor.git
       ref: 5f75699a6d1f570ba9e4e58d3f574ebf0b297446
   geolocator: ^14.0.1
+  http: ^1.7.0
   material_ui: ^1.1.0
   package_info_plus: ^10.2.2
   shared_preferences: ^2.5.6
