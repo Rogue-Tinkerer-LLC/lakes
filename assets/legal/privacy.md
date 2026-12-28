@@ -8,7 +8,7 @@ We collect nothing. There are no accounts, no ads, no analytics, and no tracking
 
 ## Your location
 
-The app asks for your precise location. It uses it on the phone, while the app is open, to look up the lake floor, work out the water level, and show your speed, heading, and position. It does not save your position or send it anywhere.
+The app asks for your precise location. It uses it on the phone, while the app is open, to look up the lake floor and show your speed, heading, and position. It does not save your position or send it anywhere.
 
 ## The lake level lookup
 
@@ -20,11 +20,10 @@ The lookup can fail, and either agency can change or end it at any time. The app
 
 ## What stays on your phone
 
-The app saves four things in its private storage on your phone:
+The app saves three things in its private storage on your phone:
 
 - **The water level you typed**, and when. The app removes it after 7 days, or when you empty the water level field.
 - **The last gauge level**, with its source and the time of the reading. The app uses it for up to 7 days and then ignores it. The next successful lookup replaces it.
-- **The phone height you entered** in Settings.
 - **Your agreement to the terms of service**, as the date of the terms and the time you agreed.
 
 GPS readings are kept only in memory. They are gone when the app closes.

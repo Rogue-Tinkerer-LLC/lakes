@@ -29,9 +29,8 @@ The lake floor comes from a 2023 Bureau of Reclamation survey that is stored in 
 
 - **A level you type.** This is usually a published gauge reading. A level you enter replaces the gauge level below, even when the gauge is newer.
 - **The lake gauge.** The App looks this up from the U.S. Geological Survey (USGS), which runs the gauge. If that gives no usable level, it asks the Colorado Division of Water Resources, which passes on the same gauge. The App uses the gauge level when you have not entered one.
-- **An automatic estimate from GPS altitude.** The App uses this when it has none of the others. **It is an estimate, not a measured level.**
 
-A level you type is used for up to 7 days. A gauge level is used for up to 7 days from the time of the reading. The lookup can fail, and either agency can change or end it at any time. The App then uses the last gauge level it saved and shows its age. If it has none, you can enter a level, or use the GPS level. The GPS level is rough, and it is the least accurate by a wide margin.
+A level you type is used for up to 7 days. A gauge level is used for up to 7 days from the time of the reading. The lookup can fail, and either agency can change or end it at any time. The App then uses the last gauge level it saved and shows its age. If it has none, you can enter a level. Without a level, the App shows no depth.
 
 The App is **not**:
 
@@ -116,8 +115,6 @@ Three limits in the App add to this:
 
 An error in the water level moves every depth on the lake by the same amount. A level that is too high makes everything **read deep**.
 
-**A level from the lake gauge, or one you type:**
-
 | Source of error | Measured or published | Pessimistic figure |
 | --- | --- | --- |
 | The level gets old | In state gauge records from 2011 to 2026, a 7-day change was over 1.6 ft 10% of the time and over 3.5 ft 1% of the time. The largest was 7.4 ft, during the June 2015 rise. | **10 ft** in 7 days. It **reads deep** when the lake is falling. |
@@ -126,21 +123,6 @@ An error in the water level moves every depth on the lake by the same amount. A 
 | The gauge's height reference | Confirmed. USGS reports this gauge in NGVD 1929, the same reference as the survey. The state's and USGS's readings differ by 0.00 ft at the median and 0.17 ft at most. | 0.2 ft |
 | A typing mistake | The App accepts any number from 4751.4 to 4898.7 ft. | **~147 ft** |
 | Waves, wakes, and wind | Unmeasured. A trough takes water away for a moment. | 3 ft (assumed) |
-
-**A level from GPS altitude:**
-
-| Source of error | Measured or published | Pessimistic figure |
-| --- | --- | --- |
-| **Android altitude** | Typical (RMS) error of 3 to 36 ft (1.0 to 11.1 m) across six older Samsung phones. A separate Xiaomi Mi 8 test, with positions computed from raw signals, had a 95% error of 37 ft (11.2 m) with two frequencies and 62 ft (19.0 m) with one. | **75 ft** |
-| **iPhone altitude** | We found no independent study. One company's test of one iPhone 17 Pro was off by 4.6 ft. | **75 ft** (assumed to be no better than Android) |
-| Averaging | The App needs 1 minute of readings and averages up to the last 24 hours. That smooths out noise. It does not remove an error that stays the same all day. In the Xiaomi test, that steady part was ~15 to 17 ft. | No credit given |
-| Readings taken on land, **reads deep** | The App counts a reading only when it finds at least 10 ft of water under the phone. It uses the same GPS altitude to decide. An altitude more than 10 ft too high can let readings on land count. | Included in the altitude figures above |
-| Phone height above the water | You enter this, from 0 to 30 ft. It starts at 3 ft. A wrong entry moves the level foot for foot. If the phone is 8 ft up and the entry says 3 ft, every depth **reads deep** by 5 ft. An entry that is too high reads shallow by the same rule. | **30 ft** |
-| Height references | Android measures from one reference and iPhone from another. They are ~61 ft apart here. The App converts each one to within ~1 ft. Apple says some readings may, rarely, use an older reference that differs by up to ~16 ft (5 m). | 16 ft on iPhone, 1 ft on Android |
-
-The phone height only affects a level from GPS.
-
-The App does not show how steady its GPS readings were. **Steady readings do not measure how far the level is from the truth.** The real error can be many times larger.
 
 ### 3.6 Heading and speed
 
@@ -170,12 +152,9 @@ These are estimates made by adding up the rows above. They are not guarantees.
 | Situation | How wrong the depth can be |
 | --- | --- |
 | **Ordinary day, good level.** A fresh, correct level from the gauge, or one that you typed, open sky, gentle floor. | Up to **~10 ft** |
-| **Ordinary day, GPS level.** The same, with a level from GPS altitude and the right phone height. | Up to **~45 ft** |
 | **Bad case, good level.** Weak GPS, steep floor, or a level several days old. | **~50 ft** |
-| **Bad case, wrong level or GPS level.** | **More than 100 ft**, which is as much as the deepest water in the lake |
+| **Bad case, wrong level.** | **More than 100 ft**, which is as much as the deepest water in the lake |
 | **Rocks, trees, debris, a fault, or a bug** | **Any amount.** The App can show deep water where there is none. |
-
-**A level from GPS altitude is rough.** Please do not read it as a measured level.
 
 **The shallow end is the one to believe.** Plan on the smallest depth the App shows, then assume there may be less. Never treat a deep reading as proof that the water is deep.
 
@@ -217,13 +196,11 @@ These terms cover your use of the App as we publish it. If someone else publishe
 - **We collect nothing.** There are no accounts, no ads, no analytics, and no tracking.
 - **The App makes one kind of network request.** It asks the U.S. Geological Survey, or USGS (api.waterdata.usgs.gov), for the lake level. Only if that gives no usable level does it ask the Colorado Division of Water Resources (dwr.state.co.us). Both connections are encrypted. It asks each time you open the App and when you return to it, at most once every 5 minutes while it runs. It never asks before you agree to these terms.
 - **Each server the App asks sees a request.** It can see your phone's IP address, the time, and the standard details any web request carries. The request asks for the same gauge for everyone. It holds no position, no identifier, and nothing you typed. Each agency's own privacy policy covers what it does with this. Nothing goes to us.
-- **Your location is used on the phone only.** The App uses it to look up the lake floor, work out the water level, and show your speed and heading. It does not save your position.
-- **The App saves four things on your phone, and sends none of them anywhere:**
+- **Your location is used on the phone only.** The App uses it to look up the lake floor and show your speed and heading. It does not save your position.
+- **The App saves three things on your phone, and sends none of them anywhere:**
   - **The last water level you typed**, and when. The App uses it to work out the depth and to show its age. The App removes it after 7 days, or when you empty the water level field.
   - **The last gauge level**, with its source and the time of the reading. The App uses it for up to 7 days and then ignores it. The next successful lookup replaces it.
-  - **The phone height you entered.** The App uses it to work out the water level from GPS altitude.
   - **Your agreement to these terms**, as the date of the terms and the time you agreed.
-- **GPS altitude readings stay in memory.** They are gone when the App closes.
 - **Deleting the App removes what it saved.** Your phone's own backup may still hold a copy. That backup is between you and Google or Apple. We never see it.
 - **Your phone and its app store have their own rules.** Google and Apple run the location service, the store, and any crash reporting you turned on. They may show us store totals or crash reports under their own terms. The App itself sends us nothing.
 
