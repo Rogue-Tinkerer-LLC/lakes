@@ -63,6 +63,9 @@ class Lake {
   final FloorGrid floor;
 }
 
+/// Rows south and columns east of a grid's northwest corner.
+typedef GridPoint = ({double row, double col});
+
 typedef FloorRange = ({double min, double max});
 
 /// Surveyed lake floor elevations, in the survey's own square cells.
@@ -72,6 +75,7 @@ typedef FloorRange = ({double min, double max});
 class FloorGrid {
   const FloorGrid({
     required this.rows,
+    required this.cols,
     required this.westFt,
     required this.northFt,
     required this.cellFt,
@@ -112,6 +116,7 @@ class FloorGrid {
     }
     return FloorGrid(
       rows: rows,
+      cols: grid['cols'] as int,
       westFt: number('west_ft'),
       northFt: number('north_ft'),
       cellFt: number('cell_ft'),
@@ -129,6 +134,7 @@ class FloorGrid {
   }
 
   final int rows;
+  final int cols;
 
   /// The northwest corner of the grid, in the survey's own coordinates.
   final double westFt;
@@ -155,6 +161,9 @@ class FloorGrid {
 
   final Uint16List values;
 
+  /// The elevation that one of the [values] stands for.
+  double elevationFt(int value) => baseFt + value * stepFt;
+
   /// WGS84 degrees to the survey's own easting and northing.
   ({double easting, double northing}) toGridFt(double lat, double lon) {
     final x = lon - lon0;
@@ -166,7 +175,7 @@ class FloorGrid {
 
   /// Rows south and columns east of the northwest corner. Whole numbers are
   /// cell edges.
-  ({double row, double col}) _position(double lat, double lon) {
+  GridPoint position(double lat, double lon) {
     final (:easting, :northing) = toGridFt(lat, lon);
     return (
       row: (northFt - northing) / cellFt,
@@ -177,14 +186,14 @@ class FloorGrid {
   /// The elevation of the cell the point is in, in feet, or null where the
   /// survey has no reading.
   double? floorFt(double lat, double lon) {
-    final position = _position(lat, lon);
-    final row = position.row.floor();
-    final col = position.col.floor();
+    final point = position(lat, lon);
+    final row = point.row.floor();
+    final col = point.col.floor();
     if (row < 0 || row >= rows) return null;
     for (var run = rowRuns[row]; run < rowRuns[row + 1]; run++) {
       final i = runValues[run] + col - runCols[run];
       if (i >= runValues[run] && i < runValues[run + 1]) {
-        return baseFt + values[i] * stepFt;
+        return elevationFt(values[i]);
       }
     }
     return null;
@@ -197,7 +206,7 @@ class FloorGrid {
     if (here == null) return null;
     var low = here;
     var high = here;
-    final (:row, :col) = _position(lat, lon);
+    final (:row, :col) = position(lat, lon);
     final reach = radiusM * feetPerMetre / cellFt;
     final lastRow = min((row + reach).floor(), rows - 1);
     final firstCol = (col - reach).floor();
@@ -210,7 +219,7 @@ class FloorGrid {
         for (var c = max(firstCol, start); c <= lastCol && c < end; c++) {
           final x = c + 0.5 - col;
           if (x * x + y * y > reach * reach) continue;
-          final floor = baseFt + values[runValues[run] + c - start] * stepFt;
+          final floor = elevationFt(values[runValues[run] + c - start]);
           low = min(low, floor);
           high = max(high, floor);
         }
