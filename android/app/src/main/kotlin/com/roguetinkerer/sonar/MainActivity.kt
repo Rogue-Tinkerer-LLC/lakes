@@ -11,11 +11,21 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 
 class MainActivity : FlutterActivity() {
+    private var gps: GpsStream? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val manager = applicationContext.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val stream = GpsStream(manager)
+        gps = stream
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, "com.roguetinkerer.sonar/gps")
-            .setStreamHandler(GpsStream(manager))
+            .setStreamHandler(stream)
+    }
+
+    // Tearing down the engine does not cancel the stream, so the GPS would stay on.
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        gps?.onCancel(null)
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 }
 
