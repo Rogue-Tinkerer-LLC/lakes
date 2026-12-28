@@ -87,7 +87,8 @@ class LegendPainter extends CustomPainter {
 
   /// Room for any bands, so that the map above does not change size with them.
   static double heightFor(double width, TextStyle style, TextScaler scaler) {
-    final labels = _layOut(_widest, width, style, scaler);
+    final cell = width / (_widest.length - 1);
+    final labels = _layOut(_widest, cell, width, style, scaler);
     final rows = labels.map((label) => label.row).reduce(max) + 1;
     final height = _top(rows, labels.first.text.height);
     _dispose(labels);
@@ -97,11 +98,11 @@ class LegendPainter extends CustomPainter {
   /// Puts each number in the first row that has room for it.
   static List<_Label> _layOut(
     List<int> edges,
+    double cell,
     double width,
     TextStyle style,
     TextScaler scaler,
   ) {
-    final cell = width / (edges.length - 1);
     final ends = <double>[];
     return [
       for (final (i, feet) in edges.indexed)
@@ -143,6 +144,10 @@ class LegendPainter extends CustomPainter {
     }
   }
 
+  /// Water of just [hatchedFt] has a cell of its own, past the last number, as
+  /// it is not hatched.
+  int get _cells => bands.count + (hatchedFt <= bands.deepest ? 1 : 0);
+
   List<_Label> _labels(double width) => _layOut(
     [
       0,
@@ -150,6 +155,7 @@ class LegendPainter extends CustomPainter {
       ...bands.starts.skip(1),
       bands.deepest,
     ],
+    width / _cells,
     width,
     style.copyWith(color: ink),
     textScaler,
@@ -170,7 +176,7 @@ class LegendPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final shades = MapColors.shadesOf(bands);
-    final all = [if (hatchedFt < bands.deepest) shades.first, ...shades];
+    final all = [if (_cells > shades.length) shades.first, ...shades];
     final width = size.width / all.length;
     for (final (i, shade) in all.indexed) {
       canvas.drawRect(

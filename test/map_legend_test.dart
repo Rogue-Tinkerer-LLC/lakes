@@ -3,8 +3,11 @@ import 'dart:ui' as ui;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lakes/map_bands.dart';
 import 'package:lakes/map_colors.dart';
+import 'package:lakes/map_image.dart';
 import 'package:lakes/map_legend.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'fixtures.dart' as grid;
 
 void main() {
   DepthBands lakeOf(int deepest) => DepthBands.covering(
@@ -13,44 +16,89 @@ void main() {
     deepest: deepest,
   );
 
-  for (final (deepest, edges) in [
-    (1, ['0', '1 ft']),
-    (2, ['0', '2 ft']),
-    (3, ['0', '3 ft']),
-    (4, ['0', '3', '4 ft']),
-    (6, ['0', '3', '6 ft']),
-    (10, ['0', '3', '6', '10 ft']),
-    (11, ['0', '3', '6', '10', '11 ft']),
-  ]) {
-    test('a lake $deepest ft deep has the edges $edges', () async {
-      const width = 300;
-      final painter = LegendPainter(
-        bands: lakeOf(deepest),
-        ink: const Color(0xFFFF0000),
-        style: const TextStyle(fontSize: 13),
-        textScaler: TextScaler.noScaling,
-      );
-      expect([
-        for (final (text, _) in painter.labelsIn(width.toDouble())) text,
-      ], edges);
+  LegendPainter painterOf(DepthBands bands) => LegendPainter(
+    bands: bands,
+    ink: const Color(0xFFFF0000),
+    style: const TextStyle(fontSize: 13),
+    textScaler: TextScaler.noScaling,
+  );
 
-      final recorder = ui.PictureRecorder();
-      painter.paint(Canvas(recorder), Size(width.toDouble(), 60));
-      final image = await recorder.endRecording().toImage(width, 60);
-      final bytes = (await image.toByteData())!;
-      // Inside of the outline, and clear of the edges of the cells.
-      final cell = width ~/ (edges.length - 1);
-      for (var i = 0; i < edges.length - 1; i++) {
-        final colors = {
-          for (var y = 2; y < 12; y++)
-            for (var x = i * cell + 2; x < (i + 1) * cell - 2; x++)
-              bytes.getUint32((y * width + x) * 4) >> 8,
-        };
-        final hatch = MapColors.hatch.toARGB32() & 0xFFFFFF;
-        expect(colors.contains(hatch), i == 0, reason: 'cell $i');
-      }
+  for (final (deepest, labels) in [
+    (1, [(0, '0'), (300, '1 ft')]),
+    (2, [(0, '0'), (300, '2 ft')]),
+    // Right of its number is the water of 3 ft, which is not hatched.
+    (3, [(0, '0'), (150, '3 ft')]),
+    (4, [(0, '0'), (150, '3'), (300, '4 ft')]),
+    (6, [(0, '0'), (150, '3'), (300, '6 ft')]),
+    (10, [(0, '0'), (100, '3'), (200, '6'), (300, '10 ft')]),
+    (11, [(0, '0'), (75, '3'), (150, '6'), (225, '10'), (300, '11 ft')]),
+  ]) {
+    test('a lake $deepest ft deep has the numbers $labels', () {
+      expect([
+        for (final (text, rect) in painterOf(lakeOf(deepest)).labelsIn(300))
+          (
+            // At the ends they are moved in.
+            rect.left == 0
+                ? 0
+                : rect.right == 300
+                ? 300
+                : rect.center.dx.round(),
+            text,
+          ),
+      ], labels);
     });
   }
+
+  test(
+    'a shallow lake has the same swatches in the key as on the map',
+    () async {
+      for (var deepest = 1; deepest <= 12; deepest++) {
+        // A row of cells of 8 px, one for each depth.
+        final floor = grid.lakeOf([
+          [for (var feet = 0; feet <= deepest; feet++) 1000 - feet * 10 - 5],
+        ]).floor;
+        final width = (deepest + 1) * 8;
+        final painted = paintCells(floor, null, (
+          zoom: 3,
+          left: 0,
+          top: 0,
+          width: width,
+          height: 8,
+          levelFt: 4800,
+          colors: MapColors.dark,
+        ));
+        final map = {
+          for (var feet = 0; feet <= deepest; feet++)
+            ({
+              for (var y = 0; y < 8; y++)
+                for (var x = feet * 8; x < feet * 8 + 8; x++)
+                  painted.pixels[y * width + x],
+            }.toList()..sort()).join(' '),
+        };
+
+        final bands = painted.bands!;
+        final recorder = ui.PictureRecorder();
+        painterOf(bands).paint(Canvas(recorder), const Size(300, 60));
+        final image = await recorder.endRecording().toImage(300, 60);
+        final bytes = (await image.toByteData())!.buffer.asUint32List();
+        // Inside of the outline, and clear of the edges of the swatches.
+        final cell = 300 / map.length;
+        final key = {
+          for (var i = 0; i < map.length; i++)
+            ({
+              for (var y = 2; y < 12; y++)
+                for (
+                  var x = (i * cell).ceil() + 2;
+                  x < ((i + 1) * cell).floor() - 2;
+                  x++
+                )
+                  bytes[y * 300 + x],
+            }.toList()..sort()).join(' '),
+        };
+        expect(key, map, reason: '$deepest ft');
+      }
+    },
+  );
 
   testWidgets('water of less than a foot needs no legend', (tester) async {
     Finder painted() => find.byWidgetPredicate(
