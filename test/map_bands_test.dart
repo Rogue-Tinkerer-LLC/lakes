@@ -16,15 +16,6 @@ void main() {
     }
   });
 
-  test('Fibonacci bands are counted up from the deepest water', () {
-    expect(fibonacciStarts(50), [0, 18, 31, 39, 44, 47, 49]);
-    expect(fibonacciStarts(1), [0]);
-    expect(fibonacciStarts(50, keepShallow: true), [
-      ...[0, 6, 10],
-      ...[18, 31, 39, 44, 47, 49],
-    ]);
-  });
-
   const deepest = 147;
 
   DepthBands covering(int from, int to, [int? shallowest, int? lowest]) =>

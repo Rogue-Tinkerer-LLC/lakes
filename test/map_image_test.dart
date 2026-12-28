@@ -37,7 +37,6 @@ void main() {
     List<int?> row, {
     MapColors colors = MapColors.dark,
     double levelFt = level,
-    bool stipple = false,
   }) {
     final frame = (
       zoom: 3,
@@ -49,7 +48,7 @@ void main() {
       colors: colors,
     );
     final floor = lakeOf([row, row, row]).floor;
-    final painted = paintCells(floor, null, frame, stipple: stipple);
+    final painted = paintCells(floor, null, frame);
     return (
       cell: (cell) => [
         for (var y = 0; y < 8; y++)
@@ -114,9 +113,12 @@ void main() {
         continue;
       }
       final bands = painted.bands!;
+      // Any other shade is that of the band before.
       expect(colors, {
         shadeAt(depth.feet, bands),
         if (depth.feet < 3) MapColors.hatch,
+        if (bands.quartersOf(depth.feet) > 0)
+          shadeAt(bands.starts[bands.bandOf(depth.feet)] - 1, bands),
       }, reason: '$value');
     }
   });
@@ -129,9 +131,7 @@ void main() {
         for (var i = 0; i < 60; i++) middle,
         for (var feet = 110; feet >= 3; feet--) feet,
       ];
-      final painted = paint([
-        for (final feet in depths) value(feet + 0.5),
-      ], stipple: true);
+      final painted = paint([for (final feet in depths) value(feet + 0.5)]);
       final bands = painted.bands!;
       var stippledDepths = 0;
       for (final (cell, feet) in depths.indexed) {
@@ -294,7 +294,7 @@ void main() {
         final bands = painted.bands!;
         expect('$bands', '0, 6, 10, 20, 30, 40, 50, 55, 56 to 57 ft');
         final row = middleRow(painted);
-        for (final (col, depth) in [(8, 8), (25, 25), (100, 57), (145, 56)]) {
+        for (final (col, depth) in [(8, 8), (29, 29), (100, 57), (145, 56)]) {
           expect(row[col], shadeAt(depth, bands), reason: '$col');
         }
       },
