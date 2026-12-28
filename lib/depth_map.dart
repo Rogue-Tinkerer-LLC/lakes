@@ -37,6 +37,7 @@ class DepthMap extends StatefulWidget {
     required this.levelFt,
     this.noLevel = strings.enterLevel,
     required this.heading,
+    this.moving = false,
     this.awaitsBoat = false,
     this.onOpen,
   });
@@ -54,6 +55,9 @@ class DepthMap extends StatefulWidget {
 
   /// Degrees from magnetic north.
   final ValueListenable<double?> heading;
+
+  /// Whether the boat goes fast enough for its speed to be shown.
+  final bool moving;
 
   /// Whether the first position may come any moment. The map is empty until
   /// then.
@@ -252,6 +256,16 @@ class _DepthMapState extends State<DepthMap>
       levelFt,
     )!;
   }
+
+  /// How fast the boat goes, for as long as it does so on water.
+  int? _mph(Fix? fix, double levelFt) => switch (fix?.speedMps) {
+    final speedMps?
+        when widget.moving &&
+            depthOver(_floor.floorFt(fix!.lat, fix.lon), levelFt)
+                is DepthFeet =>
+      wholeMph(speedMps),
+    _ => null,
+  };
 
   bool get _resting => _rest?.isActive ?? false;
 
@@ -558,6 +572,13 @@ class _DepthMapState extends State<DepthMap>
                       ? 0
                       : headingOnGrid(widget.lake, fix.lat, fix.lon, 0),
                   tapped: tappedDepth == null ? null : tappedAt,
+                  speed: switch (_mph(fix, levelFt)) {
+                    null => null,
+                    final mph => strings.speed(mph),
+                  },
+                  style: DefaultTextStyle.of(context).style.merge(_speedStyle),
+                  textScaler: MediaQuery.textScalerOf(context)
+                      .clamp(maxScaleFactor: 1.5),
                 ),
               ),
             ),
@@ -759,7 +780,10 @@ class CellsPainter extends CustomPainter {
       old.view.exactZoom != view.exactZoom;
 }
 
-/// The boat with its accuracy and heading, and the place that was tapped.
+const _speedStyle = TextStyle(fontSize: 18, fontWeight: FontWeight.bold);
+
+/// The boat with its accuracy, heading, and speed, and the place that was
+/// tapped.
 class MarksPainter extends CustomPainter {
   MarksPainter({
     required this.boat,
@@ -767,6 +791,9 @@ class MarksPainter extends CustomPainter {
     required this.heading,
     required this.headingOffsetDeg,
     required this.tapped,
+    required this.speed,
+    required this.style,
+    required this.textScaler,
   }) : super(repaint: heading);
 
   static const boatRadius = 6.0;
@@ -786,6 +813,14 @@ class MarksPainter extends CustomPainter {
   /// What turns a heading into a direction on the map.
   final double headingOffsetDeg;
   final Offset? tapped;
+
+  /// Shown below the boat.
+  final String? speed;
+  final TextStyle style;
+  final TextScaler textScaler;
+
+  /// Clear of the arrowhead, wherever it points.
+  static const _speedGap = 20.0;
 
   /// The corners of the arrowhead, its tip first. Null without a heading.
   List<Offset>? get arrow {
@@ -830,6 +865,24 @@ class MarksPainter extends CustomPainter {
         stroke(MapColors.markEdge, 5)..strokeJoin = StrokeJoin.round,
       )
       ..drawPath(shape, Paint()..color = MapColors.mark);
+    if (speed case final speed?) {
+      for (final paint in [
+        stroke(MapColors.markEdge, 4)..strokeJoin = StrokeJoin.round,
+        Paint()..color = MapColors.mark,
+      ]) {
+        final text = TextPainter(
+          text: TextSpan(
+            text: speed,
+            style: style.copyWith(foreground: paint),
+          ),
+          textDirection: TextDirection.ltr,
+          textScaler: textScaler,
+        )..layout();
+        text
+          ..paint(canvas, boat + Offset(-text.width / 2, _speedGap))
+          ..dispose();
+      }
+    }
   }
 
   @override
@@ -838,5 +891,8 @@ class MarksPainter extends CustomPainter {
       old.accuracyPx != accuracyPx ||
       old.heading != heading ||
       old.headingOffsetDeg != headingOffsetDeg ||
-      old.tapped != tapped;
+      old.tapped != tapped ||
+      old.speed != speed ||
+      old.style != style ||
+      old.textScaler != textScaler;
 }

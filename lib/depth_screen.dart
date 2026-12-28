@@ -96,6 +96,8 @@ class _DepthScreenState extends State<DepthScreen> {
   /// Whether the heading is the GPS course, and not where the phone points.
   bool _onCourse = false;
 
+  bool _moving = false;
+
   /// Apart from the rest of the screen, since it changes many times a second.
   final _heading = ValueNotifier<double?>(null);
 
@@ -232,6 +234,7 @@ class _DepthScreenState extends State<DepthScreen> {
                 : widget.lake.floor.floorFt(fix.lat, fix.lon),
             levelFt: _level?.feet,
           );
+          _moving = isMoving(was: _moving, speedMps: fix.speedMps);
           _onCourse = followsCourse(
             was: _onCourse,
             speedMps: fix.speedMps,
@@ -265,7 +268,7 @@ class _DepthScreenState extends State<DepthScreen> {
     _fix = null;
     _tooShallowSince = null;
     _noFixReason = reason;
-    _onCourse = false;
+    _onCourse = _moving = false;
     _updateHeading();
   }
 
@@ -377,6 +380,7 @@ class _DepthScreenState extends State<DepthScreen> {
       levelFt: tooLow ? null : _level?.feet,
       noLevel: tooLow ? strings.levelTooLow : strings.enterLevel,
       heading: _heading,
+      moving: _moving,
       awaitsBoat: _awaitsBoat,
       onOpen: onOpen,
     );
@@ -404,7 +408,6 @@ class _DepthScreenState extends State<DepthScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final fix = _fix;
     final level = _level;
     final gauge = _freshGauge;
     final saved = _freshSaved;
@@ -547,32 +550,6 @@ class _DepthScreenState extends State<DepthScreen> {
                           ),
                         ),
                         if (_note case final note?) _Notice(note),
-                        const Divider(height: 24),
-                        if (fix?.speedMps case final speedMps?)
-                          _valueRow(
-                            strings.speedLabel,
-                            labelWidth: labelWidth,
-                            strings.speed(wholeMph(speedMps)),
-                          ),
-                        if (fix != null)
-                          LabeledRow(
-                            label: strings.positionLabel,
-                            labelWidth: labelWidth,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              // The largest text can be wider than the screen.
-                              children: [
-                                for (final coordinate in [
-                                  formatLatitude(fix.lat),
-                                  formatLongitude(fix.lon),
-                                ])
-                                  FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: _Value(coordinate),
-                                  ),
-                              ],
-                            ),
-                          ),
                       ],
                     ),
                   ),
@@ -601,29 +578,24 @@ class _DepthScreenState extends State<DepthScreen> {
     );
   }
 
-  /// The room every row gives its label, or null where some row could not then
-  /// show its value on one line, and all of them stack.
-  ///
-  /// Goes by the widest value of each row, not the one it shows now, so that
-  /// the rows do not rearrange themselves as the boat moves.
+  /// The room for the label of the water level, or null where its field would
+  /// not then fit beside it, and goes below. Goes by the widest level, not the
+  /// one it shows now.
   double? _labelWidth(BuildContext context, double width) {
     double value(String text, [TextStyle style = _valueStyle]) =>
         textWidth(context, text, style);
-    final label = [
+    final label = max(
       width * 2 / 5,
       labelWidth(context, strings.levelLabel, info: true),
-      labelWidth(context, strings.positionLabel, info: false),
-    ].reduce(max);
-    final widest = [
-      value(
-            widget.lake.maxLevelFt.toStringAsFixed(1),
-            Theme.of(context).textTheme.bodyLarge!.merge(_valueStyle),
-          ) +
-          value(strings.ft) +
-          kMinInteractiveDimension +
-          _fieldPadding,
-      value('104°44\'44.4"W'),
-    ].reduce(max);
+    );
+    final widest =
+        value(
+          widget.lake.maxLevelFt.toStringAsFixed(1),
+          Theme.of(context).textTheme.bodyLarge!.merge(_valueStyle),
+        ) +
+        value(strings.ft) +
+        kMinInteractiveDimension +
+        _fieldPadding;
     return label + widest > width ? null : label;
   }
 
@@ -683,12 +655,12 @@ class _DepthScreenState extends State<DepthScreen> {
     if (shallow == null) return [_Message(reading.text)];
     return [
       _BigText(reading.text),
-      _valueRow(
-        strings.shallowestLabel,
+      LabeledRow(
+        label: strings.shallowestLabel,
+        info: strings.shallowestInfo,
         // Too long to share a line with its label, so it has its own.
         labelWidth: null,
-        info: strings.shallowestInfo,
-        shallow,
+        child: Text(_keepUnits(shallow), style: _valueStyle),
       ),
       if (reading.notice case final notice?) _Notice(notice),
     ];
@@ -731,30 +703,9 @@ const _valueStyle = TextStyle(fontSize: 18);
 /// What the level field holds beside its number, its unit, and its icon.
 const _fieldPadding = 20.0;
 
-LabeledRow _valueRow(
-  String label,
-  String value, {
-  required double? labelWidth,
-  String? info,
-}) => LabeledRow(
-  label: label,
-  info: info,
-  labelWidth: labelWidth,
-  child: _Value(labelWidth == null ? _keepUnits(value) : value),
-);
-
 /// For a value under its label, which can wrap, but not between a number and
 /// its unit.
 String _keepUnits(String value) => value.replaceAll(' ft', '\u00A0ft');
-
-class _Value extends StatelessWidget {
-  const _Value(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Text(text, style: _valueStyle);
-}
 
 /// Something the user must not miss, such as a level out of range.
 class _Notice extends StatelessWidget {

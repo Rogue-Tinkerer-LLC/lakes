@@ -2,26 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lakes/format.dart';
 
 void main() {
-  group('formatLatitude and formatLongitude', () {
-    test('name the hemisphere', () {
-      expect(formatLatitude(38.27), '38°16\'12.0"N');
-      expect(formatLatitude(-38.27), '38°16\'12.0"S');
-      expect(formatLongitude(104.78), '104°46\'48.0"E');
-      expect(formatLongitude(-104.78), '104°46\'48.0"W');
-    });
-
-    test('pad minutes and seconds with zeros', () {
-      expect(formatLatitude(38 + 5 / 60 + 3.4 / 3600), '38°05\'03.4"N');
-      expect(formatLongitude(-104 - 9 / 3600), '104°00\'09.0"W');
-    });
-
-    test('carry rounded seconds into the minutes and degrees', () {
-      expect(formatLatitude(38 + 16 / 60 + 59.94 / 3600), '38°16\'59.9"N');
-      expect(formatLatitude(38 + 16 / 60 + 59.96 / 3600), '38°17\'00.0"N');
-      expect(formatLongitude(-104 - 59 / 60 - 59.96 / 3600), '105°00\'00.0"W');
-    });
-  });
-
   test('wholeMph rounds to the nearest mile per hour', () {
     expect(wholeMph(0), 0);
     expect(wholeMph(4.4704), 10);

@@ -157,16 +157,12 @@ void main() {
     expect(find.textContaining('GPS accuracy is poor'), findsNothing);
     expect(find.widgetWithText(TextField, '4861.7'), findsOneWidget);
     expect(find.text('Entered 2 days ago'), findsOneWidget);
-    expectRow('Speed', '20 mph');
     expectHeading(tester, 266.76);
-    expectRow('Position', '38°16\'12.0"N');
-    expectRow('Position', '104°46\'48.0"W');
-    expect(find.text('Accuracy'), findsNothing);
-    final tops = [
-      for (final label in ['Speed', 'Position'])
-        tester.getTopLeft(row(label)).dy,
-    ];
-    expect(tops, orderedEquals([...tops]..sort()));
+    expect(find.byType(LabeledRow), findsNWidgets(2));
+    for (final gone in ['Speed', 'Position', 'Accuracy', 'Heading']) {
+      expect(find.textContaining(gone), findsNothing);
+    }
+    expect(find.textContaining('°'), findsNothing);
     expect(find.textContaining('Lake floor'), findsNothing);
   });
 
@@ -485,8 +481,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     expect(depth('21 ft'), findsNothing);
-    expect(row(strings.speedLabel), findsNothing);
-    expect(row(strings.positionLabel), findsNothing);
+    expect(find.byType(LabeledRow), findsOneWidget);
     expect(find.textContaining('was 0 seconds ago.'), findsOneWidget);
   });
 
@@ -1120,19 +1115,18 @@ void main() {
       await tester.pump();
     }
 
-    /// Everything in the column between the map and the horizontal rule.
-    List<Widget> aboveTheRule(WidgetTester tester) {
+    /// The row of the water level, and whatever is under it.
+    List<Widget> levelRows(WidgetTester tester) {
       final column = tester.widget<Column>(
         find
             .ancestor(of: row('Water level'), matching: find.byType(Column))
             .first,
       );
-      final rule = column.children.indexWhere((child) => child is Divider);
-      return column.children.sublist(0, rule);
+      return column.children;
     }
 
     void expectOnlyTheRow(WidgetTester tester, String level) {
-      expect(aboveTheRule(tester), [tester.widget(row('Water level'))]);
+      expect(levelRows(tester), [tester.widget(row('Water level'))]);
       expect(hint(tester), level);
       expect(find.text(level), findsOneWidget);
       expect(tester.widget<TextField>(levelField).controller!.text, isEmpty);
@@ -1141,7 +1135,7 @@ void main() {
 
     /// No hint and no line, but still the unit.
     void expectAnEmptyRow(WidgetTester tester) {
-      expect(aboveTheRule(tester), [tester.widget(row('Water level'))]);
+      expect(levelRows(tester), [tester.widget(row('Water level'))]);
       final field = tester.widget<TextField>(levelField);
       expect(field.decoration!.hintText, isNull);
       expect(field.controller!.text, isEmpty);
@@ -1152,11 +1146,11 @@ void main() {
     }
 
     void expectTheRowAndLine(WidgetTester tester, String line) {
-      expect(aboveTheRule(tester), [tester.widget(row('Water level'))]);
+      expect(levelRows(tester), [tester.widget(row('Water level'))]);
       expectRow('Water level', line);
     }
 
-    testWidgets('leaves one row between the map and the rule', (tester) async {
+    testWidgets('leaves one row under the map', (tester) async {
       await show(tester);
       await fixAt(tester, 0);
       expectAnEmptyRow(tester);
@@ -1175,7 +1169,6 @@ void main() {
         gauge.top,
         greaterThanOrEqualTo(tester.getRect(find.byType(DepthMap)).bottom),
       );
-      expect(gauge.bottom, tester.getRect(find.byType(Divider)).top);
     });
 
     testWidgets('shows a saved level at once, and holds still', (tester) async {
@@ -1184,7 +1177,7 @@ void main() {
       await fixAt(tester, 0);
       expectOnlyTheRow(tester, '4861.7');
       expect(depth('21 ft'), findsOneWidget);
-      final before = tester.getTopLeft(row('Position'));
+      final before = tester.getTopLeft(find.text(strings.caution));
 
       final newer = SavedLevel(4862.7, LevelSource.usgs, now);
       await answer(tester, newer);
@@ -1192,17 +1185,17 @@ void main() {
       expectOnlyTheRow(tester, '4862.7');
       expect(depth('22 ft'), findsOneWidget);
       expect(storedGauge, [newer]);
-      expect(tester.getTopLeft(row('Position')), before);
+      expect(tester.getTopLeft(find.text(strings.caution)), before);
     });
 
     testWidgets('a failure moves the rows by its line alone', (tester) async {
       await show(tester, savedGaugeLevel: read);
       await fixAt(tester, 0);
-      final before = tester.getTopLeft(row('Position')).dy;
+      final before = tester.getSize(row('Water level')).height;
       await answer(tester, null);
 
       final line = tester.getSize(find.text('USGS gauge, just now')).height;
-      expect(tester.getTopLeft(row('Position')).dy, before + line);
+      expect(tester.getSize(row('Water level')).height, before + line);
     });
 
     for (final (age, line) in [

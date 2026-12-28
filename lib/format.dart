@@ -9,20 +9,6 @@ String describeDepth(Depth depth, {String dry = strings.dryOrVeryShallow}) =>
       DepthFeet(:final feet) => strings.feet(feet),
     };
 
-/// Degrees, minutes, and seconds, such as `38°16'12.0"N`.
-String formatLatitude(double degrees) => _dms(degrees, 'N', 'S');
-
-String formatLongitude(double degrees) => _dms(degrees, 'E', 'W');
-
-String _dms(double degrees, String positive, String negative) {
-  // Rounded once, up front, so that 59.96 seconds carries into the minutes.
-  final tenths = (degrees.abs() * 36000).round();
-  final minutes = '${tenths ~/ 600 % 60}'.padLeft(2, '0');
-  final seconds = (tenths % 600 / 10).toStringAsFixed(1).padLeft(4, '0');
-  final hemisphere = degrees < 0 ? negative : positive;
-  return '${tenths ~/ 36000}°$minutes\'$seconds"$hemisphere';
-}
-
 int wholeMph(double metresPerSecond) => (metresPerSecond * mphPerMps).round();
 
 String formatAge(Duration age) {

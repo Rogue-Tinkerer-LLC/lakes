@@ -68,7 +68,9 @@ void main() {
     });
 
     test('needs a speed and a course', () {
+      expect(isMoving(was: false, speedMps: 1), isTrue);
       for (final was in [true, false]) {
+        expect(isMoving(was: was, speedMps: null), isFalse);
         expect(follows(null, was: was), isFalse);
         expect(follows(20, was: was, courseDeg: null), isFalse);
       }

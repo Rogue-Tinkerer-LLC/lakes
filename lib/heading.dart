@@ -10,16 +10,20 @@ const courseMinMph = 2.0;
 /// speed from swinging the arrowhead with every fix.
 const courseKeepMph = 1.5;
 
+/// Whether the boat goes fast enough to tell from GPS noise, given whether it
+/// [was].
+bool isMoving({required bool was, required double? speedMps}) {
+  if (speedMps == null) return false;
+  final mph = speedMps * mphPerMps;
+  return was ? mph >= courseKeepMph : mph > courseMinMph;
+}
+
 /// Whether the heading is the direction of travel, given whether it [was].
 bool followsCourse({
   required bool was,
   required double? speedMps,
   required double? courseDeg,
-}) {
-  if (speedMps == null || courseDeg == null) return false;
-  final mph = speedMps * mphPerMps;
-  return was ? mph >= courseKeepMph : mph > courseMinMph;
-}
+}) => courseDeg != null && isMoving(was: was, speedMps: speedMps);
 
 /// [declinationDeg] is how far magnetic north is east of true north.
 double magneticFromTrue(double trueDeg, double declinationDeg) =>

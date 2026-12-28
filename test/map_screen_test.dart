@@ -250,7 +250,7 @@ void main() {
     testWidgets('a drag on the map scrolls the screen, not the map', (
       tester,
     ) async {
-      await show(tester);
+      await show(tester, size: const Size(360, 600));
       await fixAt(tester);
       final top = tester.getTopLeft(find.byType(DepthMap)).dy;
       final center = cellsOf(tester).view.center;
@@ -655,6 +655,97 @@ void main() {
       await settle(tester);
       expect(marksOf(tester).boat, isNull);
       expect(cellsOf(tester).view.center, center);
+    });
+  });
+
+  group('the speed under the boat', () {
+    double mps(double mph) => mph / mphPerMps;
+    String? speed(WidgetTester tester) => marksOf(tester).speed;
+
+    for (final page in [false, true]) {
+      testWidgets(
+        'is there above 2 mph, on the ${page ? 'page' : 'main '
+                  'screen'}',
+        (tester) async {
+          await show(tester);
+          if (page) await openPage(tester);
+          for (final (mph, text) in [
+            (0.0, null),
+            (1.9, null),
+            (2.1, '2 mph'),
+            // Holds, as the heading does, rather than come and go at 2 mph.
+            (1.6, '2 mph'),
+            (1.4, null),
+            (1.9, null),
+            (24.6, '25 mph'),
+          ]) {
+            await fixAt(tester, speedMps: mps(mph));
+            expect(speed(tester), text, reason: '$mph');
+          }
+          expect(find.textContaining('mph'), findsNothing);
+        },
+      );
+    }
+
+    testWidgets('is there only over water', (tester) async {
+      await show(tester);
+      await openPage(tester);
+      for (final (col, text) in [
+        (150.0, '10 mph'),
+        // Under 1 ft, then dry, and then not surveyed.
+        (105.0, '10 mph'),
+        (80.0, null),
+        (290.0, null),
+        (150.0, '10 mph'),
+      ]) {
+        await fixAt(tester, col: col, speedMps: mps(10));
+        expect(speed(tester), text, reason: '$col');
+        expect(marksOf(tester).boat, isNotNull);
+      }
+    });
+
+    testWidgets('is there only with the boat', (tester) async {
+      await show(tester);
+      await fixAt(tester, speedMps: mps(10));
+      expect(speed(tester), '10 mph');
+      await fixAt(tester, speedMps: mps(10), accuracyM: 101);
+      expect(marksOf(tester).boat, isNull);
+      expect(speed(tester), isNull);
+      await fixAt(tester, speedMps: mps(10));
+      expect(speed(tester), '10 mph');
+      location.add(const NoFix(NoFixReason.locationOff));
+      await settle(tester);
+      expect(speed(tester), isNull);
+    });
+
+    testWidgets('is upright below the boat for any heading', (tester) async {
+      await show(tester);
+      await openPage(tester);
+      // The accuracy's circle is outside of the text.
+      await fixAt(tester, speedMps: mps(1.9), accuracyM: 90);
+      final boat = tester.getTopLeft(cells) + marksOf(tester).boat!;
+      Future<List<Color>> below() async {
+        await tester.pump();
+        final pixel = await pixels(tester);
+        return [
+          for (var y = 21.0; y < 44; y++)
+            for (var x = -40.0; x < 40; x++) pixel(boat + Offset(x, y)),
+        ];
+      }
+
+      final without = await below();
+      await fixAt(tester, speedMps: mps(12), accuracyM: 90);
+      final seen = <List<Color>>[];
+      for (final degrees in [0.0, 45.0, 90.0, 180.0, 270.0]) {
+        compass.add(degrees);
+        seen.add(await below());
+      }
+      expect(seen.first, isNot(without));
+      expect(seen.first, contains(MapColors.mark));
+      expect(seen.first, contains(MapColors.markEdge));
+      for (final other in seen.skip(1)) {
+        expect(other, seen.first);
+      }
     });
   });
 

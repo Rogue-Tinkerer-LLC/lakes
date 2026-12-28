@@ -216,10 +216,8 @@ const helpWrongLevel =
 const helpSupportTitle = 'Questions and problems';
 
 // The rest of the readings.
-const speedLabel = 'Speed';
 String speed(int mph) => '$mph mph';
 const compassTitle = 'Compass';
 const compassInfo =
     'The compass shows where the phone points. Above 2 mph, it shows where the '
     'boat is going. Do not steer by it.';
-const positionLabel = 'Position';

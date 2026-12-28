@@ -92,7 +92,7 @@ void main() {
       );
       rows++;
     }
-    expect(rows, greaterThan(4));
+    expect(rows, greaterThan(2));
   }
 
   /// The right edge of the words themselves, not of the box that holds them.
@@ -443,12 +443,7 @@ void main() {
       await show(tester, typed, size: Size(width, 800));
       await fix(tester, speedMps: 0);
 
-      expect(stackedRows(tester), {
-        'Shallow': true,
-        'Water level': false,
-        'Speed': false,
-        'Position': false,
-      });
+      expect(stackedRows(tester), {'Shallow': true, 'Water level': false});
       final value = tester.getRect(find.textContaining('within'));
       expect(value.left, 16);
       expect(value.right, width - 16);
@@ -478,24 +473,6 @@ void main() {
     expect(tops, hasLength(1));
   });
 
-  testWidgets('stacked rows are evenly spaced', (tester) async {
-    tester.platformDispatcher.textScaleFactorTestValue = 2;
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    now = noon;
-    await show(tester, typed, size: const Size(360, 1500));
-    await fix(tester, speedMps: 0);
-
-    final rows = [
-      for (final label in ['Speed', 'Position'])
-        find.widgetWithText(LabeledRow, label),
-    ];
-    final labels = {
-      for (final (i, label) in ['Speed', 'Position'].indexed)
-        tester.getCenter(find.text(label)).dy - tester.getTopLeft(rows[i]).dy,
-    };
-    expect(labels, hasLength(1));
-  });
-
   for (final width in [320.0, 360.0, 412.0]) {
     for (final scale in [1.0, 1.3, 1.6, 2.0, 2.5, 3.0, 3.12]) {
       testWidgets('nothing is cut at width $width and scale $scale', (
@@ -514,7 +491,7 @@ void main() {
           final error = tester.takeException();
           if (error != null) wrong.add('$state: $error');
           final stacked = stackedRows(tester);
-          expect(stacked, hasLength(greaterThan(3)), reason: state);
+          expect(stacked, hasLength(2), reason: state);
           // The Shallow value always has the row to itself.
           expect(stacked.remove('Shallow'), isNot(false));
           expect(stacked.values.toSet(), hasLength(1), reason: '$stacked');
