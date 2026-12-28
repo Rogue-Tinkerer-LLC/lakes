@@ -5,9 +5,10 @@ import 'strings.dart' as strings;
 
 /// The menu that slides out from the top left corner.
 class MenuDrawer extends StatelessWidget {
-  const MenuDrawer({super.key, required this.settings});
+  const MenuDrawer({super.key, required this.settings, required this.about});
 
   final WidgetBuilder settings;
+  final WidgetBuilder about;
 
   /// Closes the drawer first, so the way back does not lead to an open one.
   void _open(BuildContext context, WidgetBuilder page) {
@@ -30,6 +31,11 @@ class MenuDrawer extends StatelessWidget {
             leading: const Icon(Icons.help_outline),
             title: const Text(strings.helpTitle),
             onTap: () => _open(context, (_) => const HelpPage()),
+          ),
+          ListTile(
+            leading: const Icon(Icons.info_outline),
+            title: const Text(strings.aboutTitle),
+            onTap: () => _open(context, about),
           ),
         ],
       ),

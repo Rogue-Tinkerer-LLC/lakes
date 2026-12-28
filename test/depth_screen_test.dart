@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sonar/about_page.dart';
 import 'package:sonar/depth_screen.dart';
 import 'package:sonar/height.dart';
 import 'package:sonar/help_page.dart';
 import 'package:sonar/info_button.dart';
 import 'package:sonar/level.dart';
 import 'package:sonar/location.dart';
+import 'package:sonar/settings_page.dart';
 import 'package:sonar/strings.dart' as strings;
 
 import 'fixtures.dart';
@@ -120,28 +122,12 @@ void main() {
   final levelField = fieldIn(strings.levelLabel);
   final typed = SavedLevel(4861.7, LevelSource.typed, noon);
 
-  testWidgets('always shows the name, warning, and credit', (tester) async {
+  testWidgets('always shows the name and a caution', (tester) async {
     await show(tester);
 
     expect(find.text('Lake Pueblo'), findsOneWidget);
-    expect(find.text('Depth Finder'), findsOneWidget);
     expect(
-      find.text(
-        'Estimated depth from a 2023 survey. Not a depth sounder and not for '
-        'navigation. Water level, silt, rocks, trees, and GPS error can make '
-        'the real depth much less than shown.',
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.text(
-        'Not affiliated with Lake Pueblo State Park, Colorado Parks and '
-        'Wildlife, or the Bureau of Reclamation.',
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.text('Survey data: Bureau of Reclamation, 2023. CC0-1.0.'),
+      find.text('Estimate only. Not for navigation.').hitTestable(),
       findsOneWidget,
     );
   });
@@ -578,16 +564,22 @@ void main() {
     expect(depth('21 ft'), findsOneWidget);
   });
 
-  testWidgets('the menu opens Help and comes back', (tester) async {
-    await show(tester);
-    await openFromMenu(tester, 'Help');
-    expect(find.byType(HelpPage), findsOneWidget);
+  for (final (title, page) in [
+    ('Settings', SettingsPage),
+    ('Help', HelpPage),
+    ('About', AboutPage),
+  ]) {
+    testWidgets('the menu opens $title and comes back', (tester) async {
+      await show(tester);
+      await openFromMenu(tester, title);
+      expect(find.byType(page), findsOneWidget);
 
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    expect(find.byType(HelpPage), findsNothing);
-    expect(find.byType(Drawer), findsNothing);
-  });
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(page), findsNothing);
+      expect(find.byType(Drawer), findsNothing);
+    });
+  }
 
   testWidgets('every circled i explains its label', (tester) async {
     await show(tester, savedLevel: typed);
@@ -653,7 +645,7 @@ void main() {
     semantics.dispose();
   });
 
-  for (final scale in [1.3]) {
+  for (final scale in [1.3, 2.0]) {
     testWidgets('fits a narrow phone at text scale $scale', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = scale;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);

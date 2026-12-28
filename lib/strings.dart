@@ -4,6 +4,11 @@ library;
 const appName = 'Lake Pueblo';
 const appSubtitle = 'Depth Finder';
 
+/// Always in view under the depth.
+const caution = 'Estimate only. Not for navigation.';
+
+// About.
+String version(String name, String build) => 'Version $name ($build)';
 const disclaimer =
     'Estimated depth from a 2023 survey. Not a depth sounder and not for '
     'navigation. Water level, silt, rocks, trees, and GPS error can make the '
@@ -14,12 +19,16 @@ const notAffiliated =
 
 String credit(String publisher, int year, String license) =>
     'Survey data: $publisher, $year. $license.';
+const licensesTitle = 'Licenses';
 
 // The menu.
 const settingsTitle = 'Settings';
 const helpTitle = 'Help';
+const aboutTitle = 'About';
 
 // Links, which open in the phone's browser.
+const sourceCodeUrl = 'https://github.com/Rogue-Tinkerer-LLC/pueblo';
+const sourceCodeLabel = 'Source code';
 const issuesUrl = 'https://github.com/Rogue-Tinkerer-LLC/pueblo/issues';
 const issuesLabel = 'Ask a question or report a problem';
 const noBrowser = 'No browser opened. The address is shown on the page.';

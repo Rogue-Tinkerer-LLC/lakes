@@ -17,6 +17,7 @@ String lakeJson({int rows = 1, int cols = 1, int format = 3}) => jsonEncode({
     'publisher': 'Bureau of Reclamation',
     'survey_year': 2023,
     'license': 'CC0-1.0',
+    'url': 'https://example.com/survey',
   },
   'grid': {
     'file': 'floor.gz',

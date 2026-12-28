@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'about_page.dart';
 import 'format.dart';
 import 'heading.dart';
 import 'height.dart';
@@ -220,6 +221,7 @@ class _DepthScreenState extends State<DepthScreen> {
           phoneHeightFt: _phoneHeightFt,
           onPhoneHeightChanged: _setPhoneHeight,
         ),
+        about: (_) => AboutPage(lake: widget.lake),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -227,8 +229,6 @@ class _DepthScreenState extends State<DepthScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(strings.appSubtitle, style: _smallStyle),
-              const SizedBox(height: 16),
               ..._depthLines(fix, floorFt, level),
               const Divider(height: 24),
               LabeledRow(
@@ -357,22 +357,10 @@ class _DepthScreenState extends State<DepthScreen> {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(strings.disclaimer, style: TextStyle(fontSize: 15)),
-              const SizedBox(height: 4),
-              const Text(
-                strings.notAffiliated,
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                strings.credit(lake.publisher, lake.surveyYear, lake.license),
-                style: const TextStyle(fontSize: 12),
-              ),
-            ],
+          child: Text(
+            strings.caution,
+            style: _smallStyle,
+            textAlign: TextAlign.center,
           ),
         ),
       ),

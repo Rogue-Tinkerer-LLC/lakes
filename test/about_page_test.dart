@@ -1,0 +1,106 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:sonar/about_page.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+
+import 'fake_launcher.dart';
+import 'fixtures.dart';
+
+void main() {
+  setUp(
+    () => PackageInfo.setMockInitialValues(
+      appName: 'Lake Pueblo',
+      packageName: 'com.roguetinkerer.sonar',
+      version: '1.2.3',
+      buildNumber: '45',
+      buildSignature: '',
+    ),
+  );
+
+  Future<void> show(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AboutPage(
+          lake: lakeOf([
+            [1400],
+          ]),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tap(WidgetTester tester, String text) async {
+    await tester.scrollUntilVisible(
+      find.text(text),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text(text));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(text));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('shows the name, version, and cautions', (tester) async {
+    await show(tester);
+
+    expect(find.text('Lake Pueblo'), findsOneWidget);
+    expect(find.text('Depth Finder'), findsOneWidget);
+    expect(find.text('Version 1.2.3 (45)'), findsOneWidget);
+    expect(
+      find.text(
+        'Not affiliated with Lake Pueblo State Park, Colorado Parks and '
+        'Wildlife, or the Bureau of Reclamation.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'Estimated depth from a 2023 survey. Not a depth sounder and not for '
+        'navigation. Water level, silt, rocks, trees, and GPS error can make '
+        'the real depth much less than shown.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('opens the licenses', (tester) async {
+    await show(tester);
+    await tap(tester, 'Licenses');
+
+    expect(find.byType(LicensePage), findsOneWidget);
+    expect(find.text('Version 1.2.3 (45)'), findsOneWidget);
+  });
+
+  testWidgets('links to the survey and the source code', (tester) async {
+    final launcher = FakeLauncher();
+    UrlLauncherPlatform.instance = launcher;
+    await show(tester);
+    await tap(tester, 'Survey data: Bureau of Reclamation, 2023. CC0-1.0.');
+    await tap(tester, 'Source code');
+
+    expect(launcher.launched, [
+      'https://example.com/survey',
+      'https://github.com/Rogue-Tinkerer-LLC/pueblo',
+    ]);
+    expect(find.text('https://example.com/survey'), findsOneWidget);
+  });
+
+  testWidgets('fits a narrow phone with large text', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await show(tester);
+    await tester.scrollUntilVisible(
+      find.text('Source code'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+
+    expect(tester.takeException(), isNull);
+  });
+}

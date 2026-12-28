@@ -11,6 +11,7 @@ class Lake {
     required this.publisher,
     required this.surveyYear,
     required this.license,
+    required this.sourceUrl,
     required this.minLevelFt,
     required this.maxLevelFt,
     required this.heights,
@@ -31,6 +32,7 @@ class Lake {
       publisher: source['publisher'] as String,
       surveyYear: source['survey_year'] as int,
       license: source['license'] as String,
+      sourceUrl: source['url'] as String,
       minLevelFt: (level['min'] as num).toDouble(),
       maxLevelFt: (level['max'] as num).toDouble(),
       heights: HeightConversion.fromJson(lake),
@@ -50,6 +52,9 @@ class Lake {
   final String publisher;
   final int surveyYear;
   final String license;
+
+  /// The publisher's page for the survey.
+  final String sourceUrl;
   final double minLevelFt;
   final double maxLevelFt;
   final HeightConversion heights;
