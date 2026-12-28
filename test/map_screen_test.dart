@@ -357,9 +357,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     }
 
-    testWidgets('has the depth, the Shallow row, and the level', (
-      tester,
-    ) async {
+    testWidgets('has the water level alone', (tester) async {
       await show(tester);
       await fixAt(tester);
       expect(field, findsNothing);
@@ -369,16 +367,16 @@ void main() {
 
       await openPanel(tester);
       expect(field.hitTestable(), findsOneWidget);
-      expect(find.byType(LabeledRow), findsNWidgets(2));
-      expect(find.text('5 ft'), findsNWidgets(2));
+      expect(find.byType(LabeledRow), findsOneWidget);
+      expect(find.text('5 ft'), findsOneWidget);
       expect(
-        tester.getRect(find.byType(LabeledRow).first).top,
+        tester.getRect(find.byType(LabeledRow)).top,
         greaterThan(tester.getRect(find.byType(AppBar)).bottom),
       );
       // The map goes on under it.
       final before = cellsOf(tester).view.center;
       await fixAt(tester, col: 180);
-      expect(find.text('8 ft'), findsNWidgets(2));
+      expect(find.text('8 ft'), findsOneWidget);
       expect(cellsOf(tester).view.center, isNot(before));
     });
 
@@ -469,7 +467,7 @@ void main() {
       final finger = await tester.startGesture(
         tester.getCenter(find.text(strings.levelLabel)),
       );
-      for (var step = 0; step < 6; step++) {
+      for (var step = 0; step < 3; step++) {
         await finger.moveBy(const Offset(0, -10));
         await tester.pump(const Duration(milliseconds: 100));
       }
@@ -555,7 +553,7 @@ void main() {
       await tester.pump(typingPause);
       await settle(tester);
       expect(cellsOf(tester).picture!.frame.levelFt, 4865);
-      expect(find.text('10 ft'), findsNWidgets(2));
+      expect(find.text('10 ft'), findsOneWidget);
     });
 
     for (final MapEntry(key: way, value: close) in ways.entries) {
@@ -567,7 +565,7 @@ void main() {
         await openPanel(tester);
         await tester.enterText(field, '4870');
         await tester.pump();
-        expect(find.text('5 ft'), findsNWidgets(2));
+        expect(find.text('5 ft'), findsOneWidget);
         await close(tester);
         await slide(tester);
         await settle(tester);
@@ -701,12 +699,12 @@ void main() {
     ) async {
       final semantics = tester.ensureSemantics();
       await show(tester);
-      final node = find.byTooltip('Depth and water level');
+      final node = find.byTooltip('Water level');
       expect(
         tester.getSemantics(node),
         isSemantics(
           isButton: true,
-          tooltip: 'Depth and water level',
+          tooltip: 'Water level',
           hasExpandedState: true,
           isExpanded: false,
         ),
@@ -1773,7 +1771,7 @@ void main() {
         expect(
           title.right,
           lessThanOrEqualTo(
-            tester.getRect(find.byTooltip(strings.openPanel)).left,
+            tester.getRect(find.byTooltip(strings.levelLabel)).left,
           ),
         );
         await fixAt(tester);

@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'drop_panel.dart';
 import 'strings.dart' as strings;
 
-/// Opens and closes the panel with the depth and the water level.
+/// Opens and closes the panel with the water level.
 class PanelButton extends StatefulWidget {
   const PanelButton({
     super.key,
@@ -98,7 +98,7 @@ class _PanelButtonState extends State<PanelButton>
                 ),
             ],
           ),
-          tooltip: widget.alarmed ? strings.levelNeeded : strings.openPanel,
+          tooltip: widget.alarmed ? strings.levelNeeded : strings.levelLabel,
           onPressed: widget.onPressed,
         ),
       ),

@@ -4,7 +4,6 @@ import 'dart:math';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lakes/depth_screen.dart';
-import 'package:lakes/drop_panel.dart';
 import 'package:lakes/info_button.dart';
 import 'package:lakes/level.dart';
 import 'package:lakes/location.dart';
@@ -79,11 +78,7 @@ void main() {
     return tester.pump().then((_) => tester.pump());
   }
 
-  /// And not the same words on the map.
-  Finder inPanel(Finder finder) =>
-      find.descendant(of: find.byType(DropPanel), matching: finder);
-
-  /// Every text of the body below the depth, which has rows and short lines.
+  /// Every text of the panel, which has short lines.
   void expectOneLineEach(WidgetTester tester) {
     final texts = find.descendant(
       of: find.byType(SingleChildScrollView),
@@ -93,9 +88,6 @@ void main() {
     for (final element in texts.evaluate()) {
       final paragraph = element.renderObject! as RenderParagraph;
       final text = paragraph.text.toPlainText();
-      if (paragraph.text.style?.fontSize case final size? when size > 20) {
-        continue;
-      }
       expect(
         paragraph.getMaxIntrinsicWidth(double.infinity),
         lessThanOrEqualTo(paragraph.size.width),
@@ -186,11 +178,6 @@ void main() {
     await show(tester, SavedLevel(4861.7, LevelSource.typed, set));
     compass.add(225);
     await fix(tester, speedMps: 0);
-    expect(find.text('0\u00a0ft within a 98\u00a0ft radius'), findsNothing);
-    expect(
-      find.text('Under 1\u00a0ft within a 98\u00a0ft radius'),
-      findsOneWidget,
-    );
     expectOneLineEach(tester);
 
     await fix(tester, speedMps: 30);
@@ -201,8 +188,7 @@ void main() {
     now = noon;
     await show(tester, null);
     await fix(tester, speedMps: 0);
-    // In place of the depth, and in place of the map.
-    expect(find.text('Enter the water level.'), findsNWidgets(2));
+    expect(find.text('Enter the water level.'), findsOneWidget);
     expectOneLineEach(tester);
 
     await tester.enterText(find.byType(TextField), '9');
@@ -213,7 +199,7 @@ void main() {
 
   final typed = SavedLevel(4861.7, LevelSource.typed, noon);
 
-  /// Goes through everything that can fill the top of the screen.
+  /// Goes through everything that the map can say of the depth.
   Future<void> everyTopState(
     WidgetTester tester,
     void Function(String state) check,
@@ -252,7 +238,7 @@ void main() {
     }
     expect(
       find.textContaining('looks too low', skipOffstage: false),
-      findsNWidgets(2),
+      findsOneWidget,
     );
     check('level too low');
 
@@ -261,62 +247,17 @@ void main() {
     await send(at(0), 'no level');
   }
 
-  testWidgets('the rows below the depth hold still', (tester) async {
+  testWidgets('the level row holds still', (tester) async {
     final tops = <String, double>{};
     await everyTopState(
       tester,
       (state) => tops[state] = tester.getTopLeft(find.text('Water level')).dy,
     );
 
-    // These two are taller than a depth, and too rare to leave a gap for.
-    tops.remove('a depth with poor accuracy');
-    tops.remove(NoFixReason.permissionDenied.name);
     expect(tops.values.toSet(), hasLength(1), reason: '$tops');
   });
 
-  testWidgets('the accuracy warning pushes the rows down', (tester) async {
-    now = noon;
-    await show(tester, typed);
-    await fix(tester, speedMps: 0);
-    final level = find.text('Water level');
-    final before = tester.getTopLeft(level).dy;
-
-    location.add(
-      GotFix(Fix(time: now, lat: latOf(0), lon: lonOf(0), accuracyM: 99)),
-    );
-    await tester.pump();
-    await tester.pump();
-
-    expect(
-      inPanel(find.textContaining('GPS accuracy is poor')),
-      findsOneWidget,
-    );
-    expect(tester.getTopLeft(level).dy, greaterThan(before));
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('the rows down to the level fit a 360 by 800 screen', (
-    tester,
-  ) async {
-    now = noon;
-    await show(tester, typed);
-    tester.view.physicalSize = const Size(360, 800);
-    // A status bar, and the bar for gestures.
-    tester.view.padding = const FakeViewPadding(top: 32, bottom: 24);
-    tester.view.viewPadding = const FakeViewPadding(top: 32, bottom: 24);
-    compass.add(225);
-    await fix(tester, speedMps: 0);
-
-    final footer = find.text('Estimate only. Not for navigation.');
-    expect(
-      tester.getBottomLeft(find.text('Entered just now')).dy,
-      lessThanOrEqualTo(tester.getTopLeft(footer).dy),
-    );
-  });
-
-  testWidgets('nothing overflows above the rows with large text', (
-    tester,
-  ) async {
+  testWidgets('nothing overflows with large text', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await everyTopState(
@@ -454,42 +395,6 @@ void main() {
     return stacked;
   }
 
-  for (final width in [360.0, 412.0]) {
-    testWidgets('only the Shallow value spans a $width screen', (tester) async {
-      now = noon;
-      await show(tester, typed, size: Size(width, 800));
-      await fix(tester, speedMps: 0);
-
-      expect(stackedRows(tester), {'Shallow': true, 'Water level': false});
-      final value = tester.getRect(inPanel(find.textContaining('within')));
-      expect(value.left, 16);
-      expect(value.right, width - 16);
-    });
-  }
-
-  testWidgets('a wrapped Shallow value does not move the rows', (tester) async {
-    tester.platformDispatcher.textScaleFactorTestValue = 3.12;
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    now = noon;
-    final tops = <double>{};
-    // Dry, and the longer "Under 1 ft".
-    for (final level in [4839.0, 4861.7]) {
-      await tester.pumpWidget(const SizedBox());
-      await show(
-        tester,
-        SavedLevel(level, LevelSource.typed, noon),
-        size: const Size(320, 740),
-      );
-      await fix(tester, speedMps: 0);
-      tops.add(tester.getTopLeft(find.text('Water level')).dy);
-      expect(
-        tester.getRect(inPanel(find.textContaining('within'))).bottom,
-        lessThanOrEqualTo(tops.last),
-      );
-    }
-    expect(tops, hasLength(1));
-  });
-
   for (final width in [320.0, 360.0, 412.0]) {
     for (final scale in [1.0, 1.3, 1.6, 2.0, 2.5, 3.0, 3.12]) {
       testWidgets('nothing is cut at width $width and scale $scale', (
@@ -508,10 +413,7 @@ void main() {
           final error = tester.takeException();
           if (error != null) wrong.add('$state: $error');
           final stacked = stackedRows(tester);
-          expect(stacked, hasLength(2), reason: state);
-          // The Shallow value always has the row to itself.
-          expect(stacked.remove('Shallow'), isNot(false));
-          expect(stacked.values.toSet(), hasLength(1), reason: '$stacked');
+          expect(stacked, hasLength(1), reason: state);
           if (width == 360 && scale == 1) {
             expect(stacked.values, everyElement(isFalse));
           }

@@ -109,7 +109,7 @@ class _DepthScreenState extends State<DepthScreen> {
   /// Apart from the rest of the screen, since it changes many times a second.
   final _heading = ValueNotifier<double?>(null);
 
-  /// Whether the depth and the water level are out over the map.
+  /// Whether the water level is out over the map.
   bool _panelOpen = false;
   bool _menuOpen = false;
 
@@ -486,7 +486,7 @@ class _DepthScreenState extends State<DepthScreen> {
     );
   }
 
-  /// The depth here, and the water level with its field.
+  /// The water level, with its field and where it came from.
   Widget _panelRows(BuildContext context, double width) {
     final level = _level;
     final gauge = _freshGauge;
@@ -496,110 +496,80 @@ class _DepthScreenState extends State<DepthScreen> {
     // An entered level in use shows in an emptied field, not the gauge's.
     final hinted = hasText ? gauge : saved ?? gauge;
     final labelWidth = _labelWidth(context, width - 32);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              // A minimum, so that what is below stays put as this
-              // changes. It holds a depth and its Shallow row. The
-              // rare accuracy warning moves the rest, rather than
-              // leave a gap for it always.
-              minHeight:
-                  MediaQuery.textScalerOf(context).scale(_bigSize) *
-                      _bigHeight +
-                  stackedRowHeight(
-                    context,
-                    label: strings.shallowestLabel,
-                    value: _keepUnits(_widestShallowest),
-                    valueStyle: _valueStyle,
-                    width: width - 32,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LabeledRow(
+            label: strings.levelLabel,
+            info: strings.levelInfo,
+            labelWidth: labelWidth,
+            note: level == null || (onGauge && !hasText)
+                ? null
+                : Text(
+                    _describeLevel(level),
+                    style: _smallStyle,
+                    textAlign: TextAlign.right,
                   ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: _depthLines(_read()),
-            ),
-          ),
-        ),
-        Padding(
-          padding: _sides,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              LabeledRow(
-                label: strings.levelLabel,
-                info: strings.levelInfo,
-                labelWidth: labelWidth,
-                note: level == null || (onGauge && !hasText)
-                    ? null
-                    : Text(
-                        _describeLevel(level),
-                        style: _smallStyle,
-                        textAlign: TextAlign.right,
+            child: Semantics(
+              container: true,
+              label: strings.levelLabel,
+              child: TextField(
+                controller: _field,
+                focusNode: _fieldFocus,
+                style: _valueStyle,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                onChanged: _onTyped,
+                onSubmitted: (_) {
+                  _finishTyping();
+                  // The reason is right below.
+                  _refusalUnseen = false;
+                },
+                // The iPhone's number pad has no key that closes
+                // it. Not the scope's unfocus, which remembers
+                // the field and hands it back when a dialog or
+                // page closes.
+                onTapOutside: (_) => _fieldFocus.unfocus(),
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
+                  isDense: true,
+                  hintText: hinted == null ? null : _feetText(hinted),
+                  // Not suffixText, which hides itself and moves.
+                  suffixIcon: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        strings.ft,
+                        style: _valueStyle.copyWith(
+                          color: Theme.of(context)
+                              .inputDecorationTheme
+                              .hintStyle
+                              ?.color,
+                        ),
                       ),
-                child: Semantics(
-                  container: true,
-                  label: strings.levelLabel,
-                  child: TextField(
-                    controller: _field,
-                    focusNode: _fieldFocus,
-                    style: _valueStyle,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    onChanged: _onTyped,
-                    onSubmitted: (_) {
-                      _finishTyping();
-                      // The reason is right below.
-                      _refusalUnseen = false;
-                    },
-                    // The iPhone's number pad has no key that closes
-                    // it. Not the scope's unfocus, which remembers
-                    // the field and hands it back when a dialog or
-                    // page closes.
-                    onTapOutside: (_) => _fieldFocus.unfocus(),
-                    decoration: InputDecoration(
-                      border: const OutlineInputBorder(),
-                      isDense: true,
-                      hintText: hinted == null ? null : _feetText(hinted),
-                      // Not suffixText, which hides itself and moves.
-                      suffixIcon: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            strings.ft,
-                            style: _valueStyle.copyWith(
-                              color: Theme.of(context)
-                                  .inputDecorationTheme
-                                  .hintStyle
-                                  ?.color,
-                            ),
-                          ),
-                          SizedBox.square(
-                            dimension: kMinInteractiveDimension,
-                            child: hasText
-                                ? IconButton(
-                                    icon: const Icon(Icons.cancel_outlined),
-                                    color: Theme.of(context).colorScheme.error,
-                                    tooltip: strings.clearLevel,
-                                    onPressed: _clearText,
-                                  )
-                                : null,
-                          ),
-                        ],
+                      SizedBox.square(
+                        dimension: kMinInteractiveDimension,
+                        child: hasText
+                            ? IconButton(
+                                icon: const Icon(Icons.cancel_outlined),
+                                color: Theme.of(context).colorScheme.error,
+                                tooltip: strings.clearLevel,
+                                onPressed: _clearText,
+                              )
+                            : null,
                       ),
-                    ),
+                    ],
                   ),
                 ),
               ),
-              if (_note case final note?) _Notice(note, key: _noteKey),
-            ],
+            ),
           ),
-        ),
-      ],
+          if (_note case final note?) _Notice(note, key: _noteKey),
+        ],
+      ),
     );
   }
 
@@ -671,22 +641,6 @@ class _DepthScreenState extends State<DepthScreen> {
       },
     );
   }
-
-  List<Widget> _depthLines(Reading reading) {
-    final shallow = reading.shallow;
-    if (shallow == null) return [_Message(reading.text)];
-    return [
-      _BigText(reading.text),
-      LabeledRow(
-        label: strings.shallowestLabel,
-        info: strings.shallowestInfo,
-        // Too long to share a line with its label, so it has its own.
-        labelWidth: null,
-        child: Text(_keepUnits(shallow), style: _valueStyle),
-      ),
-      if (reading.notice case final notice?) _Notice(notice),
-    ];
-  }
 }
 
 String _describeLevel(LevelInUse level) {
@@ -710,21 +664,11 @@ String _fieldText(SavedLevel? level) => level == null ? '' : _feetText(level);
 
 bool _isPoor(Fix fix) => (fix.accuracyM ?? 0) > worstAccuracyM;
 
-/// The longest the Shallow value gets.
-final _widestShallowest = strings.shallowest(strings.underOneFoot, 98);
-
-const _sides = EdgeInsets.symmetric(horizontal: 16);
-const _bigSize = 112.0;
-const _bigHeight = 1.1;
 const _smallStyle = TextStyle(fontSize: 16);
 const _valueStyle = TextStyle(fontSize: 18);
 
 /// What the level field holds beside its number, its unit, and its icon.
 const _fieldPadding = 20.0;
-
-/// For a value under its label, which can wrap, but not between a number and
-/// its unit.
-String _keepUnits(String value) => value.replaceAll(' ft', '\u00A0ft');
 
 /// Something the user must not miss, such as a level out of range.
 class _Notice extends StatelessWidget {
@@ -738,39 +682,6 @@ class _Notice extends StatelessWidget {
     child: Text(
       text,
       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-    ),
-  );
-}
-
-class _Message extends StatelessWidget {
-  const _Message(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Text(
-    text,
-    style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
-  );
-}
-
-/// One line as large as the screen's width allows.
-class _BigText extends StatelessWidget {
-  const _BigText(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => FittedBox(
-    fit: BoxFit.scaleDown,
-    alignment: Alignment.centerLeft,
-    child: Text(
-      text,
-      style: const TextStyle(
-        fontSize: _bigSize,
-        height: _bigHeight,
-        fontWeight: FontWeight.bold,
-      ),
     ),
   );
 }

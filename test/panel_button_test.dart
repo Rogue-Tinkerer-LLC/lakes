@@ -94,14 +94,14 @@ void main() {
     final colors = darkTheme.colorScheme;
     expect((await watch(tester)).toSet(), {colors.onSurface});
     expect(badge, findsNothing);
-    expect(find.byTooltip('Depth and water level'), findsOneWidget);
+    expect(find.byTooltip('Water level'), findsOneWidget);
     expect(find.byTooltip('Water level needed'), findsNothing);
   }
 
   void expectAlarmed() {
     expect(badge, findsOneWidget);
     expect(find.byTooltip('Water level needed'), findsOneWidget);
-    expect(find.byTooltip('Depth and water level'), findsNothing);
+    expect(find.byTooltip('Water level'), findsNothing);
   }
 
   final gauge = SavedLevel(4860, LevelSource.usgs, noon);
