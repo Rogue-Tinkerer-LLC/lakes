@@ -941,6 +941,37 @@ void main() {
       expect(find.text(range), findsNothing);
       expect(stored, isEmpty);
     });
+
+    for (final (name, end) in [
+      (
+        'the field is cleared',
+        (WidgetTester tester) async {
+          await tester.tap(find.byTooltip('Clear the field'));
+          await tester.pump();
+        },
+      ),
+      (
+        'the saved level ends',
+        (WidgetTester tester) async {
+          now = noon.add(const Duration(days: 8));
+          await tester.pump(const Duration(seconds: 1));
+        },
+      ),
+    ]) {
+      testWidgets('closes at once after $name takes the reason away', (
+        tester,
+      ) async {
+        await show(tester, savedLevel: typed);
+        await tester.enterText(levelField, '48');
+        await tester.pump(typingPause);
+        expect(find.text(range), findsOneWidget);
+        await end(tester);
+        expect(find.text(range), findsNothing);
+
+        await openPanel(tester);
+        expect(find.byType(TextField), findsNothing);
+      });
+    }
   });
 
   group('the hint', () {

@@ -310,6 +310,7 @@ class _DepthScreenState extends State<DepthScreen> {
   void _clearText() {
     _typing?.cancel();
     _field.clear();
+    _refusalUnseen = false;
     setState(() => _note = null);
   }
 
@@ -319,6 +320,7 @@ class _DepthScreenState extends State<DepthScreen> {
       _field.clear();
       _saved = null;
       _note = null;
+      _refusalUnseen = false;
       widget.onLevelChanged(null);
     }
   }
