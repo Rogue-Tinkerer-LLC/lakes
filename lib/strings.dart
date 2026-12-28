@@ -2,8 +2,8 @@
 library;
 
 const appName = 'Lake Pueblo';
-const appSubtitle = 'Depth Finder';
-const mainTitle = '$appName Map and $appSubtitle';
+const appSubtitle = 'Depth Map';
+const mainTitle = '$appName $appSubtitle';
 
 /// Always in view under the depth.
 const caution = 'Estimate only. Not for navigation.';

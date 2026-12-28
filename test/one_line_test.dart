@@ -320,7 +320,7 @@ void main() {
 
     final title = tester.renderObject<RenderParagraph>(
       find.descendant(
-        of: find.text('Lake Pueblo Map and Depth Finder'),
+        of: find.text('Lake Pueblo Depth Map'),
         matching: find.byType(RichText),
       ),
     );

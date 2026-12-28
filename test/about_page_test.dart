@@ -56,7 +56,7 @@ void main() {
     await show(tester);
 
     expect(find.text('Lake Pueblo'), findsOneWidget);
-    expect(find.text('Depth Finder'), findsOneWidget);
+    expect(find.text('Depth Map'), findsOneWidget);
     expect(find.text('Version 1.2.3 (45)'), findsOneWidget);
     expect(
       find.text(
@@ -81,7 +81,7 @@ void main() {
     await tap(tester, 'Terms of service');
 
     expect(
-      find.text('Lake Pueblo (Depth Finder): Terms of Service'),
+      find.text('Lake Pueblo Depth Map: Terms of Service'),
       findsOneWidget,
     );
   });
@@ -90,10 +90,7 @@ void main() {
     await show(tester);
     await tap(tester, 'Privacy policy');
 
-    expect(
-      find.text('Lake Pueblo (Depth Finder): Privacy Policy'),
-      findsOneWidget,
-    );
+    expect(find.text('Lake Pueblo Depth Map: Privacy Policy'), findsOneWidget);
   });
 
   testWidgets('opens the licenses, with our own and the survey\'s', (
