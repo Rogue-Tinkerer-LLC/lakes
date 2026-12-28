@@ -1,11 +1,14 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sonar/about_page.dart';
 import 'package:sonar/compass.dart';
 import 'package:sonar/depth_screen.dart';
+import 'package:sonar/format.dart';
+import 'package:sonar/heading.dart';
 import 'package:sonar/help_page.dart';
 import 'package:sonar/info_button.dart';
 import 'package:sonar/level.dart';
@@ -224,6 +227,51 @@ void main() {
     await tester.pumpAndSettle();
     expectHeading('83° E');
     expect(dial(tester), closeTo(still, 1e-9));
+  });
+
+  testWidgets('the dial rests when the phone does', (tester) async {
+    await show(tester);
+    compass.add(359.99);
+    await tester.pumpAndSettle();
+    var paints = 0;
+    debugOnProfilePaint = (object) {
+      if (object is RenderCustomPaint && object.painter is CompassPainter) {
+        paints++;
+      }
+    };
+    addTearDown(() => debugOnProfilePaint = null);
+
+    for (var sample = 0; sample < 25; sample++) {
+      compass.add(sample.isEven ? 0.01 : 359.99);
+      for (var frame = 0; frame < 10; frame++) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+    }
+    debugOnProfilePaint = null;
+
+    // One a second, along with the rest of the screen.
+    expect(paints, lessThanOrEqualTo(5));
+  });
+
+  testWidgets('the dial keeps up with a slow turn', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await show(tester);
+    compass.add(355);
+    await tester.pumpAndSettle();
+
+    for (var turned = 0.5; turned <= 20; turned += 0.5) {
+      final heading = (355 + turned) % 360;
+      compass.add(heading);
+      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(turnBetween(dial(tester), heading).abs(), lessThan(1));
+      expectHeading(formatHeading(dial(tester) % 360));
+    }
+
+    await tester.pump(const Duration(seconds: 1));
+    final spoken = spokenHeading(dial(tester) % 360);
+    expect(find.bySemanticsLabel('Heading $spoken'), findsOneWidget);
+    semantics.dispose();
   });
 
   testWidgets('the compass goes back to the phone when fixes stop', (

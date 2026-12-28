@@ -137,12 +137,23 @@ class _DepthScreenState extends State<DepthScreen> {
     _updateHeading();
   }
 
-  void _updateHeading() => _heading.value = chooseHeading(
-    speedMps: _fix?.speedMps,
-    courseDeg: _fix?.courseDeg,
-    compassDeg: _compassDeg,
-    declinationDeg: widget.lake.declinationDeg,
-  );
+  void _updateHeading() {
+    final heading = chooseHeading(
+      speedMps: _fix?.speedMps,
+      courseDeg: _fix?.courseDeg,
+      compassDeg: _compassDeg,
+      declinationDeg: widget.lake.declinationDeg,
+    );
+    final shown = _heading.value;
+    // The sensor never rests, and each change is a run of frames to draw.
+    // Measured from what is shown, so that a slow turn still adds up.
+    if (heading != null &&
+        shown != null &&
+        turnBetween(shown, heading).abs() < 1) {
+      return;
+    }
+    _heading.value = heading;
+  }
 
   void _onTick() {
     setState(() {
