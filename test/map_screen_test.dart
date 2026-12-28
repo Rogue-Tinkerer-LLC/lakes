@@ -375,6 +375,43 @@ void main() {
       await settle(tester);
     });
 
+    testWidgets('can be left while a pinch comes to rest', (tester) async {
+      await show(tester);
+      await openPage(tester);
+      await fixAt(tester);
+      final center = tester.getCenter(cells);
+      final left = await tester.startGesture(center - const Offset(50, 0));
+      final right = await tester.startGesture(center + const Offset(50, 0));
+      await right.moveBy(const Offset(25, 0));
+      await left.up();
+      await right.up();
+      await tester.pump(const Duration(milliseconds: 20));
+      await tester.pumpWidget(const SizedBox());
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('holds its shades under a finger, then goes by the middle', (
+      tester,
+    ) async {
+      await show(tester);
+      await openPage(tester);
+      await fixAt(tester);
+      await settle(tester);
+      DepthBands bands() =>
+          tester.widget<MapLegend>(find.byType(MapLegend)).bands!;
+      final before = bands();
+      final finger = await tester.startGesture(tester.getCenter(cells));
+      for (var step = 0; step < 6; step++) {
+        await finger.moveBy(const Offset(-60, 0));
+        await settle(tester);
+        expect(bands(), before);
+      }
+      await finger.up();
+      await settle(tester);
+      expect(bands(), isNot(before));
+      expect(bands().toFt, greaterThan(before.toFt));
+    });
+
     testWidgets('a pinch zooms smoothly, then comes to rest at a level', (
       tester,
     ) async {
