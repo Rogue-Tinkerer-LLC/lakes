@@ -193,5 +193,34 @@ void main() {
 
       expect(heading(Quaternion(sin(half), 0, 0, cos(half))), closeTo(0, 0.01));
     });
+
+    /// A turn about one of the phone's axes.
+    Quaternion turn(
+      double degrees, {
+      double x = 0,
+      double y = 0,
+      double z = 0,
+    }) {
+      final half = degrees * pi / 180 / 2;
+      return Quaternion(x * sin(half), y * sin(half), z * sin(half), cos(half));
+    }
+
+    test('ignores a roll about the long axis', () {
+      for (final pitch in [0.0, 45.0]) {
+        for (final roll in [-30.0, 30.0]) {
+          final pose = turn(-90, z: 1) * turn(pitch, x: 1) * turn(roll, y: 1);
+
+          expect(heading(pose), closeTo(90, 0.5), reason: '$pitch, $roll');
+        }
+      }
+    });
+
+    test('ignores a sideways lean while upright', () {
+      for (final lean in [-30.0, 30.0]) {
+        final pose = turn(-90, z: 1) * turn(90, x: 1) * turn(lean, z: 1);
+
+        expect(heading(pose), closeTo(90, 0.5), reason: '$lean');
+      }
+    });
   });
 }

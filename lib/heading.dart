@@ -31,15 +31,25 @@ double turnBetween(double from, double to) => (to - from + 180) % 360 - 180;
 
 /// Where a phone points, from its axes in east and north components.
 ///
-/// The top edge gives the direction for a phone lying flat, and the back gives
-/// it for one standing upright. Adding the two works at any tilt between.
+/// The top edge gives the direction up to 45 degrees from flat, whatever the
+/// roll. Within 30 degrees of vertical the back gives it, whatever the sideways
+/// lean. Between those it moves gradually from one to the other.
 double compassDegrees({
   required double topEast,
   required double topNorth,
   required double screenEast,
   required double screenNorth,
 }) {
+  // The horizontal length of the top edge is the cosine of its elevation.
+  final length = sqrt(topEast * topEast + topNorth * topNorth);
+  final top = ((length - 0.5) / (sqrt1_2 - 0.5)).clamp(0.0, 1.0);
+  final back = 1 - top;
   final degrees =
-      atan2(topEast - screenEast, topNorth - screenNorth) * 180 / pi;
+      atan2(
+        top * topEast - back * screenEast,
+        top * topNorth - back * screenNorth,
+      ) *
+      180 /
+      pi;
   return (degrees + 360) % 360;
 }
