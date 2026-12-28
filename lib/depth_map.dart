@@ -394,7 +394,6 @@ class _DepthMapState extends State<DepthMap>
           case _Part.backdrop:
             _backdrop?.image.dispose();
             _backdrop = picture;
-            return;
           case _Part.edge:
             _setEdges([
               // Without those that the view has left behind.
@@ -407,6 +406,8 @@ class _DepthMapState extends State<DepthMap>
             _picture = picture;
             _setEdges(const []);
         }
+        // Those of the backdrop, when only that has water. They stay the same
+        // otherwise, as all but the view's own picture keep them.
         final stippled = isStippled(_picture?.frame.zoom ?? frame.zoom);
         if (painted.bands != _bands || stippled != _legend.stippled) {
           _bands = painted.bands;

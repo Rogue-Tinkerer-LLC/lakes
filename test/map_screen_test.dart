@@ -1131,6 +1131,29 @@ void main() {
     expect(location.hasListener, isFalse);
   });
 
+  testWidgets('far from the water, the map comes to rest', (tester) async {
+    // Dry for 600 ft and more around the boat, which is past the picture, but
+    // not past the wider one under it.
+    lake = lakeOf([
+      for (var row = 0; row < 800; row++)
+        [for (var col = 0; col < 1000; col++) col < 500 ? 1700 : 1300],
+    ]);
+    await show(tester);
+    await fixAt(tester, row: 400, col: 200);
+    await settle(tester);
+    final backdrop = cellsOf(tester).backdrop!;
+    expect(cellsOf(tester).picture!.bands, isNull);
+    expect(backdrop.bands, isNotNull);
+
+    for (var i = 0; i < 5; i++) {
+      await settle(tester);
+      expect(cellsOf(tester).backdrop!.image, same(backdrop.image));
+    }
+    // For the water that a drag would bring in.
+    final legend = tester.widget<MapLegend>(find.byType(MapLegend));
+    expect(legend.bands, backdrop.bands);
+  });
+
   group('while the first position is on its way', () {
     const waiting = NoFix(NoFixReason.waiting);
 
