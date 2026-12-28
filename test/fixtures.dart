@@ -2,14 +2,16 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:sonar/height.dart';
 import 'package:sonar/lake.dart';
 
 const north = 38.27;
 const west = -104.78;
 const dlat = 0.000045;
 const dlon = 0.000057;
+const cellFt = 5 * feetPerMetre;
 
-String lakeJson({int rows = 1, int cols = 1, int format = 2}) => jsonEncode({
+String lakeJson({int rows = 1, int cols = 1, int format = 3}) => jsonEncode({
   'format': format,
   'source': {
     'publisher': 'Bureau of Reclamation',
@@ -20,12 +22,18 @@ String lakeJson({int rows = 1, int cols = 1, int format = 2}) => jsonEncode({
     'file': 'floor.gz',
     'rows': rows,
     'cols': cols,
-    'north': north,
-    'west': west,
-    'dlat': dlat,
-    'dlon': dlon,
+    // The first cell is centered on (north, west).
+    'west_ft': -cellFt / 2,
+    'north_ft': cellFt / 2,
+    'cell_ft': cellFt,
     'base_ft': 4700.0,
     'step_ft': 0.1,
+    'from_wgs84': {
+      'lon0': west,
+      'lat0': north,
+      'easting_ft': [0, cellFt / dlon, 0, 0, 0, 0],
+      'northing_ft': [0, 0, cellFt / dlat, 0, 0, 0],
+    },
   },
   'level_ft': {'min': 4751.7, 'max': 4898.7},
   'ellipsoid_to_datum_ft': {

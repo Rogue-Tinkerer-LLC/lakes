@@ -1,9 +1,9 @@
 """Build the bundled Pueblo Reservoir floor grid from the published survey."""
 
 import hashlib
+import itertools
 import json
 import math
-import os
 import shutil
 import subprocess
 import urllib.request
@@ -11,6 +11,7 @@ import zipfile
 from pathlib import Path
 
 import numpy as np
+import pyproj
 
 import lakegrid
 
@@ -56,11 +57,10 @@ PROJ_GRID_SHA256 = {
     ),
 }
 
-WEST, SOUTH, EAST, NORTH = -104.934, 38.2266, -104.72425, 38.3414
-# 1.5 m, just under the survey's 5 ft, so that no survey cell is skipped.
-DLON, DLAT = 0.0000171, 0.0000135
-GDAL_NODATA = -9999
+# How far past the grid the coordinate formula is fitted: 200 m.
+FIT_MARGIN_FT = 656
 
+CELL_FT = 5.0
 HIGHEST_FLOOR_FT = 4900.0
 BASE_FT = 4700.0
 STEP_FT = 0.1
@@ -91,43 +91,69 @@ def fetch():
             archive.extractall(RAW)
 
 
-def warp():
-    """Resample the survey surface to a WGS84 grid. Returns feet, NaN for no data."""
-    output = RAW / "work/floor_wgs84.bin"
+def pipeline(name):
+    # An explicit pipeline, because PROJ left to choose silently picks an operation
+    # rated at 7 m when the accurate grids are missing. This fails instead.
+    return pyproj.Transformer.from_pipeline((HERE / name).read_text().strip())
+
+
+def read_survey():
+    """The survey surface in feet, NaN for no data, and its west and north edges."""
+    info = json.loads(subprocess.check_output(["gdalinfo", "-json", str(SURFACE)]))
+    west_ft, _, _, north_ft, _, _ = info["geoTransform"]
+    cols, rows = info["size"]
+    output = RAW / "work/survey.bin"
     subprocess.run(
-        [
-            "gdalwarp",
-            "-overwrite",
-            # The survey ships a pyramid of coarser copies. GDAL would read from it
-            # without saying so, which triples the error on steep floor.
-            *("-ovr", "NONE"),
-            *("-s_srs", "EPSG:26755"),
-            *("-t_srs", "OGC:CRS84"),
-            # Left to choose, PROJ silently picks an operation rated at 7 m when the
-            # accurate grids are missing. An explicit pipeline fails instead.
-            *("-ct", (HERE / "grid_to_wgs84.pipeline").read_text().strip()),
-            *("-et", "0.01"),
-            *("-te", str(WEST), str(SOUTH), str(EAST), str(NORTH)),
-            *("-tr", str(DLON), str(DLAT)),
-            *("-r", "near"),
-            *("-ot", "Float32"),
-            *("-dstnodata", str(GDAL_NODATA)),
-            *("-of", "ENVI"),
-            str(SURFACE),
-            str(output),
-        ],
-        # Searched before the system PROJ folder, which still supplies proj.db.
-        env={**os.environ, "PROJ_USER_WRITABLE_DIRECTORY": str(PROJ_GRIDS)},
-        check=True,
+        ["gdal_translate", "-q", "-of", "ENVI", str(SURFACE), str(output)], check=True
     )
-    shape = round((NORTH - SOUTH) / DLAT), round((EAST - WEST) / DLON)
-    floor_ft = np.fromfile(output, dtype="<f4").reshape(shape)
-    floor_ft[floor_ft == GDAL_NODATA] = np.nan
-    return floor_ft
+    floor_ft = np.fromfile(output, dtype="<f4").reshape(rows, cols)
+    floor_ft[floor_ft == np.finfo("f4").min] = np.nan
+    return floor_ft, west_ft, north_ft
 
 
-def make_asset(floor_ft, north, west):
-    """Cut, trim, and encode a grid whose first cell center is at (north, west).
+def points_over(grid, count):
+    """A count by count lattice over the grid and its margin.
+
+    Returns WGS84 longitude and latitude, then survey easting and northing.
+    """
+    west_ft, north_ft = grid["west_ft"], grid["north_ft"]
+    east_ft = west_ft + grid["cols"] * CELL_FT
+    south_ft = north_ft - grid["rows"] * CELL_FT
+    x, y = np.meshgrid(
+        np.linspace(west_ft - FIT_MARGIN_FT, east_ft + FIT_MARGIN_FT, count),
+        np.linspace(south_ft - FIT_MARGIN_FT, north_ft + FIT_MARGIN_FT, count),
+    )
+    lon, lat = pipeline("grid_to_wgs84.pipeline").transform(
+        x.ravel(), y.ravel(), errcheck=True
+    )
+    # Back again, because the two pipelines differ by up to 0.3 ft in a few places
+    # and the phone goes in this direction.
+    easting, northing = pipeline("wgs84_to_grid.pipeline").transform(
+        lon, lat, errcheck=True
+    )
+    return lon, lat, easting, northing
+
+
+def fit_from_wgs84(grid):
+    """Fit the formula the phone uses to get from WGS84 to the survey's grid."""
+    lon, lat, easting, northing = points_over(grid, 60)
+    lon0 = round((lon.min() + lon.max()) / 2, 3)
+    lat0 = round((lat.min() + lat.max()) / 2, 3)
+    terms = lakegrid.polynomial_terms(lon - lon0, lat - lat0)
+
+    def fit(target):
+        return np.linalg.lstsq(terms, target)[0].round(6).tolist()
+
+    return {
+        "lon0": float(lon0),
+        "lat0": float(lat0),
+        "easting_ft": fit(easting),
+        "northing_ft": fit(northing),
+    }
+
+
+def make_asset(floor_ft, west_ft, north_ft):
+    """Cut, trim, and encode a grid with its northwest corner at these feet.
 
     Returns the lake.json contents and the full grid of integers.
     """
@@ -137,7 +163,7 @@ def make_asset(floor_ft, north, west):
     cols = np.flatnonzero(valid.any(axis=0))
     floor_ft = floor_ft[rows[0] : rows[-1] + 1, cols[0] : cols[-1] + 1]
     header = {
-        "format": 2,
+        "format": 3,
         "id": "pueblo",
         "name": "Pueblo Reservoir",
         "source": {
@@ -155,10 +181,9 @@ def make_asset(floor_ft, north, west):
             "file": "floor.gz",
             "rows": floor_ft.shape[0],
             "cols": floor_ft.shape[1],
-            "north": round(north - int(rows[0]) * DLAT, 9),
-            "west": round(west + int(cols[0]) * DLON, 9),
-            "dlat": DLAT,
-            "dlon": DLON,
+            "west_ft": round(west_ft + int(cols[0]) * CELL_FT, 6),
+            "north_ft": round(north_ft - int(rows[0]) * CELL_FT, 6),
+            "cell_ft": CELL_FT,
             "base_ft": BASE_FT,
             "step_ft": STEP_FT,
         },
@@ -187,15 +212,20 @@ def make_vectors(grid, values):
     starts, ends = edges[:, :-1] == 1, edges[:, 1:] == -1
     # NaN beside a no data cell, so the comparison below is then false.
     drop = np.abs(np.diff(floor_ft, axis=1, append=np.nan))
+    to_wgs84 = pipeline("grid_to_wgs84.pipeline")
     points = []
 
     def add(row, col):
-        points.append((grid["north"] - row * DLAT, grid["west"] + col * DLON))
+        """The center of a cell, or a point off center for a fractional one."""
+        easting = grid["west_ft"] + (col + 0.5) * CELL_FT
+        northing = grid["north_ft"] - (row + 0.5) * CELL_FT
+        lon, lat = to_wgs84.transform(easting, northing, errcheck=True)
+        points.append((lat, lon))
 
     def add_cells(mask, count, beside=0):
         """Points in cells of the mask, or that many columns east of them."""
         for row, col in rng.choice(np.argwhere(mask), count, replace=False):
-            # Off center, but clear of ties for the nearest cell.
+            # Off center, but further from the edge than the formula can miss.
             down, right = rng.choice([-0.45, -0.3, 0, 0.3, 0.45], 2)
             add(row + down, col + beside + right)
 
@@ -218,26 +248,42 @@ def make_vectors(grid, values):
         add(row, rng.integers(valid.shape[1]))  # rows with no data at all
 
     last_row, last_col = valid.shape[0] - 1, valid.shape[1] - 1
-    for offset in (-0.25, 0.4, 0.6):  # inside, within half a cell, and beyond it
+    for offset in (0, 0.45, 0.55):  # center, just inside the edge, just outside
         add(-offset, rng.choice(np.flatnonzero(valid[0])))
         add(last_row + offset, rng.choice(np.flatnonzero(valid[-1])))
         add(rng.choice(np.flatnonzero(valid[:, 0])), -offset)
         add(rng.choice(np.flatnonzero(valid[:, -1])), last_col + offset)
+
+    cells = np.argwhere(valid)
+    for row, col in itertools.product((0, last_row), (0, last_col)):
+        add(row, col)
+        add(*cells[np.hypot(*(cells - (row, col)).T).argmin()])
 
     points += [(38.0, -104.8), (38.27, -104.0), (39.7392, -104.9903), (0.0, 0.0)]
 
     vectors = []
     for lat, lon in points:
         lat, lon = round(float(lat), 8), round(float(lon), 8)
+        easting, northing = lakegrid.to_grid_ft(grid, lat, lon)
         found = lakegrid.read_floor(grid, values, lat, lon).item()
         found = None if math.isnan(found) else round(found, 2)
-        vectors.append({"lat": lat, "lon": lon, "floor_ft": found})
+        vectors.append(
+            {
+                "lat": lat,
+                "lon": lon,
+                "easting_ft": round(easting.item(), 4),
+                "northing_ft": round(northing.item(), 4),
+                "floor_ft": found,
+            }
+        )
     return vectors
 
 
 def main():
     fetch()
-    header, values = make_asset(warp(), NORTH - DLAT / 2, WEST + DLON / 2)
+    pyproj.datadir.append_data_dir(str(PROJ_GRIDS))
+    header, values = make_asset(*read_survey())
+    header["grid"]["from_wgs84"] = fit_from_wgs84(header["grid"])
     ASSETS.mkdir(parents=True, exist_ok=True)
     (ASSETS / header["grid"]["file"]).write_bytes(lakegrid.pack(values))
     (ASSETS / "lake.json").write_text(

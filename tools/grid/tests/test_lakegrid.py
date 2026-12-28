@@ -11,12 +11,18 @@ import build
 import lakegrid
 
 GRID = {
-    "north": 10.0,
-    "west": 20.0,
-    "dlat": 1.0,
-    "dlon": 1.0,
+    # One foot cells and one foot to a degree, the first centered on (10, 20).
+    "west_ft": -0.5,
+    "north_ft": 0.5,
+    "cell_ft": 1.0,
     "base_ft": 100.0,
     "step_ft": 0.1,
+    "from_wgs84": {
+        "lon0": 20.0,
+        "lat0": 10.0,
+        "easting_ft": [0, 1, 0, 0, 0, 0],
+        "northing_ft": [0, 0, 1, 0, 0, 0],
+    },
 }
 # Floors of 100, 110, 120 over 130, 140, no data.
 VALUES = np.array([[0, 100, 200], [300, 400, 65535]], dtype="<u2")
@@ -94,14 +100,28 @@ def test_exact_cell_centers():
     assert np.isnan(read(9.0, 22.0))
 
 
-def test_reads_the_nearest_cell():
+def test_to_grid_ft_evaluates_every_term():
+    fit = {
+        "lon0": 10,
+        "lat0": 20,
+        "easting_ft": [1, 2, 3, 4, 5, 6],
+        "northing_ft": [6, 5, 4, 3, 2, 1],
+    }
+
+    easting, northing = lakegrid.to_grid_ft({"from_wgs84": fit}, 23, 12)
+
+    assert easting.item() == 1 + 4 + 9 + 16 + 30 + 54
+    assert northing.item() == 6 + 10 + 12 + 12 + 12 + 9
+
+
+def test_reads_the_cell_the_point_is_in():
     assert read(9.6, 20.4) == pytest.approx(100.0)
     assert read(9.6, 20.6) == pytest.approx(110.0)
     assert read(9.4, 20.4) == pytest.approx(130.0)
     assert read(9.4, 21.4) == pytest.approx(140.0)
 
 
-def test_nearest_cell_without_data_gives_no_reading():
+def test_cell_without_data_gives_no_reading():
     assert np.isnan(read(9.4, 21.6))
 
 
@@ -120,12 +140,11 @@ def test_asset_is_cut_at_4900_ft_and_trimmed():
     floor_ft[2, 1] = 4900.0
     floor_ft[3, 4] = 4751.96
 
-    header, values = build.make_asset(floor_ft, 38.3, -104.9)
+    header, values = build.make_asset(floor_ft, 1000.0, 9000.0)
 
     grid = header["grid"]
     assert (grid["rows"], grid["cols"]) == values.shape == (2, 4)
-    assert grid["north"] == pytest.approx(38.3 - 2 * 0.0000135)
-    assert grid["west"] == pytest.approx(-104.9 + 0.0000171)
+    assert (grid["west_ft"], grid["north_ft"]) == (1005.0, 8990.0)
     assert values[0, 0] == 2000
     assert values[1, 3] == 520
     assert (values != lakegrid.NODATA).sum() == 2
@@ -147,10 +166,10 @@ def test_bundled_header(bundled):
         "ellipsoid_to_datum_ft",
         "msl_to_datum_ft",
     ]
-    assert header["format"] == 2
+    assert header["format"] == 3
     assert header["id"] == "pueblo"
     grid = header["grid"]
-    assert (grid["dlat"], grid["dlon"]) == (0.0000135, 0.0000171)
+    assert grid["cell_ft"] == 5.0
     assert (grid["base_ft"], grid["step_ft"]) == (4700.0, 0.1)
 
 
@@ -170,8 +189,12 @@ def test_vectors_match_the_bundled_grid(bundled):
     header, values = bundled
     vectors = json.loads((build.HERE / "vectors.json").read_text())
 
-    assert vectors == build.make_vectors(header["grid"], values)
+    lat = [vector["lat"] for vector in vectors]
+    lon = [vector["lon"] for vector in vectors]
     readings = [vector["floor_ft"] for vector in vectors]
+    expected = np.array(readings, dtype="f8")
+    found = lakegrid.read_floor(header["grid"], values, lat, lon)
+    assert found == pytest.approx(expected, abs=0.01, nan_ok=True)
     assert readings.count(None) >= 10
     assert len(readings) - readings.count(None) >= 40
 

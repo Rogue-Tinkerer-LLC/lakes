@@ -4,7 +4,7 @@ This tool turns the Bureau of Reclamation's 2023 survey of Pueblo Reservoir into
 
 ## Regenerate the files
 
-You need Python 3.11 or later and the GDAL command line tools (`gdalwarp`). GDAL 3.10 is known to work.
+You need Python 3.11 or later and the GDAL command line tools (`gdalinfo`, `gdal_translate`, and `gdallocationinfo`). GDAL 3.10 is known to work.
 
 ```
 python3 -m venv data/raw/work/venv
@@ -27,11 +27,27 @@ The tests in `test_lakegrid.py` need only the repository. The tests in `test_sur
 
 ## What the tool does
 
-1. It resamples the survey surface from 5 ft cells to cells of about 1.5 m on a WGS84 latitude and longitude grid. Each new cell takes the value of the nearest old cell. The new cells are slightly smaller than the old ones, so none is skipped and nothing is averaged.
+1. It reads the survey surface as it is, in the survey's own 5 ft cells. Nothing is resampled, moved, or averaged.
 2. It drops every cell with a floor above 4900 ft and trims the grid to what is left.
-3. It stores each floor elevation as a 16-bit integer.
+3. It stores each floor elevation as a 16-bit integer, rounded to 0.1 ft.
+4. It fits the formula that turns a WGS84 position into the survey's own coordinates.
 
-The survey uses the NAD27 datum, which is about 48 m from WGS84 here. `grid_to_wgs84.pipeline` holds the exact conversion, and `wgs84_to_grid.pipeline` is its inverse. Both need the correction grids that the tool downloads from `cdn.proj.org`. If a grid is missing, the conversion stops with an error.
+The survey's coordinates are NAD27 Colorado South State Plane in US survey feet (EPSG:26755). NAD27 positions are about 48 m from WGS84 ones here. `grid_to_wgs84.pipeline` holds the exact conversion, and `wgs84_to_grid.pipeline` is its inverse. Both need the correction grids that the tool downloads from `cdn.proj.org`. If a grid is missing, the conversion stops with an error.
+
+### The fitted formula
+
+A phone cannot run the exact conversion, so the tool fits a second-degree polynomial in latitude and longitude to `wgs84_to_grid.pipeline`, one for easting and one for northing. It is fitted on 3,600 points and checked on 491,401 others. It is valid over the grid and 200 m past its edges. Nothing beyond that has a reading anyway.
+
+| Measured against the exact conversion | Result |
+| --- | --- |
+| Largest misfit | 0.155 ft, or 3% of a cell |
+| 99.9th percentile | 0.143 ft |
+| Cell centers that find their own cell | 100% |
+| Random points in a cell that find their own cell | 99.11% |
+
+The points that miss are within about 0.15 ft of a cell edge, and read the cell next door.
+
+The exact conversion jumps by about 0.24 ft at longitude -104.875 and by about 0.08 ft at latitude 38.325, because of how the correction grids are read there. A smooth formula has to split each jump, and a higher degree does not lower the largest misfit.
 
 ## File format
 
@@ -65,22 +81,21 @@ Its tables are `row_runs` = 0, 2, 3, `run_col` = 1, 4, 0, `run_values` = 0, 2, 3
 
 | Key | Meaning |
 | --- | --- |
-| `format` | Version of this format, currently 2 |
+| `format` | Version of this format, currently 3 |
 | `id`, `name` | Short identifier and display name of the lake |
 | `source` | Where the survey came from, and its license |
 | `horizontal_datum` | Datum of every latitude and longitude |
 | `vertical_datum` | Datum of every elevation |
 | `grid.file` | Name of the grid file in the same folder |
 | `grid.rows`, `grid.cols` | Size of the grid |
-| `grid.north`, `grid.west` | Latitude and longitude of the center of the first cell |
-| `grid.dlat`, `grid.dlon` | Cell size in degrees, both positive |
+| `grid.west_ft`, `grid.north_ft` | Easting of the west edge and northing of the north edge of the grid, in the survey's own coordinates |
+| `grid.cell_ft` | Width and height of a cell |
 | `grid.base_ft`, `grid.step_ft` | How to turn a stored value into feet |
+| `grid.from_wgs84` | Converts a latitude and longitude to the survey's own coordinates, see below |
 | `level_ft.min` | Lowest floor elevation, rounded down to 0.1 ft |
 | `level_ft.max` | Design elevation of the spillway crest |
 | `ellipsoid_to_datum_ft` | Converts a GPS height to the vertical datum, see below |
 | `msl_to_datum_ft` | Feet to add to a mean sea level altitude reported by a phone |
-
-The center of row `r` and column `c` is at latitude `north - r * dlat` and longitude `west + c * dlon`.
 
 To convert a height above the WGS84 ellipsoid, in meters, to feet in the vertical datum:
 
@@ -90,13 +105,21 @@ height_m * 3937 / 1200 + c + per_deg_lon * (lon - lon0) + per_deg_lat * (lat - l
 
 ## Reading the floor at a point
 
-Take the value of the cell whose center is nearest. Do not interpolate.
+Convert the point to the survey's own coordinates with the numbers in `grid.from_wgs84`. Both `easting_ft` and `northing_ft` are lists of six coefficients, used the same way:
 
 ```
-row = floor((north - lat) / dlat + 0.5)
-col = floor((lon - west) / dlon + 0.5)
+x = lon - lon0
+y = lat - lat0
+c[0] + c[1] * x + c[2] * y + c[3] * x * x + c[4] * x * y + c[5] * y * y
+```
+
+Then take the value of the cell the point is in. Do not interpolate.
+
+```
+row = floor((north_ft - northing) / cell_ft)
+col = floor((easting - west_ft) / cell_ft)
 ```
 
 If that cell is outside the grid or has no data, there is no reading.
 
-`read_floor` in `lakegrid.py` is the reference version. `vectors.json` lists sample points with the answer it gives, so that a reader in another language can be checked against it. A `floor_ft` of `null` means no reading.
+`read_floor` in `lakegrid.py` is the reference version. `vectors.json` lists sample points with the coordinates and the floor it gives, so that a reader in another language can be checked against it. A `floor_ft` of `null` means no reading.

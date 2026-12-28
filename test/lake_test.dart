@@ -26,7 +26,7 @@ void main() {
 
     test('rejects a format it does not know', () {
       expect(
-        () => Lake.decode(lakeJson(format: 1), const []),
+        () => Lake.decode(lakeJson(format: 2), const []),
         throwsFormatException,
       );
     });
@@ -48,6 +48,28 @@ void main() {
     });
   });
 
+  test('FloorGrid.toGridFt evaluates every term', () {
+    final json = jsonDecode(lakeJson()) as Map<String, Object?>;
+    final grid = json['grid'] as Map<String, Object?>;
+    grid['from_wgs84'] = {
+      'lon0': 10,
+      'lat0': 20,
+      'easting_ft': [1, 2, 3, 4, 5, 6],
+      'northing_ft': [6, 5, 4, 3, 2, 1],
+    };
+    final floor = FloorGrid.decode(
+      grid,
+      gzipGrid([
+        [0],
+      ]),
+    );
+
+    final (:easting, :northing) = floor.toGridFt(23, 12);
+
+    expect(easting, closeTo(1 + 4 + 9 + 16 + 30 + 54, 1e-9));
+    expect(northing, closeTo(6 + 10 + 12 + 12 + 12 + 9, 1e-9));
+  });
+
   group('FloorGrid.floorFt', () {
     final square = lakeOf([
       [0, 100],
@@ -61,7 +83,7 @@ void main() {
       expect(square.floorFt(latOf(1), lonOf(1)), closeTo(4730, 0.001));
     });
 
-    test('takes the nearest cell without blending', () {
+    test('takes the cell the point is in without blending', () {
       expect(square.floorFt(latOf(0.4), lonOf(0.4)), closeTo(4700, 0.001));
       expect(square.floorFt(latOf(0.4), lonOf(0.6)), closeTo(4710, 0.001));
       expect(square.floorFt(latOf(0.6), lonOf(0.4)), closeTo(4720, 0.001));
@@ -87,7 +109,7 @@ void main() {
       ]);
     });
 
-    test('has no reading when the nearest cell has no data', () {
+    test('has no reading in a cell with no data', () {
       final holed = lakeOf([
         [0, 100],
         [200, null],
@@ -96,7 +118,7 @@ void main() {
       expect(holed.floorFt(latOf(0.9), lonOf(0.9)), isNull);
     });
 
-    test('reaches half a cell past the edge and no further', () {
+    test('reads up to the edge of the grid and no further', () {
       expect(square.floorFt(latOf(-0.4), lonOf(0)), closeTo(4700, 0.001));
       expect(square.floorFt(latOf(1.4), lonOf(1.4)), closeTo(4730, 0.001));
       expect(square.floorFt(latOf(-0.6), lonOf(0)), isNull);
@@ -168,10 +190,13 @@ void main() {
 
     expect(vectors, isNotEmpty);
     for (final vector in vectors.cast<Map<String, Object?>>()) {
-      final floor = lake.floor.floorFt(
-        (vector['lat'] as num).toDouble(),
-        (vector['lon'] as num).toDouble(),
-      );
+      final lat = (vector['lat'] as num).toDouble();
+      final lon = (vector['lon'] as num).toDouble();
+      final (:easting, :northing) = lake.floor.toGridFt(lat, lon);
+      expect(easting, closeTo(vector['easting_ft'] as num, 0.001));
+      expect(northing, closeTo(vector['northing_ft'] as num, 0.001));
+
+      final floor = lake.floor.floorFt(lat, lon);
       final expected = vector['floor_ft'] as num?;
       expect(
         floor,

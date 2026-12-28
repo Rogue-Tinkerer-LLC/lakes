@@ -21,7 +21,7 @@ pytestmark = pytest.mark.skipif(
 # Stated in the survey report and in the storage table: NGVD29 = NAVD88 - 2.73 ft.
 NAVD88_TO_NGVD29_FT = -2.73
 US_SURVEY_FT_PER_M = 3937 / 1200
-SQ_M_PER_ACRE = 4046.8564224
+SQ_FT_PER_ACRE = 43560
 
 GRID_TO_WGS84 = (build.HERE / "grid_to_wgs84.pipeline").read_text().strip()
 WGS84_TO_GRID = (build.HERE / "wgs84_to_grid.pipeline").read_text().strip()
@@ -72,15 +72,22 @@ def offset_m(lon, lat, other_lon, other_lat):
     return pyproj.Geod(ellps="WGS84").inv(lon, lat, other_lon, other_lat)[2]
 
 
+def cells_to_wgs84(grid, row, col):
+    """Accurate longitude and latitude of points in cells. Whole numbers are edges."""
+    return pyproj.Transformer.from_pipeline(GRID_TO_WGS84).transform(
+        grid["west_ft"] + col * grid["cell_ft"],
+        grid["north_ft"] - row * grid["cell_ft"],
+        errcheck=True,
+    )
+
+
 def lake_points(bundled, count):
     """Cell centers with a floor below 4880 ft, spread over the whole lake."""
     header, values = bundled
     grid = header["grid"]
     row, col = np.nonzero(values < (4880 - grid["base_ft"]) / grid["step_ft"])
     pick = np.random.default_rng(2023).choice(len(row), count, replace=False)
-    lat = grid["north"] - row[pick] * grid["dlat"]
-    lon = grid["west"] + col[pick] * grid["dlon"]
-    return lon, lat
+    return cells_to_wgs84(grid, row[pick] + 0.5, col[pick] + 0.5)
 
 
 def misplaced(lon, lat):
@@ -125,7 +132,7 @@ def test_source_cells_are_read_back_unchanged(bundled):
     info = subprocess.check_output(["gdalinfo", "-json", str(build.SURFACE)])
     cols, rows = json.loads(info)["size"]
     rng = np.random.default_rng(2023)
-    col, row = rng.integers(cols, size=300_000), rng.integers(rows, size=300_000)
+    col, row = rng.integers(cols, size=400_000), rng.integers(rows, size=400_000)
     lines = subprocess.run(
         ["gdallocationinfo", "-valonly", str(build.SURFACE)],
         input="\n".join(f"{c} {r}" for c, r in zip(col, row, strict=True)),
@@ -142,11 +149,12 @@ def test_source_cells_are_read_back_unchanged(bundled):
 
     header, values = bundled
     found = lakegrid.read_floor(header["grid"], values, lat, lon)
-    same = np.abs(found - source_ft[below]) <= header["grid"]["step_ft"]
-    print(f"\n{same.mean():.3%} of {len(same)} survey cells read back within one step")
+    # Half a step is the rounding, and the source is stored to 32 bits.
+    same = np.abs(found - source_ft[below]) <= header["grid"]["step_ft"] / 2 + 0.001
+    print(f"\n{same.mean():.3%} of {len(same)} survey cells read back unchanged")
 
-    assert len(same) > 20_000
-    assert same.mean() >= 0.99
+    assert len(same) >= 30_000
+    assert same.all()
 
 
 def test_sonar_agrees_with_the_bundled_floor(bundled, sonar):
@@ -182,8 +190,7 @@ def test_sonar_rules_out_a_grid_built_with_the_fallback(bundled, sonar):
     accurate_ft, fallback_ft = p95(lon, lat), p95(*fallback)
     print(f"\nP95 abs ft: accurate {accurate_ft:.3f}, fallback {fallback_ft:.3f}")
 
-    # The survey's own cells score 0.88 when read without interpolation.
-    assert accurate_ft < 1.1
+    assert accurate_ft < 0.9
     assert fallback_ft > 1.2 * accurate_ft
 
 
@@ -197,14 +204,8 @@ def test_surface_area_matches_the_storage_table(bundled, level_ft):
 
     header, values = bundled
     grid = header["grid"]
-    south = grid["north"] - np.arange(grid["rows"] + 1) * grid["dlat"]
-    geod = pyproj.Geod(ellps="WGS84")
-    height_m = geod.line_length([0, 0], [south[0], south[-1]]) / grid["rows"]
-    width_m = np.array(
-        [geod.line_length([0, grid["dlon"]], [lat, lat]) for lat in south[:-1]]
-    )
     below = values <= (level_ft - grid["base_ft"]) / grid["step_ft"]
-    acres = (below.sum(axis=1) * width_m).sum() * height_m / SQ_M_PER_ACRE
+    acres = below.sum() * grid["cell_ft"] ** 2 / SQ_FT_PER_ACRE
     print(f"\nbelow {level_ft} ft: grid {acres:.1f}, table {expected:.1f} acres")
 
     assert acres == pytest.approx(expected, rel=0.01)

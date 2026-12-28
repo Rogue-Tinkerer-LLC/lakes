@@ -70,14 +70,27 @@ def load(folder):
     return header, unpack(packed, grid["rows"], grid["cols"])
 
 
+def to_grid_ft(grid, lat, lon):
+    """Easting and northing in the survey's own coordinates, from WGS84 degrees."""
+    fit = grid["from_wgs84"]
+    x = np.atleast_1d(np.asarray(lon, dtype="f8")) - fit["lon0"]
+    y = np.atleast_1d(np.asarray(lat, dtype="f8")) - fit["lat0"]
+    terms = polynomial_terms(x, y)
+    return terms @ np.array(fit["easting_ft"]), terms @ np.array(fit["northing_ft"])
+
+
+def polynomial_terms(x, y):
+    return np.stack([np.ones_like(x), x, y, x * x, x * y, y * y], axis=1)
+
+
 def read_floor(grid, values, lat, lon):
     """Floor elevation in feet at each point, or NaN where there is no reading.
 
-    `grid` is the "grid" section of lake.json. Reads the nearest cell center.
+    `grid` is the "grid" section of lake.json. Reads the cell the point is in.
     """
-    row = (grid["north"] - np.atleast_1d(np.asarray(lat, dtype="f8"))) / grid["dlat"]
-    col = (np.atleast_1d(np.asarray(lon, dtype="f8")) - grid["west"]) / grid["dlon"]
-    row, col = np.floor(row + 0.5).astype(int), np.floor(col + 0.5).astype(int)
+    easting, northing = to_grid_ft(grid, lat, lon)
+    row = np.floor((grid["north_ft"] - northing) / grid["cell_ft"]).astype(int)
+    col = np.floor((easting - grid["west_ft"]) / grid["cell_ft"]).astype(int)
     inside = (row >= 0) & (row < values.shape[0]) & (col >= 0) & (col < values.shape[1])
     stored = values[np.where(inside, row, 0), np.where(inside, col, 0)]
     found = inside & (stored != NODATA)
