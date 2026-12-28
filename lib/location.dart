@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_rotation_sensor/flutter_rotation_sensor.dart';
 import 'package:geolocator/geolocator.dart';
 
-import 'depth_screen.dart' show maxFixAge;
 import 'heading.dart';
 import 'height.dart';
 import 'level.dart';
@@ -33,6 +32,9 @@ class NoFix extends LocationUpdate {
 const _fakeFix = String.fromEnvironment('FAKE_FIX');
 
 const _retry = Duration(seconds: 2);
+
+// Provisional.
+const maxFixAge = Duration(seconds: 15);
 
 /// Fixes for as long as someone listens, with the reason whenever there are
 /// none. Settings changed while the app is open are picked up by the retry.

@@ -16,7 +16,6 @@ import 'settings_page.dart';
 import 'strings.dart' as strings;
 
 // Provisional.
-const maxFixAge = Duration(seconds: 15);
 const worstAccuracyM = 100.0;
 const typingPause = Duration(milliseconds: 600);
 

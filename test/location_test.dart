@@ -3,7 +3,6 @@ import 'dart:math';
 import 'package:flutter_rotation_sensor/flutter_rotation_sensor.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:sonar/depth_screen.dart';
 import 'package:sonar/height.dart';
 import 'package:sonar/level.dart';
 import 'package:sonar/location.dart';
