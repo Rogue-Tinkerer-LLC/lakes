@@ -17,6 +17,7 @@ import 'package:lakes/location.dart';
 import 'package:lakes/map_bands.dart';
 import 'package:lakes/map_colors.dart';
 import 'package:lakes/map_legend.dart';
+import 'package:lakes/map_readout.dart';
 import 'package:lakes/map_view.dart';
 import 'package:lakes/strings.dart' as strings;
 import 'package:lakes/theme.dart';
@@ -753,6 +754,92 @@ void main() {
       await fixAt(tester, row: 205);
       expect(marksOf(tester).boat, offsetMoreOrLessEquals(middle));
       expect(find.byTooltip(strings.recenter), findsNothing);
+    });
+
+    /// The boat under any heading, and the speed below it.
+    void expectBoatInView(WidgetTester tester, {bool speed = true}) {
+      final map = tester.getRect(cells);
+      final boat = map.topLeft + marksOf(tester).boat!;
+      final readout = tester.getRect(find.byType(MapReadout));
+      final reach = Rect.fromCircle(center: boat, radius: 20);
+      expect(reach.overlaps(readout), isFalse, reason: '$boat, $readout');
+      expect(map.expandToInclude(reach), map);
+      if (!speed) return;
+      final text = Rect.fromLTWH(boat.dx - 1, boat.dy + 20, 2, 30);
+      expect(text.overlaps(readout), isFalse);
+      expect(map.expandToInclude(text), map);
+    }
+
+    for (final size in const [
+      Size(320, 640),
+      Size(360, 640),
+      Size(360, 800),
+      Size(393, 852),
+      Size(412, 915),
+    ]) {
+      for (final scale in [1.0, 1.3, 1.5, 1.6, 2.0]) {
+        testWidgets('the readout is never over the boat at $size and scale '
+            '$scale', (tester) async {
+          await show(tester, size: size, scale: scale);
+          for (final accuracyM in [6.0, 60.0]) {
+            await fixAt(tester, accuracyM: accuracyM, speedMps: 5);
+            expectBoatInView(tester);
+            // Moved no more than it takes, and never sideways.
+            final boat = marksOf(tester).boat!;
+            final middle = tester.getSize(cells).center(Offset.zero);
+            expect(boat.dx, closeTo(middle.dx, 0.01));
+            final readout = tester.getRect(find.byType(MapReadout));
+            final end = readout.bottom - tester.getTopLeft(cells).dy;
+            expect(boat.dy, closeTo(max(middle.dy, end + 20), 0.01));
+          }
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+
+    testWidgets('the readout is not over the boat zoomed out, nor at the edge '
+        'of the survey', (tester) async {
+      await show(tester);
+      await fixAt(tester, row: 5);
+      expectBoatInView(tester);
+      await pinch(tester, 0.25);
+      expectBoatInView(tester);
+      await pinch(tester, 0.1);
+      expectBoatInView(tester);
+      expect(find.byTooltip(strings.recenter), findsNothing);
+    });
+
+    testWidgets('moves the map for the readout without a jump under a finger', (
+      tester,
+    ) async {
+      await show(tester, scale: 1.5);
+      await fixAt(tester, accuracyM: 60);
+      final low = marksOf(tester).boat!;
+      expect(low.dy, greaterThan(tester.getSize(cells).height / 2 + 10));
+
+      final finger = await tester.startGesture(
+        tester.getRect(cells).bottomCenter - const Offset(0, 90),
+      );
+      await finger.moveBy(const Offset(30, 0));
+      await finger.moveBy(const Offset(10, 0));
+      await tester.pump();
+      expect(marksOf(tester).boat!.dy, closeTo(low.dy, 0.01));
+      await finger.up();
+      await settle(tester);
+      // The map is the user's now, whatever the readout says.
+      final center = cellsOf(tester).view.center;
+      await fixAt(tester, accuracyM: 6);
+      expect(cellsOf(tester).view.center, center);
+
+      await fixAt(tester, accuracyM: 60);
+      await tester.tap(find.byTooltip(strings.recenter));
+      await settle(tester);
+      expect(marksOf(tester).boat, offsetMoreOrLessEquals(low));
+      // It stays when the position goes, though the words change.
+      final last = cellsOf(tester).view.center;
+      location.add(const NoFix(NoFixReason.locationOff));
+      await settle(tester);
+      expect(cellsOf(tester).view.center, last);
     });
 
     testWidgets('a swipe in from the left edge opens the menu', (tester) async {

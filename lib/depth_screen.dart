@@ -395,7 +395,7 @@ class _DepthScreenState extends State<DepthScreen> {
       moving: _moving,
       awaitsBoat: _awaitsBoat,
       // Without a usable level, the map says so itself.
-      readout: reading.text == noLevel ? null : MapReadout(reading),
+      reading: reading.text == noLevel ? null : reading,
     );
   }
 

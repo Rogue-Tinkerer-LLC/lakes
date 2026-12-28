@@ -15,6 +15,7 @@ import 'map_floor.dart';
 import 'map_image.dart';
 import 'map_legend.dart';
 import 'map_painter.dart';
+import 'map_readout.dart';
 import 'map_view.dart';
 import 'strings.dart' as strings;
 
@@ -42,7 +43,7 @@ class DepthMap extends StatefulWidget {
     required this.heading,
     this.moving = false,
     this.awaitsBoat = false,
-    this.readout,
+    this.reading,
   });
 
   final Lake lake;
@@ -66,9 +67,9 @@ class DepthMap extends StatefulWidget {
   /// then.
   final bool awaitsBoat;
 
-  /// Goes over the top left corner. The depth of a tapped place stays clear of
-  /// it.
-  final Widget? readout;
+  /// Goes over the top left corner. The boat and the depth of a tapped place
+  /// stay clear of it.
+  final Reading? reading;
 
   @override
   State<DepthMap> createState() => _DepthMapState();
@@ -103,6 +104,9 @@ class _DepthMapState extends State<DepthMap>
 
   /// The frame that the view would have now.
   late MapFrame _wanted;
+
+  /// How far below the middle the boat is kept, out from under the readout.
+  double _shift = 0;
 
   /// Runs after a picture is asked for under a finger, and after a drag. Until
   /// it ends there are no more, other than for the edges.
@@ -175,8 +179,14 @@ class _DepthMapState extends State<DepthMap>
     _setEdges(const []);
   }
 
-  MapView _viewIn(Size size) =>
+  /// The view before [_shift], which is not for a map that the user moved.
+  MapView _placeIn(Size size) =>
       (_view ?? MapView.whole(_floor)).within(_floor, size);
+
+  bool get _followsBoat => _following && _view != null;
+
+  MapView _viewIn(Size size) =>
+      _followsBoat ? _placeIn(size).panned(Offset(0, _shift)) : _placeIn(size);
 
   void _onScaleStart(ScaleStartDetails details, Size size) {
     _snap.stop();
@@ -499,10 +509,37 @@ class _DepthMapState extends State<DepthMap>
     );
   }
 
+  /// Moves a followed boat down when the readout would be over it. Gives the
+  /// readout's text size, as large as leaves room for the boat and its speed.
+  double _makeRoom(BuildContext context, Size size) {
+    final (boat, reading) = (_boat, widget.reading);
+    // Without a boat, the map stays where it is.
+    if (boat == null || reading == null) return MapReadout.maxScale;
+    for (final scale in MapReadout.scales) {
+      final readout =
+          _LabelsLayout.readoutAt &
+          MapReadout.sizeIn(
+            context,
+            reading,
+            _LabelsLayout.readoutWidth(size.width),
+            scale,
+          );
+      if (readout.bottom + 2 * MarksPainter.reach + 32 > size.height) continue;
+      final at = _placeIn(size).toScreen(boat, size);
+      final near = readout.inflate(MarksPainter.reach);
+      _shift = near.contains(at) ? near.bottom - at.dy : 0;
+      return scale;
+    }
+    // A map this short, as on a phone on its side, has no such room.
+    _shift = 0;
+    return MapReadout.maxScale;
+  }
+
   Widget _map(BuildContext context, Size size, double levelFt) {
     if (size.isEmpty || (widget.awaitsBoat && _view == null)) {
       return _labels();
     }
+    final readoutScale = _makeRoom(context, size);
     final view = _viewIn(size);
     _keepPainted(view, size, levelFt, MapColors.of(context));
 
@@ -644,19 +681,30 @@ class _DepthMapState extends State<DepthMap>
                 onPressed: _recenter,
               ),
             ),
-          _labels(tappedDepth: tappedDepth, tappedAt: tappedAt),
+          _labels(
+            tappedDepth: tappedDepth,
+            tappedAt: tappedAt,
+            readoutScale: readoutScale,
+          ),
         ],
       ),
     );
   }
 
   /// What is written over the map, and never one over the other.
-  Widget _labels({String? tappedDepth, Offset? tappedAt}) => IgnorePointer(
+  Widget _labels({
+    String? tappedDepth,
+    Offset? tappedAt,
+    double readoutScale = MapReadout.maxScale,
+  }) => IgnorePointer(
     child: CustomMultiChildLayout(
       delegate: _LabelsLayout(tappedDepth == null ? null : tappedAt),
       children: [
-        if (widget.readout case final readout?)
-          LayoutId(id: _Label.readout, child: readout),
+        if (widget.reading case final reading?)
+          LayoutId(
+            id: _Label.readout,
+            child: MapReadout(reading, scale: readoutScale),
+          ),
         if (tappedDepth != null)
           LayoutId(
             id: _Label.tapped,
@@ -712,29 +760,6 @@ class _MapGestures extends ScaleGestureRecognizer {
   }
 }
 
-/// A solid backing, so that what is on it reads over any shade.
-class MapPlate extends StatelessWidget {
-  const MapPlate({super.key, required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.surface,
-        border: Border.all(color: colors.onSurface),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-        child: child,
-      ),
-    );
-  }
-}
-
 enum _Label { readout, tapped }
 
 /// Puts the readout in the upper left corner. The depth of the tapped [point]
@@ -744,6 +769,10 @@ class _LabelsLayout extends MultiChildLayoutDelegate {
   _LabelsLayout(this.point);
 
   static const _inset = 8.0;
+  static const readoutAt = Offset(_inset, _inset);
+
+  static double readoutWidth(double width) => max(0, width - 2 * _inset);
+
   static const _gap = 12.0;
 
   final Offset? point;
@@ -752,11 +781,10 @@ class _LabelsLayout extends MultiChildLayoutDelegate {
   void performLayout(Size size) {
     var readout = Rect.zero;
     if (hasChild(_Label.readout)) {
-      const at = Offset(_inset, _inset);
       // On a very short map the end of it is cut, which is never the depth.
-      final room = BoxConstraints(maxWidth: max(0, size.width - 2 * _inset));
-      readout = at & layoutChild(_Label.readout, room);
-      positionChild(_Label.readout, at);
+      final room = BoxConstraints(maxWidth: readoutWidth(size.width));
+      readout = readoutAt & layoutChild(_Label.readout, room);
+      positionChild(_Label.readout, readoutAt);
     }
     final point = this.point;
     if (point == null) return;
@@ -920,13 +948,13 @@ class MarksPainter extends CustomPainter {
   final double headingOffsetDeg;
   final Offset? tapped;
 
-  /// Shown below the boat.
+  /// Shown below the boat, clear of the arrowhead.
   final String? speed;
   final TextStyle style;
   final TextScaler textScaler;
 
-  /// Clear of the arrowhead, wherever it points.
-  static const _speedGap = 20.0;
+  /// How far the arrowhead goes from the boat with its edge, wherever it points.
+  static const reach = 20.0;
 
   /// The corners of the arrowhead, its tip first. Null without a heading.
   List<Offset>? get arrow {
@@ -985,7 +1013,7 @@ class MarksPainter extends CustomPainter {
           textScaler: textScaler,
         )..layout();
         text
-          ..paint(canvas, boat + Offset(-text.width / 2, _speedGap))
+          ..paint(canvas, boat + Offset(-text.width / 2, reach))
           ..dispose();
       }
     }

@@ -34,14 +34,16 @@ class InfoButton extends StatelessWidget {
 
 /// The width [text] needs in [style] to stay on one line.
 double textWidth(BuildContext context, String text, TextStyle? style) =>
-    _measure(context, text, style).width;
+    textSize(context, text, style).width;
 
-/// The size of [text] in [style], wrapped to [maxWidth].
-Size _measure(
+/// The size of [text] in [style], wrapped to [maxWidth]. The user's text size
+/// counts up to [maxScale].
+Size textSize(
   BuildContext context,
   String text,
   TextStyle? style, {
   double maxWidth = double.infinity,
+  double maxScale = double.infinity,
 }) {
   final painter = TextPainter(
     text: TextSpan(
@@ -55,7 +57,8 @@ Size _measure(
           ),
     ),
     textDirection: Directionality.of(context),
-    textScaler: MediaQuery.textScalerOf(context),
+    textScaler: MediaQuery.textScalerOf(context)
+        .clamp(maxScaleFactor: maxScale),
   )..layout(maxWidth: maxWidth);
   final size = painter.size;
   painter.dispose();
@@ -81,10 +84,10 @@ double stackedRowHeight(
 }) =>
     max(
       kMinInteractiveDimension,
-      _measure(context, label, _labelStyle).height,
+      textSize(context, label, _labelStyle).height,
     ) +
     _stackedSpacing +
-    _measure(context, value, valueStyle, maxWidth: width).height +
+    textSize(context, value, valueStyle, maxWidth: width).height +
     _stackedGap;
 
 const _stackedSpacing = 4.0;
