@@ -213,6 +213,23 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(tester.getSize(find.byType(LegalText)).height, greaterThan(100));
+        // The title, from the file itself, so that new wording needs no new
+        // test.
+        final title = File(termsAsset).readAsLinesSync().first.substring(2);
+        await tester.scrollUntilVisible(
+          find.text(title),
+          100,
+          scrollable: find
+              .descendant(
+                of: find.byType(LegalText),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        await tester.pump();
+        // Overlap, not a tap: large text can make it taller than the view.
+        final view = tester.getRect(find.byType(LegalText));
+        expect(tester.getRect(find.text(title)).overlaps(view), isTrue);
         await tester.tap(find.text('I agree'));
         await tester.pump();
         expect(find.byType(Placeholder), findsOneWidget);
