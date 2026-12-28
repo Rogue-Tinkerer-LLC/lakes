@@ -558,16 +558,27 @@ void main() {
       await settle(tester);
       expect(cellsOf(tester).picture!.frame.levelFt, 4865);
       expect(find.text('10 ft'), findsNWidgets(2));
-
-      // What is typed counts at once when the panel closes.
-      await tester.enterText(field, '4870');
-      await tester.tap(button);
-      await settle(tester);
-      expect(field, findsNothing);
-      expect(tester.testTextInput.isVisible, isFalse);
-      expect(cellsOf(tester).picture!.frame.levelFt, 4870);
-      expect(find.text('15 ft'), findsOneWidget);
     });
+
+    for (final MapEntry(key: way, value: close) in ways.entries) {
+      testWidgets('a level typed in it counts at once on closing by $way', (
+        tester,
+      ) async {
+        await show(tester);
+        await fixAt(tester);
+        await openPanel(tester);
+        await tester.enterText(field, '4870');
+        await tester.pump();
+        expect(find.text('5 ft'), findsNWidgets(2));
+        await close(tester);
+        await slide(tester);
+        await settle(tester);
+        expect(field, findsNothing);
+        expect(tester.testTextInput.isVisible, isFalse);
+        expect(cellsOf(tester).picture!.frame.levelFt, 4870);
+        expect(find.text('15 ft'), findsOneWidget);
+      });
+    }
 
     for (final MapEntry(key: way, value: close) in ways.entries) {
       for (final (size, scale) in const [

@@ -1187,7 +1187,7 @@ void main() {
       await fixAt(tester, 0);
       expectOnlyTheRow(tester, '4861.7');
       expect(depth('21 ft'), findsOneWidget);
-      final before = tester.getTopLeft(find.text(strings.caution));
+      final before = tester.getRect(row('Water level'));
 
       final newer = SavedLevel(4862.7, LevelSource.usgs, now);
       await answer(tester, newer);
@@ -1195,7 +1195,7 @@ void main() {
       expectOnlyTheRow(tester, '4862.7');
       expect(depth('22 ft'), findsOneWidget);
       expect(storedGauge, [newer]);
-      expect(tester.getTopLeft(find.text(strings.caution)), before);
+      expect(tester.getRect(row('Water level')), before);
     });
 
     testWidgets('a failure moves the rows by its line alone', (tester) async {
