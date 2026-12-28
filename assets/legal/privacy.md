@@ -1,6 +1,6 @@
 # Lake Pueblo (Depth Finder): Privacy Policy
 
-2026-12-27
+2026-12-28
 
 ## The short version
 

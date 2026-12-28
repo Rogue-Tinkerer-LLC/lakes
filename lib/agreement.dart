@@ -9,7 +9,7 @@ import 'strings.dart' as strings;
 
 /// The date at the top of the bundled terms. A new date asks everyone to agree
 /// again, so change it only when the terms change in substance.
-const termsVersion = '2026-12-27';
+const termsVersion = '2026-12-28';
 
 const _key = 'terms_agreement';
 
