@@ -416,7 +416,23 @@ class _DepthScreenState extends State<DepthScreen> {
       return const [_Message(strings.levelTooLow)];
     }
     final depth = depthOver(floorFt, level?.feet);
-    if (depth == null) return const [_Message(strings.needsLevel)];
+    if (depth == null) {
+      // Read out together, so that the wait comes with its reason.
+      return [
+        MergeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const _Message(strings.awaitingCalibration),
+              Text(switch (_estimator.timeLeft) {
+                null => strings.gpsNotStarted,
+                final left => strings.gpsNotReady(formatTimeLeft(left)),
+              }, style: _smallStyle),
+            ],
+          ),
+        ),
+      ];
+    }
     if (depth is NoReading) return const [_Message(strings.noReading)];
     final nearby = widget.lake.floor.floorRangeFt(
       fix.lat,

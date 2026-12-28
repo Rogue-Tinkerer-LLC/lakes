@@ -68,7 +68,7 @@ String poorAccuracy(int feet) =>
     'GPS is too rough here to give a depth. It is only accurate to $feet ft.';
 const levelTooLow =
     'No depth: the level in use looks too low. Check the water level.';
-const needsLevel = 'Set the water level below to show the depth.';
+const awaitingCalibration = 'Awaiting calibration.';
 const noReading =
     'The survey does not cover this spot, so there is no depth here.';
 const dryOrVeryShallow = 'Dry or very shallow';
@@ -91,7 +91,8 @@ const levelLabel = 'Water level';
 const levelInfo =
     "Type today's water level, or use the $setAtEdge button. It is used "
     'for 7 days. Leave it blank to use the rough GPS level, shown in fainter '
-    'text. That takes about a minute in water at least 10 ft deep.';
+    'text. That takes 1 minute over water at least 10 ft deep. Until then the '
+    'app shows "Awaiting calibration" instead of a depth.';
 const noGpsLevel = 'No GPS level';
 const ft = 'ft';
 const clearLevel = 'Clear the water level';
@@ -140,9 +141,9 @@ const helpType =
     'as you type. A typing mistake or an old level makes every depth wrong.';
 const helpNoLevelTitle = 'If you do not set a level';
 const helpNoLevel =
-    'Leave the level blank and the app uses the rough GPS level. That takes '
-    'about a minute in water at least 10 ft deep. A level you set is used for 7 '
-    'days. After that, please set it again.';
+    'Leave the level blank and the app uses the rough GPS level. That takes 1 '
+    'minute over water at least 10 ft deep. Until then the app shows "Awaiting '
+    'calibration" instead of a depth. A level you set is used for 7 days. After that, please set it again.';
 const helpReadingsTitle = 'What the readings mean';
 const helpDepthTitle = 'Depth';
 const helpDepth =
@@ -185,5 +186,7 @@ const gpsLevelLabel = 'GPS level';
 const gpsLevelInfo =
     'The water level worked out from GPS height. The result is rough, because '
     'GPS height can be off by tens of feet. Compare it with the published '
-    'level.';
+    'level. An empty water level field uses it after 1 minute over water at '
+    'least 10 ft deep. Until then the app shows "Awaiting calibration" '
+    'instead of a depth.';
 const noGpsEstimate = 'None yet';

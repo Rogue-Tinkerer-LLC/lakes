@@ -233,10 +233,7 @@ void main() {
     await show(tester);
     await fixAt(tester, 0);
 
-    expect(
-      find.text('Set the water level below to show the depth.'),
-      findsOneWidget,
-    );
+    expect(find.text('Awaiting calibration.'), findsOneWidget);
     expect(find.text('No level in use'), findsOneWidget);
   });
 
@@ -281,7 +278,8 @@ void main() {
     expect(find.text('Set 9 days ago, too old to use'), findsOneWidget);
     expect(find.text('4861.7'), findsNothing);
     expect(stored, isEmpty);
-    expect(find.text(strings.needsLevel), findsOneWidget);
+    expect(find.text('Awaiting calibration.'), findsOneWidget);
+    expect(find.text(strings.gpsNotStarted), findsOneWidget);
   });
 
   /// Sits on the lake for [seconds], long enough at 60 for a GPS level.
@@ -625,6 +623,70 @@ void main() {
     });
   });
 
+  group('with no level', () {
+    const waiting = 'GPS lock requires 1 minute over open water.';
+    const scanning = 'Scanning for GPS. ETA 40 seconds.';
+
+    final awaiting = find.text('Awaiting calibration.');
+
+    void expectAwaiting(String line) {
+      expect(awaiting, findsOneWidget);
+      expect(find.byType(FittedBox), findsNothing);
+      expect(find.text(line), findsOneWidget);
+      expect(row(strings.shallowestLabel), findsNothing);
+    }
+
+    void expectDepth(String text) {
+      expect(depth(text), findsOneWidget);
+      expect(awaiting, findsNothing);
+      expect(find.text(waiting), findsNothing);
+      expect(find.textContaining('Scanning for GPS'), findsNothing);
+    }
+
+    testWidgets('waits out the GPS minute', (tester) async {
+      await show(tester);
+      await fixAt(tester, 0);
+      expectAwaiting(waiting);
+
+      await sitOnTheLake(tester, seconds: 25);
+      expectAwaiting(scanning);
+
+      await sitOnTheLake(tester);
+      expectDepth('21 ft');
+    });
+
+    testWidgets('gives way to an entered level', (tester) async {
+      await show(tester);
+      await fixAt(tester, 0);
+      await tester.enterText(levelField, '4870');
+      await tester.pump(typingPause);
+
+      expectDepth('30 ft');
+    });
+
+    testWidgets("gives way to a level at the water's edge", (tester) async {
+      await show(tester);
+      await fixAt(tester, 2);
+      expectAwaiting(waiting);
+      await tapText(tester, "Set at water's edge");
+      await tester.pump();
+
+      expectDepth('Dry or very shallow');
+    });
+
+    testWidgets('reads out the wait with its reason', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await show(tester);
+      await fixAt(tester, 0);
+
+      expect(
+        tester.getSemantics(awaiting),
+        isSemantics(label: 'Awaiting calibration.\n$waiting'),
+      );
+      semantics.dispose();
+    });
+  });
+
   testWidgets('has no button that saves the GPS level', (tester) async {
     await show(tester);
     await sitOnTheLake(tester);
@@ -739,6 +801,8 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await show(tester);
       compass.add(45);
+      await fixAt(tester, 0);
+      expect(tester.takeException(), isNull);
       await sitOnTheLake(tester);
       await fixAt(
         tester,

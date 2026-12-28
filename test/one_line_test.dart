@@ -171,6 +171,18 @@ void main() {
     await show(tester, null);
     expectOneLineEach(tester);
 
+    // Too little water under this spot for the fix to count.
+    await fix(tester, speedMps: 0, col: 1);
+    expect(
+      find.text('GPS lock requires 1 minute over open water.'),
+      findsOneWidget,
+    );
+    expectOneLineEach(tester);
+
+    await fix(tester, speedMps: 0);
+    expect(find.text('Scanning for GPS. ETA 60 seconds.'), findsOneWidget);
+    expectOneLineEach(tester);
+
     for (var second = 0; second <= 60; second++) {
       now = noon.add(Duration(seconds: second));
       await fix(tester, speedMps: 0);
