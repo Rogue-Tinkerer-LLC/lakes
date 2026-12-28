@@ -1,0 +1,525 @@
+import 'dart:async';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:sonar/agreement.dart';
+import 'package:sonar/compass.dart';
+import 'package:sonar/depth_map.dart';
+import 'package:sonar/depth_screen.dart';
+import 'package:sonar/format.dart';
+import 'package:sonar/lake.dart';
+import 'package:sonar/level.dart';
+import 'package:sonar/location.dart';
+import 'package:sonar/map_colors.dart';
+import 'package:sonar/map_legend.dart';
+import 'package:sonar/map_page.dart';
+import 'package:sonar/map_view.dart';
+import 'package:sonar/strings.dart' as strings;
+import 'package:sonar/theme.dart';
+
+import 'fixtures.dart';
+
+void main() {
+  setUpAll(loadRoboto);
+
+  // It gets 1 ft deeper every 10 columns, from dry ground west of column 100,
+  // and has no readings east of column 280.
+  late Lake lake;
+  late StreamController<LocationUpdate> location;
+  late StreamController<double> compass;
+  late DateTime now;
+  final typed = SavedLevel(4860, LevelSource.typed, noon);
+
+  setUp(() {
+    // A new one each time, since what is built from it belongs to one test.
+    lake = lakeOf([
+      for (var row = 0; row < 400; row++)
+        [for (var col = 0; col < 300; col++) col >= 280 ? null : 1700 - col],
+    ]);
+    location = StreamController();
+    compass = StreamController.broadcast();
+    now = noon;
+  });
+
+  Widget screen({MapPlacement map = MapPlacement.both, bool level = true}) =>
+      DepthScreen(
+        lake: lake,
+        location: location.stream,
+        compass: compass.stream,
+        savedLevel: level ? typed : null,
+        onLevelChanged: (_) {},
+        savedGaugeLevel: null,
+        fetchGaugeLevel: () async => null,
+        onGaugeLevelChanged: (_) {},
+        now: () => now,
+        map: map,
+      );
+
+  /// Lets the pictures of the cells come, which takes real time.
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 6; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  Future<void> show(
+    WidgetTester tester, {
+    MapPlacement map = MapPlacement.both,
+    bool level = true,
+    Size size = const Size(360, 800),
+    ThemeData? theme,
+    double scale = 1,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(top: 32, bottom: 24);
+    tester.view.viewPadding = const FakeViewPadding(top: 32, bottom: 24);
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = scale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme ?? darkTheme,
+        home: RepaintBoundary(
+          child: screen(map: map, level: level),
+        ),
+      ),
+    );
+    await settle(tester);
+  }
+
+  /// Puts the boat in the middle of a cell.
+  Future<void> fixAt(
+    WidgetTester tester, {
+    double row = 200,
+    double col = 150,
+    double accuracyM = 30,
+  }) async {
+    location.add(
+      GotFix(
+        Fix(
+          time: now,
+          lat: latOf(row),
+          lon: lonOf(col),
+          accuracyM: accuracyM,
+          speedMps: 0,
+        ),
+      ),
+    );
+    await settle(tester);
+  }
+
+  Future<void> openPage(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.widgetWithText(ListTile, 'Map'));
+    await settle(tester);
+  }
+
+  final cells = find.byWidgetPredicate(
+    (widget) => widget is CustomPaint && widget.painter is CellsPainter,
+  );
+  CellsPainter cellsOf(WidgetTester tester) =>
+      tester.widget<CustomPaint>(cells).painter! as CellsPainter;
+  MarksPainter marksOf(WidgetTester tester) => tester
+      .widgetList<CustomPaint>(find.byType(CustomPaint))
+      .map((paint) => paint.painter)
+      .whereType<MarksPainter>()
+      .single;
+
+  /// Where a cell is on the screen.
+  Offset onScreen(WidgetTester tester, double row, double col) {
+    final rect = tester.getRect(cells);
+    return rect.topLeft +
+        cellsOf(tester).view
+            .toScreen((row: row + 0.5, col: col + 0.5), rect.size);
+  }
+
+  Future<void> pinch(WidgetTester tester, double times) async {
+    final center = tester.getCenter(cells);
+    const from = Offset(40, 0);
+    final left = await tester.startGesture(center - from);
+    final right = await tester.startGesture(center + from);
+    await left.moveTo(center - from * times);
+    await right.moveTo(center + from * times);
+    await tester.pump();
+    await left.up();
+    await right.up();
+    await settle(tester);
+  }
+
+  Future<Color Function(Offset)> pixels(WidgetTester tester) async {
+    final boundary = tester.renderObject<RenderRepaintBoundary>(
+      find.byType(RepaintBoundary).first,
+    );
+    final image = await tester.runAsync(() => boundary.toImage());
+    final bytes = (await tester.runAsync(
+      () => image!.toByteData(format: ui.ImageByteFormat.rawRgba),
+    ))!;
+    return (at) {
+      final i = (at.dy.floor() * image!.width + at.dx.floor()) * 4;
+      return Color.fromARGB(
+        255,
+        bytes.getUint8(i),
+        bytes.getUint8(i + 1),
+        bytes.getUint8(i + 2),
+      );
+    };
+  }
+
+  for (final (name, theme, colors) in [
+    ('light', lightTheme, MapColors.light),
+    ('dark', darkTheme, MapColors.dark),
+  ]) {
+    testWidgets('shallow is lighter than deep in the $name theme', (
+      tester,
+    ) async {
+      await show(tester, theme: theme, map: MapPlacement.main);
+      await fixAt(tester, col: 175, accuracyM: 1);
+      final pixel = await pixels(tester);
+      double brightness(double col) =>
+          pixel(onScreen(tester, 190, col)).computeLuminance();
+
+      // Between 4 and 16 ft, one after another.
+      expect(brightness(145), greaterThan(brightness(180)));
+      expect(brightness(180), greaterThan(brightness(210)));
+      expect(brightness(210), greaterThan(brightness(250)));
+      expect(pixel(onScreen(tester, 190, 90)), colors.ground);
+      expect(pixel(tester.getCenter(cells)), MapColors.mark);
+      expect(marksOf(tester).boat, tester.getSize(cells).center(Offset.zero));
+    });
+  }
+
+  group('the main screen', () {
+    testWidgets('fits the map between the depth and the level at 360 by 800', (
+      tester,
+    ) async {
+      await show(tester);
+      compass.add(225);
+      await fixAt(tester);
+
+      final map = tester.getRect(find.byType(DepthMap));
+      expect(map.left, 0);
+      expect(map.width, 360);
+      expect(tester.getSize(cells).height, greaterThan(150));
+      final shallow = find.textContaining('within a 98\u00A0ft radius');
+      expect(tester.getBottomLeft(shallow).dy, lessThanOrEqualTo(map.top));
+      final age = tester.getRect(find.text('Entered just now'));
+      expect(age.top, greaterThan(map.bottom));
+      final footer = tester.getRect(find.text(strings.caution));
+      expect(age.bottom, lessThanOrEqualTo(footer.top));
+      expect(
+        tester.getRect(find.byType(Compass)).top,
+        greaterThanOrEqualTo(footer.bottom),
+      );
+    });
+
+    testWidgets('keeps the map in place as the depth changes', (tester) async {
+      await show(tester);
+      double top() => tester.getTopLeft(find.byType(DepthMap)).dy;
+      final tops = {top()};
+      await fixAt(tester);
+      tops.add(top());
+      await fixAt(tester, col: 290);
+      tops.add(top());
+      await fixAt(tester, col: 50);
+      tops.add(top());
+      expect(tops, hasLength(1));
+    });
+
+    testWidgets('a tap on the map opens its page', (tester) async {
+      await show(tester);
+      await fixAt(tester);
+      expect(find.byIcon(Icons.open_in_full), findsOneWidget);
+      expect(find.bySemanticsLabel('Open the map'), findsOneWidget);
+
+      await tester.tapAt(tester.getCenter(cells) + const Offset(60, 30));
+      await settle(tester);
+
+      expect(find.byType(MapPage), findsOneWidget);
+      expect(find.byIcon(Icons.open_in_full), findsNothing);
+    });
+
+    testWidgets('a drag on the map scrolls the screen, not the map', (
+      tester,
+    ) async {
+      await show(tester);
+      await fixAt(tester);
+      final top = tester.getTopLeft(find.byType(DepthMap)).dy;
+      final center = cellsOf(tester).view.center;
+
+      await tester.drag(find.byType(DepthMap), const Offset(30, -60));
+      await settle(tester);
+
+      expect(tester.getTopLeft(find.byType(DepthMap)).dy, lessThan(top));
+      expect(cellsOf(tester).view.center, center);
+      expect(find.byType(MapPage), findsNothing);
+    });
+
+    testWidgets('alone, has a map that moves and no page', (tester) async {
+      await show(tester, map: MapPlacement.main);
+      await fixAt(tester);
+      final top = tester.getTopLeft(find.byType(DepthMap)).dy;
+      final center = cellsOf(tester).view.center;
+
+      await tester.drag(find.byType(DepthMap), const Offset(0, -60));
+      await settle(tester);
+
+      expect(tester.getTopLeft(find.byType(DepthMap)).dy, top);
+      expect(cellsOf(tester).view.center.row, greaterThan(center.row));
+      await tester.tap(find.byTooltip('Open navigation menu'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(ListTile, 'Map'), findsNothing);
+    });
+
+    testWidgets('has no map when that is only on its page', (tester) async {
+      await show(tester, map: MapPlacement.page);
+      expect(find.byType(DepthMap), findsNothing);
+      await openPage(tester);
+      expect(find.byType(DepthMap), findsOneWidget);
+    });
+  });
+
+  group('the page', () {
+    testWidgets('has the depth, a legend, a scale bar, and the caution', (
+      tester,
+    ) async {
+      await show(tester);
+      await openPage(tester);
+      expect(find.text('Waiting for GPS.'), findsOneWidget);
+
+      await fixAt(tester);
+
+      expect(find.text('5 ft'), findsOneWidget);
+      expect(find.text('Shallow: 4 ft within a 98 ft radius'), findsOneWidget);
+      expect(find.text('Under 3 ft'), findsOneWidget);
+      expect(find.text('500 ft'), findsOneWidget);
+      expect(
+        tester.getSize(find.byKey(const ValueKey('scale bar'))).width,
+        closeTo(500 / cellFt * 2, 0.01),
+      );
+      expect(find.text(strings.caution), findsOneWidget);
+      expect(tester.widget<MapLegend>(find.byType(MapLegend)).bands!.fromFt, 0);
+    });
+
+    testWidgets('follows the boat until dragged, and again when asked', (
+      tester,
+    ) async {
+      await show(tester);
+      await openPage(tester);
+      await fixAt(tester);
+      final middle = tester.getSize(cells).center(Offset.zero);
+      expect(marksOf(tester).boat, middle);
+      expect(find.byTooltip(strings.recenter), findsNothing);
+
+      await tester.drag(cells, const Offset(50, 0));
+      await settle(tester);
+      final away = marksOf(tester).boat!;
+      expect(away.dx, greaterThan(middle.dx + 25));
+
+      await fixAt(tester, row: 210);
+      expect(marksOf(tester).boat!.dy, closeTo(away.dy + 20, 0.01));
+
+      await tester.tap(find.byTooltip(strings.recenter));
+      await settle(tester);
+      expect(marksOf(tester).boat, offsetMoreOrLessEquals(middle));
+      await fixAt(tester, row: 205);
+      expect(marksOf(tester).boat, offsetMoreOrLessEquals(middle));
+      expect(find.byTooltip(strings.recenter), findsNothing);
+    });
+
+    testWidgets('a pinch goes to the next levels, and still follows', (
+      tester,
+    ) async {
+      await show(tester);
+      await openPage(tester);
+      await fixAt(tester);
+      expect(cellsOf(tester).view.zoom, 1);
+
+      await pinch(tester, 2);
+      expect(cellsOf(tester).view.zoom, 2);
+      expect(cellsOf(tester).frame!.zoom, 2);
+      await pinch(tester, 1.2);
+      expect(cellsOf(tester).view.zoom, 2);
+      await pinch(tester, 0.25);
+      expect(cellsOf(tester).view.zoom, 0);
+      expect(find.byTooltip(strings.recenter), findsNothing);
+      await pinch(tester, 0.2);
+      expect(cellsOf(tester).view.zoom, -2);
+      expect(cellsOf(tester).frame!.zoom, -2);
+    });
+
+    testWidgets('a tap gives the depth the app would show there', (
+      tester,
+    ) async {
+      await show(tester);
+      await openPage(tester);
+      await fixAt(tester, col: 180);
+      for (final col in [115.0, 124.0, 220.0]) {
+        await tester.tapAt(onScreen(tester, 220, col));
+        await tester.pump();
+        final depth = depthOver(
+          lake.floor.floorFt(latOf(220), lonOf(col)),
+          4860,
+        )!;
+        expect(
+          find.text(describeDepth(depth, dry: strings.dry)),
+          findsOneWidget,
+          reason: '$col',
+        );
+        expect(
+          marksOf(tester).tapped! + tester.getTopLeft(cells),
+          offsetMoreOrLessEquals(onScreen(tester, 220, col)),
+        );
+      }
+      await tester.tapAt(onScreen(tester, 220, 105));
+      await tester.pump();
+      expect(find.text('Under 1 ft'), findsOneWidget);
+    });
+
+    testWidgets('a tap says dry, and nothing off the survey', (tester) async {
+      await show(tester);
+      await openPage(tester);
+      await fixAt(tester, col: 100);
+      await tester.tapAt(onScreen(tester, 220, 50));
+      await tester.pump();
+      expect(find.text('Dry'), findsOneWidget);
+      expect(marksOf(tester).tapped, isNotNull);
+
+      await fixAt(tester, col: 240);
+      await tester.tapAt(onScreen(tester, 220, 290));
+      await tester.pump();
+      expect(find.text('Dry'), findsNothing);
+      expect(marksOf(tester).tapped, isNull);
+    });
+
+    testWidgets(
+      'draws the accuracy to scale, and the heading from true north',
+      (tester) async {
+        await show(tester);
+        await openPage(tester);
+        await fixAt(tester, accuracyM: 20);
+        final marks = marksOf(tester);
+        expect(marks.accuracyPx, closeTo(20 * feetPerMetre / cellFt * 2, 1e-6));
+        expect(marks.headingEnd, isNull);
+
+        // True east.
+        compass.add(90 - 7.24);
+        await tester.pump();
+        expect(
+          marksOf(tester).headingEnd! - marksOf(tester).boat!,
+          offsetMoreOrLessEquals(const Offset(MarksPainter.headingLength, 0)),
+        );
+      },
+    );
+
+    testWidgets('asks for a level in place of the map', (tester) async {
+      await show(tester, level: false);
+      await fixAt(tester);
+      expect(cells, findsNothing);
+      expect(find.text(strings.enterLevel), findsNWidgets(2));
+      await openPage(tester);
+      expect(cells, findsNothing);
+      expect(find.text(strings.enterLevel), findsOneWidget);
+    });
+
+    testWidgets('shows the whole lake until there is a boat on it', (
+      tester,
+    ) async {
+      await show(tester);
+      await openPage(tester);
+      expect(cellsOf(tester).view.zoom, MapView.minZoom);
+      expect(cellsOf(tester).image, isNotNull);
+      expect(marksOf(tester).boat, isNull);
+
+      await fixAt(tester, col: 5000);
+      expect(cellsOf(tester).view.zoom, MapView.minZoom);
+      expect(marksOf(tester).boat, isNull);
+
+      await fixAt(tester);
+      expect(cellsOf(tester).view.zoom, MapView.defaultZoom);
+      expect(marksOf(tester).boat, isNotNull);
+
+      // The view stays when the position goes.
+      final center = cellsOf(tester).view.center;
+      location.add(const NoFix(NoFixReason.locationOff));
+      await settle(tester);
+      expect(marksOf(tester).boat, isNull);
+      expect(cellsOf(tester).view.center, center);
+    });
+  });
+
+  testWidgets('no new picture for a tick or a turn', (tester) async {
+    await show(tester);
+    await fixAt(tester);
+    final image = cellsOf(tester).image;
+    compass.add(100);
+    now = now.add(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
+    expect(cellsOf(tester).image, same(image));
+  });
+
+  testWidgets('nothing of the map runs before the terms are agreed to', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(home: TermsGate(agreement: null, start: screen)),
+    );
+    await tester.pump();
+    expect(find.byType(DepthMap, skipOffstage: false), findsNothing);
+    expect(location.hasListener, isFalse);
+  });
+
+  group('the legend', () {
+    test('leaves out numbers that would run together', () {
+      expect(LegendPainter.labeledEdges(6, 40, 30), [0, 1, 2, 3, 4, 5, 6]);
+      expect(LegendPainter.labeledEdges(6, 40, 40), [0, 2, 4, 6]);
+      expect(LegendPainter.labeledEdges(7, 20, 50), [0, 3, 6]);
+    });
+  });
+
+  for (final width in [320.0, 360.0, 412.0]) {
+    for (final scale in [1.0, 1.3, 1.6, 2.0]) {
+      testWidgets('nothing is cut at width $width and scale $scale', (
+        tester,
+      ) async {
+        void check(String where) {
+          expect(tester.takeException(), isNull, reason: where);
+          for (final element in find.byType(RichText).evaluate()) {
+            final text = element.renderObject! as RenderParagraph;
+            expect(
+              text.didExceedMaxLines ||
+                  text.getMinIntrinsicWidth(double.infinity) >
+                      text.size.width + 0.5,
+              isFalse,
+              reason: '$where: ${text.text.toPlainText()}',
+            );
+          }
+        }
+
+        await show(tester, size: Size(width, 740), scale: scale);
+        check('main, no boat');
+        final title = tester.getRect(find.text(strings.mainTitle));
+        expect(title.right, lessThanOrEqualTo(width));
+        await fixAt(tester);
+        check('main');
+        expect(tester.getSize(cells).height, greaterThan(100));
+
+        await openPage(tester);
+        check('page');
+        final readout = tester.getRect(
+          find.ancestor(of: find.text('5 ft'), matching: find.byType(MapPlate)),
+        );
+        expect(readout.right, lessThanOrEqualTo(width));
+        expect(readout.contains(tester.getCenter(cells)), isFalse);
+      });
+    }
+  }
+}

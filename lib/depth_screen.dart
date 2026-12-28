@@ -335,11 +335,12 @@ class _DepthScreenState extends State<DepthScreen> {
     _useLevel(SavedLevel(feet, LevelSource.typed, widget.now()));
   }
 
-  Widget _depthMap() => DepthMap(
+  Widget _depthMap({VoidCallback? onOpen}) => DepthMap(
     lake: widget.lake,
     fix: _fix,
     levelFt: _level?.feet,
     heading: _heading,
+    onOpen: onOpen,
   );
 
   /// The page is not under this screen, so it does not rebuild with it.
@@ -347,6 +348,20 @@ class _DepthScreenState extends State<DepthScreen> {
     listenable: _changes,
     builder: (_, _) => MapPage(map: _depthMap(), reading: _read()),
   );
+
+  /// What is left of the screen after the depth, the water level, the caution,
+  /// and the compass. Goes by the whole screen, so that the keyboard does not
+  /// change it.
+  double _mapHeight(BuildContext context) {
+    final screen = MediaQuery.sizeOf(context).height;
+    final text = MediaQuery.textScalerOf(context);
+    final room =
+        screen -
+        MediaQuery.viewPaddingOf(context).vertical -
+        text.scale(_besideMap);
+    // The legend, which grows with the text, is part of it.
+    return min(max(room, 120 + text.scale(60)), screen * 0.4);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -364,6 +379,8 @@ class _DepthScreenState extends State<DepthScreen> {
     final pinCompass =
         MediaQuery.sizeOf(context).height >=
         MediaQuery.textScalerOf(context).scale(600);
+    // Not inside the SafeArea, which hides the bars it has made room for.
+    final mapHeight = _mapHeight(context);
     final spoken = _heading.value;
     // The words change with the screen, once a second, and not with the dial.
     final compass = Semantics(
@@ -424,12 +441,28 @@ class _DepthScreenState extends State<DepthScreen> {
                       ),
                     ),
                   ),
+                  if (widget.map != MapPlacement.page)
+                    // From edge to edge.
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: SizedBox(
+                        height: mapHeight,
+                        child: _depthMap(
+                          onOpen: widget.map == MapPlacement.main
+                              ? null
+                              : () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(builder: _mapPage),
+                                ),
+                        ),
+                      ),
+                    ),
                   Padding(
                     padding: _sides,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Divider(height: 24),
+                        if (widget.map == MapPlacement.page)
+                          const Divider(height: 24),
                         LabeledRow(
                           label: strings.levelLabel,
                           info: strings.levelInfo,
@@ -683,6 +716,9 @@ bool _isPoor(Fix fix) => (fix.accuracyM ?? 0) > worstAccuracyM;
 
 /// The longest the Shallow value gets.
 final _widestShallowest = strings.shallowest(strings.underOneFoot, 98);
+
+/// The height of everything but the map that should be in view with it.
+const _besideMap = 540.0;
 
 const _sides = EdgeInsets.symmetric(horizontal: 16);
 const _bigSize = 112.0;
