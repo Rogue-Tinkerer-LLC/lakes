@@ -91,9 +91,8 @@ double? parseFeet(String text, double min, double max) {
   return feet != null && feet >= min && feet <= max ? feet : null;
 }
 
-/// A water level worked out from GPS heights. [spreadFt] is how steady the
-/// readings were, not how accurate the level is.
-typedef LevelEstimate = ({double feet, double spreadFt, int minutes});
+/// A water level worked out from GPS heights.
+typedef LevelEstimate = ({double feet, int minutes});
 
 /// The level depths are computed from. [age] is null for a GPS estimate the
 /// user has not set.

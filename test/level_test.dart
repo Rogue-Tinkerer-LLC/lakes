@@ -8,7 +8,7 @@ Fix fixAt(num row, num col, {double? accuracyM = 1}) =>
 
 void main() {
   group('levelInUse', () {
-    const estimate = (feet: 4863.0, spreadFt: 4.0, minutes: 5);
+    const estimate = (feet: 4863.0, minutes: 5);
     final saved = SavedLevel(4861.7, LevelSource.typed, noon);
 
     test('prefers the saved level and says how old it is', () {
@@ -71,7 +71,7 @@ void main() {
   });
 
   group('looksOverWater', () {
-    const estimate = (feet: 4863.0, spreadFt: 4.0, minutes: 5);
+    const estimate = (feet: 4863.0, minutes: 5);
 
     test('is true only when the ground is over 15 ft below GPS', () {
       expect(looksOverWater(4847.9, estimate), isTrue);

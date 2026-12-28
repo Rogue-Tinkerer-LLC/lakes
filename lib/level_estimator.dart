@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'lake.dart';
 import 'level.dart';
 
@@ -21,10 +19,6 @@ class LevelEstimator {
   /// The least water a fix must find under the phone to count. The survey
   /// covers dry ground too, where the phone would pass for a much higher lake.
   static const minWaterFt = 10.0;
-
-  /// The steadiest to claim. Minutes that agree with each other can
-  /// still share the same GPS error, which the spread between them cannot see.
-  static const minSpreadFt = 4.0;
 
   static const _minute = Duration(minutes: 1);
   static const _memory = Duration(hours: 24);
@@ -77,15 +71,7 @@ class LevelEstimator {
   LevelEstimate? estimate(double phoneAboveWaterFt) {
     if (_minutes.length < minMinutes) return null;
     final phoneFt = _median([for (final m in _minutes) m.meanFt]);
-    final deviation = _median([
-      for (final m in _minutes) (m.meanFt - phoneFt).abs(),
-    ]);
-    return (
-      feet: phoneFt - phoneAboveWaterFt,
-      // 1.4826 scales a median deviation to a standard deviation.
-      spreadFt: max(2 * 1.4826 * deviation, minSpreadFt),
-      minutes: _minutes.length,
-    );
+    return (feet: phoneFt - phoneAboveWaterFt, minutes: _minutes.length);
   }
 }
 

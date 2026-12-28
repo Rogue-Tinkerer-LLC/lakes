@@ -83,7 +83,6 @@ void main() {
       expect(low.feet, closeTo(4864.7, 0.001));
       expect(high.feet, closeTo(4854.7, 0.001));
       expect(high.minutes, 5);
-      expect(high.spreadFt, low.spreadFt);
     });
 
     test('converts each kind of height by its own rule', () {
@@ -119,14 +118,7 @@ void main() {
       );
     });
 
-    test('never claims better than 4 ft', () {
-      final estimator = LevelEstimator(lake);
-      feed(estimator, from: 0, to: 601);
-
-      expect(estimator.estimate(phoneAboveWaterFt)!.spreadFt, 4);
-    });
-
-    test('widens the spread when the minutes disagree', () {
+    test('takes the median when the minutes disagree', () {
       final estimator = LevelEstimator(lake);
       feed(
         estimator,
@@ -136,10 +128,6 @@ void main() {
       );
 
       expect(estimator.estimate(phoneAboveWaterFt)!.feet, closeTo(4860, 0.001));
-      expect(
-        estimator.estimate(phoneAboveWaterFt)!.spreadFt,
-        closeTo(14.826, 0.001),
-      );
     });
 
     group('over land and water', () {
