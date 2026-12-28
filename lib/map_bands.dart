@@ -38,6 +38,7 @@ class DepthBands {
     required this.deepest,
     required this.near,
     required this.view,
+    required this.trimmed,
   });
 
   /// The bands for the depths [near] the middle and in all of the [view], out
@@ -46,6 +47,7 @@ class DepthBands {
     required DepthRange near,
     required DepthRange view,
     required int deepest,
+    bool trimmed = false,
   }) {
     // After the level falls, the last bands' depths can be past the deepest.
     near = (from: min(near.from, deepest), to: min(near.to, deepest));
@@ -90,6 +92,7 @@ class DepthBands {
       deepest: deepest,
       near: near,
       view: view,
+      trimmed: trimmed,
     );
   }
 
@@ -139,6 +142,10 @@ class DepthBands {
   final DepthRange near;
   final DepthRange view;
 
+  /// Whether [near] leaves out the shallowest and the deepest water near the
+  /// middle. The next bands need it to not go back and forth between the two.
+  final bool trimmed;
+
   int get count => starts.length;
 
   /// The band a whole-foot depth is in. An edge belongs to the deeper band, as
@@ -171,12 +178,14 @@ class DepthBands {
     required DepthRange? near,
     required DepthRange view,
     required int deepest,
+    bool trimmed = false,
   }) => DepthBands.covering(
     near: near == null
         ? this.near
         : _hold(this.near, near, max(4, (this.near.to - this.near.from) ~/ 3)),
     view: _hold(this.view, view, 10),
     deepest: deepest,
+    trimmed: trimmed,
   );
 
   static DepthRange _hold(DepthRange was, DepthRange now, int slack) => (
@@ -193,11 +202,12 @@ class DepthBands {
       other.fine == fine &&
       other.deepest == deepest &&
       other.near == near &&
-      other.view == view;
+      other.view == view &&
+      other.trimmed == trimmed;
 
   @override
   int get hashCode =>
-      Object.hash(Object.hashAll(starts), fine, deepest, near, view);
+      Object.hash(Object.hashAll(starts), fine, deepest, near, view, trimmed);
 
   @override
   String toString() => '${starts.join(', ')} to $deepest ft';

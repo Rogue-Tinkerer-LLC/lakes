@@ -379,6 +379,58 @@ void main() {
       expect(bands.starts, containsAllInOrder([0, 6, 10, 20, 30, 40]));
     });
 
+    group('with a bank near the middle', () {
+      /// 200 by 100 cells, 1 px each, of which columns 68 to 132 are near the
+      /// middle: a slope down to a flat floor at 56 ft, below a narrow ledge
+      /// that is [span] feet above the floor.
+      DepthBands paintSpan(int span, [DepthBands? were]) {
+        final row = [
+          for (var col = 0; col < 200; col++)
+            value(
+              col < 72 ? 56.5 - span : max(56.5 - span, min(56.5, col / 2)),
+            ),
+        ];
+        return paintCells(
+          lakeOf([for (var i = 0; i < 100; i++) row]).floor,
+          null,
+          (
+            zoom: 0,
+            left: 0,
+            top: 0,
+            width: 200,
+            height: 100,
+            levelFt: level,
+            colors: MapColors.dark,
+          ),
+          were: were,
+        ).bands!;
+      }
+
+      test('do not flip where its height is about the limit', () {
+        final wide = paintSpan(40);
+        expect(wide.near, (from: 16, to: 56));
+        final settled = paintSpan(41, wide);
+        expect(settled.near.from, greaterThan(30));
+        var bands = settled;
+        for (final span in [40, 41, 38, 42, 34, 41, 40]) {
+          bands = paintSpan(span, bands);
+          expect(bands.starts, settled.starts, reason: '$span');
+        }
+      });
+
+      test('are for all of it again once it is well below the limit', () {
+        final bands = paintSpan(30, paintSpan(41));
+        expect(bands.near, (from: 26, to: 56));
+      });
+
+      test('are for all of it until it is over the limit', () {
+        final flat = paintSpan(0);
+        for (final span in [31, 35, 40]) {
+          expect(paintSpan(span, flat).near, (from: 56 - span, to: 56));
+        }
+      });
+    });
+
     test('stay as they were when told to, as under a finger', () {
       final were = made(10, 20);
       expect(paintBank(were: were, keepBands: true).bands, were);

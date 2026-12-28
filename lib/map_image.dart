@@ -35,6 +35,10 @@ const _nearShare = 0.16;
 const _mostNearFt = 40;
 const _nearTrim = 0.2;
 
+/// Trimmed depths stay so down to this many feet. In 9 of 10 places where a
+/// drift of 15 ft crosses [_mostNearFt], it does not go below this.
+const _leastTrimmedFt = 30;
+
 /// The pixels of a frame, as red, green, blue, and alpha bytes, and the bands
 /// they are shaded by.
 typedef PaintedCells = ({Uint32List pixels, DepthBands? bands});
@@ -122,13 +126,25 @@ PaintedCells paintCells(
     if (view != null && lowest < dryFrom) {
       final nearPx = frame.width / (1 << shift) * _nearShare;
       final all = range(nearPx);
-      final near = all == null || all.to - all.from <= _mostNearFt
-          ? all
-          : range(nearPx, trim: _nearTrim);
+      final wasTrimmed = were?.trimmed ?? false;
+      final trimmed = all == null
+          ? wasTrimmed
+          : all.to - all.from > (wasTrimmed ? _leastTrimmedFt : _mostNearFt);
+      final near = trimmed ? range(nearPx, trim: _nearTrim) : all;
       final deepest = depths[lowest];
       bands =
-          were?.next(near: near, view: view, deepest: deepest) ??
-          DepthBands.covering(near: near ?? view, view: view, deepest: deepest);
+          were?.next(
+            near: near,
+            view: view,
+            deepest: deepest,
+            trimmed: trimmed,
+          ) ??
+          DepthBands.covering(
+            near: near ?? view,
+            view: view,
+            deepest: deepest,
+            trimmed: trimmed,
+          );
     }
   }
 
