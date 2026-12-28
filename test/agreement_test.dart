@@ -101,7 +101,8 @@ void main() {
     expect(channels, usesLocation);
     expect(channels, readsCompass);
     expect(channels, keepsScreenOn);
-    expect(network.clients, 1);
+    // The USGS, then the state.
+    expect(network.clients, 2);
     final saved = await loadAgreement();
     expect(saved!.version, termsVersion);
     expect(
@@ -117,7 +118,8 @@ void main() {
 
     expect(find.byType(DepthScreen), findsOneWidget);
     expect((await loadAgreement())!.agreedAt, noon);
-    expect(network.clients, 1);
+    // The USGS, then the state.
+    expect(network.clients, 2);
     await quit(tester);
   });
 

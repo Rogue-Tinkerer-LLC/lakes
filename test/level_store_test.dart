@@ -33,25 +33,32 @@ void main() {
   });
 
   test('keeps a gauge level apart from the one the user set', () async {
-    await saveGaugeLevel(SavedLevel(4861.7, LevelSource.gauge, noon));
+    await saveGaugeLevel(SavedLevel(4861.7, LevelSource.usgs, noon));
     expect(await loadLevel(), isNull);
 
     await saveLevel(SavedLevel(4850, LevelSource.typed, noon));
     final loaded = (await loadGaugeLevel())!;
 
     expect(loaded.feet, 4861.7);
-    expect(loaded.source, LevelSource.gauge);
+    expect(loaded.source, LevelSource.usgs);
     expect(loaded.setAt, noon);
 
     await saveLevel(null);
     expect(await loadGaugeLevel(), isNotNull);
   });
 
+  test('keeps which source gave the gauge level', () async {
+    for (final source in [LevelSource.usgs, LevelSource.state]) {
+      await saveGaugeLevel(SavedLevel(4861.7, source, noon));
+      expect((await loadGaugeLevel())!.source, source);
+    }
+  });
+
   test('replaces an older gauge level', () async {
     expect(await loadGaugeLevel(), isNull);
-    await saveGaugeLevel(SavedLevel(4861.7, LevelSource.gauge, noon));
+    await saveGaugeLevel(SavedLevel(4861.7, LevelSource.usgs, noon));
     final later = noon.add(const Duration(days: 1));
-    await saveGaugeLevel(SavedLevel(4862.1, LevelSource.gauge, later));
+    await saveGaugeLevel(SavedLevel(4862.1, LevelSource.usgs, later));
 
     expect((await loadGaugeLevel())!.feet, 4862.1);
     expect((await loadGaugeLevel())!.setAt, later);

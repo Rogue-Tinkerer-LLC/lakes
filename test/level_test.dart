@@ -48,7 +48,7 @@ void main() {
   });
 
   group('levelInUse with a gauge level', () {
-    final gauge = SavedLevel(4860.2, LevelSource.gauge, noon);
+    final gauge = SavedLevel(4860.2, LevelSource.usgs, noon);
     final entered = SavedLevel(4861.7, LevelSource.typed, noon);
     const estimate = (feet: 4863.0, minutes: 5);
 
@@ -63,7 +63,7 @@ void main() {
       final level = levelInUse(null, estimate, now, gauge: gauge)!;
 
       expect(level.feet, 4860.2);
-      expect(level.source, LevelSource.gauge);
+      expect(level.source, LevelSource.usgs);
       expect(level.age, const Duration(days: 2));
     });
 
@@ -76,7 +76,7 @@ void main() {
 
       expect(
         levelInUse(old, estimate, noon, gauge: gauge)!.source,
-        LevelSource.gauge,
+        LevelSource.usgs,
       );
     });
 
@@ -112,6 +112,16 @@ void main() {
       expect(loaded.source, LevelSource.typed);
       expect(loaded.setAt, noon);
     });
+  });
+
+  test('SavedLevel reads an old gauge level as the state\'s', () {
+    final loaded = SavedLevel.fromJson(
+      '{"feet":4861.7,"source":"gauge","set_at":"2027-06-01T12:00:00.000Z"}',
+    )!;
+
+    expect(loaded.feet, 4861.7);
+    expect(loaded.source, LevelSource.state);
+    expect(loaded.setAt, noon);
   });
 
   group('SavedLevel with a source it does not know', () {

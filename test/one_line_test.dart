@@ -154,27 +154,27 @@ void main() {
 
   final set = noon.subtract(const Duration(minutes: 59));
 
-  for (final scale in [1.0, 2.0]) {
-    testWidgets('a gauge level fits at scale $scale', (tester) async {
-      tester.platformDispatcher.textScaleFactorTestValue = scale;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      now = noon;
-      await show(
-        tester,
-        null,
-        gauge: SavedLevel(4861.7, LevelSource.gauge, set),
-      );
-      await tester.pump();
+  for (final (source, line) in [
+    (LevelSource.usgs, 'USGS gauge, 59 minutes ago'),
+    (LevelSource.state, 'State gauge, 59 minutes ago'),
+  ]) {
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('"$line" fits at scale $scale', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        now = noon;
+        await show(tester, null, gauge: SavedLevel(4861.7, source, set));
+        await tester.pump();
 
-      const line = 'State gauge, 59 minutes ago';
-      expect(find.text('4861.7'), findsOneWidget);
-      expect(
-        inkRight(tester, line),
-        closeTo(tester.getTopRight(find.byType(TextField)).dx, 1),
-      );
-      if (scale == 1) expectOneLineEach(tester);
-      expect(tester.takeException(), isNull);
-    });
+        expect(find.text('4861.7'), findsOneWidget);
+        expect(
+          inkRight(tester, line),
+          closeTo(tester.getTopRight(find.byType(TextField)).dx, 1),
+        );
+        if (scale == 1) expectOneLineEach(tester);
+        expect(tester.takeException(), isNull);
+      });
+    }
   }
 
   for (final source in [LevelSource.typed, LevelSource.detected]) {
@@ -401,7 +401,7 @@ void main() {
     await tester.pump(typingPause);
 
     await tester.pumpWidget(const SizedBox());
-    await show(tester, null, gauge: SavedLevel(4861.7, LevelSource.gauge, now));
+    await show(tester, null, gauge: SavedLevel(4861.7, LevelSource.usgs, now));
     expectWhole('4861.7');
     rects['gauge hint'] = unit();
 

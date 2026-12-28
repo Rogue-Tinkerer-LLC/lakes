@@ -54,8 +54,11 @@ enum LevelSource {
   /// Set at the water's edge.
   detected,
 
-  /// Read by the state's gauge.
-  gauge,
+  /// The gauge, from the U.S. Geological Survey.
+  usgs,
+
+  /// The same gauge, from the State of Colorado.
+  state,
 }
 
 /// A water level that lasts [maxLevelAge], and when it was set or read.
@@ -65,7 +68,12 @@ class SavedLevel {
   /// Null when the source is one this app does not know.
   static SavedLevel? fromJson(String json) {
     final saved = jsonDecode(json) as Map<String, Object?>;
-    final source = LevelSource.values.asNameMap()[saved['source'] ?? 'typed'];
+    final source = switch (saved['source']) {
+      null => LevelSource.typed,
+      // The state was once the only source.
+      'gauge' => LevelSource.state,
+      final name => LevelSource.values.asNameMap()[name],
+    };
     if (source == null) return null;
     return SavedLevel(
       (saved['feet'] as num).toDouble(),

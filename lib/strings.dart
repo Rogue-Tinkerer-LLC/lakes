@@ -111,9 +111,9 @@ String wideAccuracy(int accuracy, int radius) =>
 // Setting the level.
 const levelLabel = 'Water level';
 const levelInfo =
-    'When the app opens, it looks up the level from the Colorado Division of '
-    'Water Resources gauge and shows it in fainter text. A level you enter '
-    'replaces it and is used for 7 days.\n\n'
+    'When the app opens, it looks up the level from the U.S. Geological '
+    "Survey's gauge and shows it in fainter text. The State of Colorado is the "
+    'backup. A level you enter replaces it and is used for 7 days.\n\n'
     'With no connection, the app uses the last gauge level for up to 7 days '
     "and shows its age. If it has none, type today's level, or use the "
     '$setAtEdge button. You can also leave the field blank to use the rough '
@@ -147,7 +147,8 @@ String steepBank(int spread) =>
 // Where the level in use came from.
 String typedLevel(String age) => 'Entered $age';
 String detectedLevel(String age) => "Set at the water's edge $age";
-String gaugeLevel(String age) => 'State gauge, $age';
+String usgsLevel(String age) => 'USGS gauge, $age';
+String stateLevel(String age) => 'State gauge, $age';
 const liveGpsLevel = 'Rough, using the GPS level';
 const noLevel = 'No level in use';
 String staleLevel(String age) => 'Set $age, too old to use';
@@ -162,17 +163,19 @@ String phoneHeightOutOfRange(String min, String max, String inUse) =>
 
 // Help, along with the explanations above and below.
 const helpLevelTitle = 'Setting the water level';
-const helpGaugeTitle = 'State gauge';
+const helpGaugeTitle = 'Lake gauge';
 const helpGauge =
-    "The app looks up today's level when it opens. It comes from the Colorado "
-    'Division of Water Resources gauge for Pueblo Reservoir. The app takes '
-    'the middle of the last 8 readings. It ignores them when they are far '
+    "The app looks up today's level when it opens. It comes from the U.S. "
+    "Geological Survey's gauge at Pueblo Reservoir. If that lookup fails, the "
+    'app asks the Colorado Division of Water Resources, which passes on the '
+    'same gauge.\n\n'
+    'The app takes the middle of the last 8 readings. It ignores them when they are far '
     'from the last 3 days, because the gauge is sometimes wrong.\n\n'
     'The level shows in the empty water level field in fainter text. A level '
     'you enter replaces it. Clear the field to go back to the gauge.\n\n'
     'With no connection, the app uses the last gauge level for up to 7 days '
-    'and shows its age. The $setAtEdge button shows only when the lookup '
-    'fails or there is no gauge level yet.';
+    'and shows its age. The $setAtEdge button shows only when both '
+    'lookups fail or there is no gauge level yet.';
 const helpTypeTitle = 'Type it';
 const helpType =
     'The best choice when the app has no gauge level and you can look up the '

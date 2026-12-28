@@ -46,7 +46,7 @@ class DepthScreen extends StatefulWidget {
   final SavedLevel? savedLevel;
   final ValueChanged<SavedLevel?> onLevelChanged;
 
-  /// The last level the state gauge gave.
+  /// The last level the lake gauge gave.
   final SavedLevel? savedGaugeLevel;
 
   /// Looks up the level now, or gives null when it cannot.
@@ -558,7 +558,8 @@ class _DepthScreenState extends State<DepthScreen> {
       null => null,
       LevelSource.typed => strings.typedLevel,
       LevelSource.detected => strings.detectedLevel,
-      LevelSource.gauge => strings.gaugeLevel,
+      LevelSource.usgs => strings.usgsLevel,
+      LevelSource.state => strings.stateLevel,
     };
     if (describe == null) return strings.liveGpsLevel;
     return describe(formatAge(level.age!));

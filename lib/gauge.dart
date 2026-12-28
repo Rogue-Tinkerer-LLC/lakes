@@ -21,8 +21,28 @@ const _maxJumpFt = 3.0;
 
 typedef GaugeReading = ({DateTime time, double feet});
 
-/// The state gauge's readings for the last few days.
-Uri gaugeUrl(DateTime now) {
+/// The U.S. Geological Survey's readings of its gauge for the last few days.
+Uri usgsUrl(DateTime now) {
+  final start = now.toUtc().subtract(_history);
+  return Uri.https(
+    'api.waterdata.usgs.gov',
+    '/ogcapi/v1/collections/continuous/items',
+    {
+      'f': 'json',
+      'monitoring_location_id': 'USGS-07099350',
+      // Feet above NGVD 1929, like the survey.
+      'parameter_code': '62614',
+      'datetime': '${start.toIso8601String().substring(0, 10)}T00:00:00Z/..',
+      'properties': 'time,value,unit_of_measure',
+      'skipGeometry': 'true',
+      // More than the history holds, so that it all comes on one page.
+      'limit': '1000',
+    },
+  );
+}
+
+/// The same gauge's readings as the state passes them on.
+Uri stateUrl(DateTime now) {
   // The API takes the date in Colorado, whatever the phone's time zone is. An
   // hour off in summer makes no difference here.
   final start = now.toUtc().subtract(_history + const Duration(hours: 7));
@@ -41,40 +61,75 @@ Uri gaugeUrl(DateTime now) {
   );
 }
 
-/// Looks up the water level once. Null for any failure at all, since there is
-/// always another way to get a level.
+/// Looks up the water level from the USGS, and from the state when that gives
+/// nothing usable. Null when both fail in any way at all, since there is always
+/// another way to get a level.
 Future<SavedLevel?> fetchGaugeLevel(
   Lake lake, {
   http.Client Function() newClient = http.Client.new,
   DateTime Function() now = DateTime.now,
 }) async {
+  for (final (source, url, parse) in [
+    (LevelSource.usgs, usgsUrl, parseUsgs),
+    (LevelSource.state, stateUrl, parseState),
+  ]) {
+    final body = await _get(url(now()), newClient);
+    if (body == null) continue;
+    try {
+      final level = chooseGaugeLevel(
+        parse(body),
+        source: source,
+        now: now(),
+        minFt: lake.minLevelFt,
+        maxFt: lake.maxLevelFt,
+      );
+      if (level != null) return level;
+    } on FormatException catch (e) {
+      debugPrint('Not a gauge response: $e');
+    }
+  }
+  return null;
+}
+
+Future<String?> _get(Uri url, http.Client Function() newClient) async {
   http.Client? client;
   try {
     client = newClient();
     // No other host is ever contacted, so a redirect counts as a failure.
-    final request = http.Request('GET', gaugeUrl(now()))
-      ..followRedirects = false;
+    final request = http.Request('GET', url)..followRedirects = false;
     final response = await client
         .send(request)
         .then(http.Response.fromStream)
         .timeout(gaugeTimeout);
-    if (response.statusCode != 200) return null;
-    return chooseGaugeLevel(
-      parseGauge(response.body),
-      now: now(),
-      minFt: lake.minLevelFt,
-      maxFt: lake.maxLevelFt,
-    );
+    return response.statusCode == 200 ? response.body : null;
   } on Exception catch (e) {
-    debugPrint('No gauge level: $e');
+    debugPrint('No answer from ${url.host}: $e');
     return null;
   } finally {
     client?.close();
   }
 }
 
-/// Every well-formed reading in a response, in the order given.
-List<GaugeReading> parseGauge(String body) => switch (jsonDecode(body)) {
+/// Every well-formed reading in a USGS response, in the order given.
+List<GaugeReading> parseUsgs(String body) => switch (jsonDecode(body)) {
+  {'features': final List<Object?> rows} => [
+    for (final row in rows)
+      if (row case {
+        'properties': {
+          'time': final String time,
+          'value': final String value,
+          'unit_of_measure': 'ft',
+        },
+      })
+        if ((DateTime.tryParse(time), double.tryParse(value))
+            case (final time?, final feet?) when time.isUtc)
+          (time: time, feet: feet),
+  ],
+  _ => const [],
+};
+
+/// Every well-formed reading in a state response, in the order given.
+List<GaugeReading> parseState(String body) => switch (jsonDecode(body)) {
   {'ResultList': final List<Object?> rows} => [
     for (final row in rows)
       if (row
@@ -94,11 +149,12 @@ List<GaugeReading> parseGauge(String body) => switch (jsonDecode(body)) {
 /// The water level from the newest readings, or null when they cannot be
 /// trusted.
 ///
-/// The gauge sends lone spikes, and can also hold a wrong value for most of a
+/// Either feed can carry lone spikes, and also hold a wrong value for most of a
 /// day. The median of the newest readings settles the first. Comparing it with
 /// the median of the whole history catches the second.
 SavedLevel? chooseGaugeLevel(
   List<GaugeReading> readings, {
+  required LevelSource source,
   required DateTime now,
   required double minFt,
   required double maxFt,
@@ -116,5 +172,5 @@ SavedLevel? chooseGaugeLevel(
   final feet = median([for (final reading in recent) reading.feet]);
   final usual = median([for (final reading in usable) reading.feet]);
   if ((feet - usual).abs() > _maxJumpFt) return null;
-  return SavedLevel(feet, LevelSource.gauge, recent.last.time);
+  return SavedLevel(feet, source, recent.last.time);
 }

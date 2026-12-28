@@ -703,8 +703,8 @@ void main() {
     });
   });
 
-  group('the state gauge', () {
-    final read = SavedLevel(4861.74, LevelSource.gauge, noon);
+  group('the lake gauge', () {
+    final read = SavedLevel(4861.74, LevelSource.usgs, noon);
     final button = find.widgetWithText(OutlinedButton, "Set at water's edge");
     final edgeIcon = find.byTooltip("Explain Set at water's edge");
 
@@ -751,7 +751,7 @@ void main() {
       expect(tester.widget<TextField>(levelField).controller!.text, isEmpty);
       expect(button, findsNothing);
       expect(edgeIcon, findsNothing);
-      expect(find.textContaining('State gauge'), findsNothing);
+      expect(find.textContaining(' gauge, '), findsNothing);
     }
 
     void expectWholeInterface(WidgetTester tester, String line) {
@@ -791,7 +791,7 @@ void main() {
       expect(depth('21 ft'), findsOneWidget);
       final before = tester.getTopLeft(row('GPS level'));
 
-      final newer = SavedLevel(4862.7, LevelSource.gauge, now);
+      final newer = SavedLevel(4862.7, LevelSource.usgs, now);
       await answer(tester, newer);
 
       expectOnlyTheRow(tester, '4862.7');
@@ -801,11 +801,11 @@ void main() {
     });
 
     for (final (age, line) in [
-      (Duration.zero, 'State gauge, just now'),
-      (const Duration(minutes: 40), 'State gauge, 40 minutes ago'),
-      (const Duration(hours: 3), 'State gauge, 3 hours ago'),
-      (const Duration(days: 2), 'State gauge, 2 days ago'),
-      (const Duration(days: 7), 'State gauge, 7 days ago'),
+      (Duration.zero, 'USGS gauge, just now'),
+      (const Duration(minutes: 40), 'USGS gauge, 40 minutes ago'),
+      (const Duration(hours: 3), 'USGS gauge, 3 hours ago'),
+      (const Duration(days: 2), 'USGS gauge, 2 days ago'),
+      (const Duration(days: 7), 'USGS gauge, 7 days ago'),
     ]) {
       testWidgets('a failure leaves a saved level with "$line"', (
         tester,
@@ -821,6 +821,17 @@ void main() {
         expect(storedGauge, isEmpty);
       });
     }
+
+    testWidgets("names the state for the state's level", (tester) async {
+      now = noon.add(const Duration(hours: 3));
+      await show(
+        tester,
+        savedGaugeLevel: SavedLevel(4861.7, LevelSource.state, noon),
+      );
+      await answer(tester, null);
+
+      expectWholeInterface(tester, 'State gauge, 3 hours ago');
+    });
 
     testWidgets('a failure with nothing saved changes nothing', (tester) async {
       await show(tester);
@@ -859,7 +870,7 @@ void main() {
 
     testWidgets('beats the GPS level, which keeps its row', (tester) async {
       await show(tester);
-      await answer(tester, SavedLevel(4870, LevelSource.gauge, noon));
+      await answer(tester, SavedLevel(4870, LevelSource.usgs, noon));
       await sitOnTheLake(tester);
 
       expect(hint(tester), '4870.0');
@@ -874,7 +885,7 @@ void main() {
       );
       now = noon.add(const Duration(days: 2));
       await fixAt(tester, 0);
-      await answer(tester, SavedLevel(4861.7, LevelSource.gauge, now));
+      await answer(tester, SavedLevel(4861.7, LevelSource.usgs, now));
 
       expect(find.widgetWithText(TextField, '4850.5'), findsOneWidget);
       expect(find.text('Entered 2 days ago'), findsOneWidget);
@@ -902,7 +913,7 @@ void main() {
       await tester.enterText(levelField, '9');
       await tester.pump(typingPause);
       expect(find.text('Enter 4751.7 to 4898.7 ft.'), findsOneWidget);
-      expect(find.text('State gauge, just now'), findsOneWidget);
+      expect(find.text('USGS gauge, just now'), findsOneWidget);
       expect(depth('21 ft'), findsOneWidget);
 
       await tester.enterText(levelField, '');
@@ -970,7 +981,7 @@ void main() {
       expectOnlyTheRow(tester, '4861.7');
 
       await answer(tester, null);
-      expectWholeInterface(tester, 'State gauge, 3 hours ago');
+      expectWholeInterface(tester, 'USGS gauge, 3 hours ago');
       expect(hint(tester), '4861.7');
     });
 
@@ -1099,7 +1110,7 @@ void main() {
       compass.add(45);
       await fixAt(tester, 0);
       expect(tester.takeException(), isNull);
-      lookups.last.complete(SavedLevel(4861.7, LevelSource.gauge, noon));
+      lookups.last.complete(SavedLevel(4861.7, LevelSource.usgs, noon));
       await sitOnTheLake(tester);
       await fixAt(
         tester,

@@ -26,8 +26,13 @@ void main() {
       ),
   ];
 
-  SavedLevel? choose(List<GaugeReading> readings) =>
-      chooseGaugeLevel(readings, now: noon, minFt: 4751.4, maxFt: 4898.7);
+  SavedLevel? choose(List<GaugeReading> readings) => chooseGaugeLevel(
+    readings,
+    source: LevelSource.state,
+    now: noon,
+    minFt: 4751.4,
+    maxFt: 4898.7,
+  );
 
   group('chooseGaugeLevel', () {
     test('takes the middle of the last 8 readings', () {
@@ -36,7 +41,7 @@ void main() {
       )!;
 
       expect(level.feet, closeTo(4862.4, 0.001));
-      expect(level.source, LevelSource.gauge);
+      expect(level.source, LevelSource.state);
       expect(level.setAt, noon.subtract(const Duration(minutes: 20)));
     });
 
@@ -142,7 +147,7 @@ void main() {
     });
   });
 
-  group('parseGauge', () {
+  group('parseState', () {
     String body(List<Object?> rows) => jsonEncode({'ResultList': rows});
     Map<String, Object?> row({
       Object? time = '2027-06-01T05:45:00-06:00',
@@ -151,17 +156,17 @@ void main() {
     }) => {'measDateTime': time, 'measValue': feet, 'measUnit': unit};
 
     test('reads the time with its offset', () {
-      expect(parseGauge(body([row()])), [
+      expect(parseState(body([row()])), [
         (time: DateTime.utc(2027, 6, 1, 11, 45), feet: 4861.75),
       ]);
     });
 
     test('takes a whole number and a unit in capitals', () {
-      expect(parseGauge(body([row(feet: 4861, unit: 'FT')])).single.feet, 4861);
+      expect(parseState(body([row(feet: 4861, unit: 'FT')])).single.feet, 4861);
     });
 
     test('skips malformed readings and keeps the rest', () {
-      final parsed = parseGauge(
+      final parsed = parseState(
         body([
           null,
           'text',
@@ -182,7 +187,61 @@ void main() {
 
     test('finds nothing in another shape', () {
       for (final text in ['[]', 'null', '{}', '{"ResultList": {}}']) {
-        expect(parseGauge(text), isEmpty, reason: text);
+        expect(parseState(text), isEmpty, reason: text);
+      }
+    });
+  });
+
+  group('parseUsgs', () {
+    String body(List<Object?> rows) => jsonEncode({'features': rows});
+    Map<String, Object?> row({
+      Object? time = '2027-06-01T11:45:00+00:00',
+      Object? value = '4861.75',
+      Object? unit = 'ft',
+    }) => {
+      'type': 'Feature',
+      'properties': {'time': time, 'value': value, 'unit_of_measure': unit},
+    };
+
+    test('reads the text value and the UTC time', () {
+      expect(parseUsgs(body([row()])), [
+        (time: DateTime.utc(2027, 6, 1, 11, 45), feet: 4861.75),
+      ]);
+    });
+
+    test('converts a time in another zone', () {
+      expect(
+        parseUsgs(body([row(time: '2027-06-01T05:45:00-06:00')])).single.time,
+        DateTime.utc(2027, 6, 1, 11, 45),
+      );
+    });
+
+    test('skips malformed readings and keeps the rest', () {
+      final parsed = parseUsgs(
+        body([
+          null,
+          'text',
+          <String, Object?>{},
+          {'properties': null},
+          {'properties': <String, Object?>{}},
+          row(time: null),
+          row(time: 'yesterday'),
+          row(time: '2027-06-01T11:45:00'),
+          row(value: null),
+          row(value: ''),
+          row(value: 'Eqp'),
+          row(unit: null),
+          row(unit: 'm'),
+          row(),
+        ]),
+      );
+
+      expect(parsed, hasLength(1));
+    });
+
+    test('finds nothing in another shape', () {
+      for (final text in ['[]', 'null', '{}', '{"features": {}}']) {
+        expect(parseUsgs(text), isEmpty, reason: text);
       }
     });
   });
@@ -191,78 +250,182 @@ void main() {
     final lake = lakeOf([
       [1400],
     ]);
-    final real = File('test/gauge_response.json').readAsStringSync();
-    // Just after the last reading of the real response.
+    final realUsgs = File('test/usgs_response.json').readAsStringSync();
+    final realState = File('test/state_response.json').readAsStringSync();
+    // Just after the last reading of the real responses.
     final now = DateTime.utc(2026, 12, 28, 5, 50);
 
-    Future<SavedLevel?> fetch(
-      Future<http.Response> Function(http.Request) answer, {
-      List<http.BaseRequest>? asked,
+    Future<http.Response> usgsWorks() async => http.Response(realUsgs, 200);
+    Future<http.Response> stateWorks() async => http.Response(realState, 200);
+    Future<http.Response> offline() => throw http.ClientException('offline');
+    Future<http.Response> never() => Completer<http.Response>().future;
+
+    late List<http.BaseRequest> asked;
+    late int open;
+    setUp(() {
+      asked = [];
+      open = 0;
+    });
+
+    Future<SavedLevel?> fetch({
+      Future<http.Response> Function()? usgs,
+      Future<http.Response> Function()? state,
     }) => fetchGaugeLevel(
       lake,
       now: () => now,
-      newClient: () => MockClient((request) {
-        asked?.add(request);
-        return answer(request);
-      }),
+      newClient: () {
+        open++;
+        return _Client((request) {
+          asked.add(request);
+          return switch (request.url.host) {
+            'api.waterdata.usgs.gov' => (usgs ?? usgsWorks)(),
+            'dwr.state.co.us' => (state ?? stateWorks)(),
+            final host => throw StateError(host),
+          };
+        }, onClose: () => open--);
+      },
     );
 
-    test('reads a real response', () async {
-      final level = (await fetch((_) async => http.Response(real, 200)))!;
+    List<String> hosts() => [for (final request in asked) request.url.host];
 
-      expect(level.feet, closeTo(4861.75, 0.02));
-      expect(level.setAt, DateTime.utc(2026, 12, 28, 5, 15));
+    /// A USGS response with these values, newest first, before older ones at
+    /// 4861.7 ft.
+    String usgsBody(List<double> newest) => jsonEncode({
+      'features': [
+        for (var i = 0; i < 288; i++)
+          {
+            'properties': {
+              'time': now.subtract(Duration(minutes: 15 * i)).toIso8601String(),
+              'value': '${i < newest.length ? newest[i] : 4861.7}',
+              'unit_of_measure': 'ft',
+            },
+          },
+      ],
     });
 
-    test('asks once, for the last three days in Colorado', () async {
-      final asked = <http.BaseRequest>[];
-      await fetch((_) async => http.Response(real, 200), asked: asked);
+    test('reads a real USGS response, and leaves the state alone', () async {
+      final level = (await fetch())!;
 
-      final request = asked.single;
-      expect(request.method, 'GET');
-      expect(request.followRedirects, isFalse);
-      expect(request.headers, isEmpty);
+      expect(level.feet, closeTo(4861.74, 0.02));
+      expect(level.source, LevelSource.usgs);
+      expect(level.setAt, DateTime.utc(2026, 12, 28, 5, 45));
+      expect(hosts(), ['api.waterdata.usgs.gov']);
+      expect(open, 0);
+    });
+
+    test('reads a real state response when the USGS fails', () async {
+      final level = (await fetch(usgs: offline))!;
+
+      expect(level.feet, closeTo(4861.75, 0.02));
+      expect(level.source, LevelSource.state);
+      expect(level.setAt, DateTime.utc(2026, 12, 28, 5, 15));
+      expect(hosts(), ['api.waterdata.usgs.gov', 'dwr.state.co.us']);
+      expect(open, 0);
+    });
+
+    test('asks each for the last three days, and sends nothing else', () async {
+      await fetch(usgs: offline);
+
+      for (final request in asked) {
+        expect(request.method, 'GET');
+        expect(request.followRedirects, isFalse);
+        expect(request.headers, isEmpty);
+      }
       expect(
-        request.url.toString(),
-        'https://dwr.state.co.us/Rest/GET/api/v2/telemetrystations/'
-        'telemetrytimeseriesraw/?format=json&abbrev=PUERESCO&parameter=ELEV'
-        '&startDate=12%2F24%2F2026'
-        '&fields=measDateTime%2CmeasValue%2CmeasUnit&dateFormat=tSeparated',
+        [for (final request in asked) '${request.url}'],
+        [
+          'https://api.waterdata.usgs.gov/ogcapi/v1/collections/continuous/'
+              'items?f=json&monitoring_location_id=USGS-07099350'
+              '&parameter_code=62614&datetime=2026-12-25T00%3A00%3A00Z%2F..'
+              '&properties=time%2Cvalue%2Cunit_of_measure&skipGeometry=true'
+              '&limit=1000',
+          'https://dwr.state.co.us/Rest/GET/api/v2/telemetrystations/'
+              'telemetrytimeseriesraw/?format=json&abbrev=PUERESCO'
+              '&parameter=ELEV&startDate=12%2F24%2F2026'
+              '&fields=measDateTime%2CmeasValue%2CmeasUnit'
+              '&dateFormat=tSeparated',
+        ],
       );
     });
 
+    test('ignores a fresh spike from the USGS', () async {
+      final level = (await fetch(
+        usgs: () async => http.Response(usgsBody([4766.9]), 200),
+      ))!;
+
+      expect(level.feet, 4861.7);
+      expect(level.source, LevelSource.usgs);
+    });
+
+    for (final (name, newest) in [
+      ('sticks on a wrong value', List.filled(20, 4766.9)),
+      ('sends its no-data value', List.filled(288, -999999.0)),
+    ]) {
+      test('asks the state when the USGS $name', () async {
+        final level = (await fetch(
+          usgs: () async => http.Response(usgsBody(newest), 200),
+        ))!;
+
+        expect(level.source, LevelSource.state);
+      });
+    }
+
     for (final (name, answer) in <(String, Future<http.Response> Function())>[
-      ('no connection', () => throw http.ClientException('offline')),
+      ('no connection', offline),
       ('a failed handshake', () => throw const HandshakeException()),
-      ('a refusal', () async => http.Response(real, 403)),
+      ('a refusal', () async => http.Response('', 403)),
       ('no records', () async => http.Response('returns zero records', 404)),
+      ('too many requests', () async => http.Response('', 429)),
       ('a redirect', () async => http.Response('', 302)),
-      ('a server error', () async => http.Response(real, 500)),
+      ('a server error', () async => http.Response('', 500)),
       ('a page that is not JSON', () async => http.Response('<html>', 200)),
       ('another shape', () async => http.Response('{"value": 4861}', 200)),
       (
         'no usable reading',
-        () async => http.Response('{"ResultList": []}', 200),
+        () async => http.Response('{"features": [], "ResultList": []}', 200),
       ),
     ]) {
-      test('gives nothing after $name, and asks once', () async {
-        final asked = <http.BaseRequest>[];
+      test('asks the state after $name', () async {
+        expect((await fetch(usgs: answer))!.source, LevelSource.state);
+        expect(asked, hasLength(2));
+      });
 
-        expect(await fetch((_) => answer(), asked: asked), isNull);
-        expect(asked, hasLength(1));
+      test('gives nothing after $name from both, asked once each', () async {
+        expect(await fetch(usgs: answer, state: answer), isNull);
+        expect(asked, hasLength(2));
+        expect(open, 0);
       });
     }
 
-    testWidgets('gives up after 10 seconds', (tester) async {
+    testWidgets('gives each 10 seconds', (tester) async {
       var done = false;
-      final result = fetch((_) => Completer<http.Response>().future)
-          .whenComplete(() => done = true);
+      final result = fetch(
+        usgs: never,
+        state: never,
+      ).whenComplete(() => done = true);
 
       await tester.pump(const Duration(milliseconds: 9999));
-      expect(done, isFalse);
+      expect(asked, hasLength(1));
       await tester.pump(const Duration(milliseconds: 1));
+      expect(asked, hasLength(2));
+      expect(done, isFalse);
+      await tester.pump(const Duration(seconds: 10));
       expect(done, isTrue);
       expect(await result, isNull);
+      expect(open, 0);
     });
   });
+}
+
+/// Tells when it is closed, since that is what ends a request that timed out.
+class _Client extends MockClient {
+  _Client(super.fn, {required this.onClose});
+
+  final void Function() onClose;
+
+  @override
+  void close() {
+    onClose();
+    super.close();
+  }
 }
