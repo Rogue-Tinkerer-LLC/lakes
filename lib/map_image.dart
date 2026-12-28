@@ -137,7 +137,9 @@ PaintedCells paintCells(
       final value = values[row + col];
       final int pixel;
       if (value < dryFrom) {
-        pixel = value >= hatchedFrom && onHatch(x, y) ? hatch : shades[value];
+        pixel = hatchedFt > 0 && value >= hatchedFrom && onHatch(x, y)
+            ? hatch
+            : shades[value];
       } else {
         final atShore =
             values[above + col] < dryFrom ||

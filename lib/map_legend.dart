@@ -137,7 +137,7 @@ class LegendPainter extends CustomPainter {
   }
 
   List<_Label> _labels(double width) => _layOut(
-    [0, hatchedFt, ...bands.starts.skip(1), bands.deepest],
+    [0, if (hatchedFt > 0) hatchedFt, ...bands.starts.skip(1), bands.deepest],
     width,
     style.copyWith(color: ink),
     textScaler,
@@ -158,15 +158,16 @@ class LegendPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final shades = MapColors.shadesOf(bands);
-    final width = size.width / (shades.length + 1);
-    for (final (i, shade) in [shades.first, ...shades].indexed) {
+    final all = [if (hatchedFt > 0) shades.first, ...shades];
+    final width = size.width / all.length;
+    for (final (i, shade) in all.indexed) {
       canvas.drawRect(
         Rect.fromLTWH(i * width, 0, width + 0.5, barHeight),
         Paint()..color = shade,
       );
     }
     final hatch = Paint()..color = MapColors.hatch;
-    for (var y = 0; y < barHeight; y++) {
+    for (var y = 0; hatchedFt > 0 && y < barHeight; y++) {
       for (var x = 0; x < width.floor(); x++) {
         if (onHatch(x, y)) {
           canvas.drawRect(Rect.fromLTWH(x + 0.0, y + 0.0, 1, 1), hatch);

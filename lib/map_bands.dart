@@ -4,7 +4,24 @@ import 'package:flutter/foundation.dart';
 
 /// Where the shallowest band ends. It has the shade of the next one, and is told
 /// apart by a hatch.
-const hatchedFt = 3;
+const hatchedFt = _scheme == 'fib' ? 0 : 3;
+
+/// Other bands, only to compare: `--dart-define=MAP_BANDS=fib`, or `fibshallow`
+/// to keep the shallow ones.
+const _scheme = String.fromEnvironment('MAP_BANDS');
+
+/// Where bands start that are 1, 2, 3, 5, 8, and so on feet, counted up from
+/// the [deepest] water. The one at the surface gets what is left.
+List<int> fibonacciStarts(int deepest, {bool keepShallow = false}) {
+  final shallow = keepShallow ? DepthBands._shallow : const [0];
+  final starts = <int>[];
+  var (width, next) = (1, 2);
+  for (var at = deepest - 1; at > shallow.last; at -= width) {
+    starts.add(at);
+    (width, next) = (next, width + next);
+  }
+  return [...shallow, ...starts.reversed];
+}
 
 /// Whole-foot depths, both ends included.
 typedef DepthRange = ({int from, int to});
@@ -30,6 +47,17 @@ class DepthBands {
     required DepthRange view,
     required int deepest,
   }) {
+    if (_scheme.startsWith('fib')) {
+      final keepShallow = _scheme != 'fib';
+      final starts = fibonacciStarts(view.to, keepShallow: keepShallow);
+      return DepthBands._(
+        starts: starts,
+        fine: (from: keepShallow ? 2 : 0, to: starts.length - 1),
+        deepest: view.to,
+        near: near,
+        view: view,
+      );
+    }
     // Where the fine bands start and end. Without any, all of it is coarse.
     final (fine, to) = _fineBands(near, deepest);
     final from = fine.firstOrNull ?? _shallow.last;
