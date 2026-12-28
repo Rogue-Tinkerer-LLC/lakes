@@ -125,6 +125,11 @@ void main() {
   );
   CellsPainter cellsOf(WidgetTester tester) =>
       tester.widget<CustomPaint>(cells).painter! as CellsPainter;
+  Set<CellsPicture> shown(WidgetTester tester) {
+    final CellsPainter(:backdrop, :picture, :edges) = cellsOf(tester);
+    return {?backdrop, ?picture, ...edges};
+  }
+
   MarksPainter marksOf(WidgetTester tester) => tester
       .widgetList<CustomPaint>(find.byType(CustomPaint))
       .map((paint) => paint.painter)
@@ -376,34 +381,93 @@ void main() {
       await settle(tester);
     });
 
-    testWidgets('a fast drag asks for few pictures, and a pause for one', (
+    testWidgets('swiping paints only what it uncovers', (tester) async {
+      await show(tester);
+      await openPage(tester);
+      await fixAt(tester);
+      await pinch(tester, 4);
+      expect(cellsOf(tester).view.zoom, MapView.maxZoom);
+      final size = tester.getSize(cells);
+      final seen = shown(tester);
+      final sizes = <int>[];
+      // One width of the map, in swipes with little time between them.
+      for (var swipe = 0; swipe < 3; swipe++) {
+        final finger = await tester.startGesture(
+          tester.getCenter(cells) + const Offset(60, 0),
+        );
+        for (var step = 0; step < 15; step++) {
+          await finger.moveBy(const Offset(-8, 0));
+          if (step == 14) await finger.up();
+          await tester.pump(const Duration(milliseconds: 16));
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          for (final picture in shown(tester).where(seen.add)) {
+            sizes.add(picture.frame.width * picture.frame.height);
+          }
+        }
+      }
+      expect(sizes, isNotEmpty);
+      // None is large enough to hold up a frame of the screen.
+      expect(sizes.reduce(max), lessThanOrEqualTo(256 * 256));
+      expect(
+        sizes.reduce((a, b) => a + b),
+        lessThan(3 * size.width * size.height),
+      );
+    });
+
+    testWidgets('keeps the edges near the view, and none after a drag', (
       tester,
     ) async {
       await show(tester);
       await openPage(tester);
       await fixAt(tester);
-      final pictures = {cellsOf(tester).picture};
+      final picture = cellsOf(tester).picture;
       final finger = await tester.startGesture(tester.getCenter(cells));
-      for (var step = 0; step < 40; step++) {
-        // Up and down by 400 px, in 640 ms.
-        await finger.moveBy(Offset(0, step % 20 < 10 ? 40 : -40));
+      for (var step = 0; step < 80; step++) {
+        // Up and down by 600 px.
+        await finger.moveBy(Offset(0, step % 20 < 10 ? 60 : -60));
         await tester.pump(const Duration(milliseconds: 16));
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 10)),
         );
-        pictures.add(cellsOf(tester).picture);
+        expect(cellsOf(tester).edges.length, lessThanOrEqualTo(24));
       }
-      // The first one, and one for each rest that fits.
-      expect(pictures.length, inInclusiveRange(3, 1 + 640 ~/ 150 + 1));
+      expect(cellsOf(tester).picture, same(picture));
 
       // With the finger still down, but at rest.
       await finger.moveBy(const Offset(0, -300));
-      await settle(tester);
-      final CellsPainter(:picture, :view) = cellsOf(tester);
-      final top = view.toGrid(Offset.zero, tester.getSize(cells)).row * 2;
-      expect(picture!.frame.top, lessThanOrEqualTo(top));
-      expect(picture.frame.top + picture.frame.height, greaterThan(top + 500));
+      for (var i = 0; i < 4; i++) {
+        await settle(tester);
+      }
+      final CellsPainter(:view, :edges) = cellsOf(tester);
+      expect(edges, isNotEmpty);
+      final size = tester.getSize(cells);
+      for (final corner in [
+        Offset.zero,
+        size.topRight(Offset.zero),
+        size.bottomLeft(Offset.zero),
+        size.bottomRight(Offset.zero),
+      ]) {
+        final (:row, :col) = view.toGrid(corner, size);
+        bool holds(CellsPicture picture) {
+          final frame = picture.frame;
+          final at = Offset(col, row) * 2;
+          return Rect.fromLTWH(
+            frame.left.toDouble(),
+            frame.top.toDouble(),
+            frame.width.toDouble(),
+            frame.height.toDouble(),
+          ).contains(at);
+        }
+
+        expect([picture!, ...edges].any(holds), isTrue, reason: '$corner');
+      }
+
       await finger.up();
+      await settle(tester);
+      expect(cellsOf(tester).edges, isEmpty);
+      expect(cellsOf(tester).picture, isNot(same(picture)));
     });
 
     testWidgets('can be left while a pinch comes to rest', (tester) async {

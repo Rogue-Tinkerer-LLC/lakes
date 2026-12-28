@@ -21,6 +21,12 @@ import 'strings.dart' as strings;
 /// The least time between two pictures under a finger.
 const paintRest = Duration(milliseconds: 150);
 
+/// How long after a drag the next one still counts as the same move.
+const dragRest = Duration(milliseconds: 300);
+
+/// What a picture is for.
+enum _Part { view, edge, backdrop }
+
 /// The lake floor under the water level in use, with the boat on it and a
 /// legend below. It follows the boat until it is dragged.
 class DepthMap extends StatefulWidget {
@@ -69,6 +75,11 @@ class _DepthMapState extends State<DepthMap>
   /// moving view goes before the next one comes.
   CellsPicture? _picture;
   CellsPicture? _backdrop;
+
+  /// Square pieces for what a drag uncovers past the picture. Only the new part
+  /// has to be copied to the screen's memory, where a whole picture for every
+  /// few steps would hold up the drag. A new picture takes their place.
+  List<CellsPicture> _edges = const [];
   DepthBands? _bands;
 
   /// Kept, so that it is not laid out again for every step of a gesture.
@@ -78,9 +89,11 @@ class _DepthMapState extends State<DepthMap>
   /// ones are moved along with the view.
   bool _painting = false;
 
-  /// Runs after a picture is asked for under a finger. Until it ends there are
-  /// no more, since each has to be copied to the screen's memory, and a fast
-  /// drag would want one for every other frame.
+  /// The frame that the view would have now.
+  late MapFrame _wanted;
+
+  /// Runs after a picture is asked for under a finger, and after a drag. Until
+  /// it ends there are no more, other than for the edges.
   Timer? _rest;
 
   // The gesture under way.
@@ -98,6 +111,9 @@ class _DepthMapState extends State<DepthMap>
 
   /// How far a picture goes past the edges of the map, for the next move.
   static const _margin = 128;
+
+  /// The length of a side of the pieces for the edges.
+  static const _edgeSide = 256;
 
   FloorGrid get _floor => widget.lake.floor;
 
@@ -121,6 +137,9 @@ class _DepthMapState extends State<DepthMap>
     _snap.dispose();
     _picture?.image.dispose();
     _backdrop?.image.dispose();
+    for (final edge in _edges) {
+      edge.image.dispose();
+    }
     super.dispose();
   }
 
@@ -176,6 +195,7 @@ class _DepthMapState extends State<DepthMap>
 
   void _onAllLifted(Size size) {
     setState(() {
+      if (_dragged && !_pinched) _startRest(dragRest);
       if (!_pinched && !_dragged) {
         _tapped = _startView.toGrid(_startFocal, size);
       }
@@ -222,45 +242,106 @@ class _DepthMapState extends State<DepthMap>
     )!;
   }
 
-  bool get _moving => _pinched || _dragged || _snap.isAnimating;
+  bool get _resting => _rest?.isActive ?? false;
+
+  bool get _moving => _pinched || _dragged || _snap.isAnimating || _resting;
+
+  void _startRest(Duration length) {
+    _rest?.cancel();
+    _rest = Timer(length, () => setState(() {}));
+  }
 
   /// Asks for the picture that the view needs most, if it needs one.
   ///
   /// None of the work is done here, so that a finger never waits for it: see
   /// [MapPainter].
   void _keepPainted(MapView view, Size size, double levelFt, MapColors colors) {
-    if (_painting) return;
     final frame = _frame(view.center, view.zoom, size, levelFt, colors);
+    _wanted = frame;
+    if (_painting) return;
     final last = _picture?.frame;
-    if (_moving && last != null && (_rest?.isActive ?? false)) return;
-    // Under a finger the margin will do for as long as it lasts.
-    final slack = _moving ? _margin * 3 ~/ 4 : 0;
-    if (last == null ||
-        !_isNear(last, frame, slack) ||
-        (_picture!.keptBands && !_moving)) {
+    if (last == null || !_isAlike(last, frame)) {
+      if (last == null || !_resting) unawaited(_paint(frame));
+      return;
+    }
+    if (_moving) {
+      final edge = _missingEdge(frame, last);
+      if (edge != null) {
+        unawaited(_paint(edge, part: _Part.edge));
+        return;
+      }
+    } else if (!_isNear(last, frame, 0) || _picture!.keptBands) {
       unawaited(_paint(frame));
       return;
     }
     final zoom = max(view.zoom - 2, MapView.minZoom);
-    if (zoom == view.zoom) return;
+    if (zoom == view.zoom || _resting) return;
     final wide = _frame(view.center, zoom, size, levelFt, colors);
     final backdrop = _backdrop;
+    // It goes far past the view, so a drag can use up more of it.
+    final slack = size.shortestSide ~/ (_moving ? 2 : 4);
     if (backdrop == null ||
         backdrop.bands != _bands ||
-        !_isNear(backdrop.frame, wide, size.shortestSide ~/ 4)) {
-      unawaited(_paint(wide, backdrop: true));
+        !_isAlike(backdrop.frame, wide) ||
+        !_isNear(backdrop.frame, wide, slack)) {
+      unawaited(_paint(wide, part: _Part.backdrop));
     }
   }
 
-  Future<void> _paint(MapFrame frame, {bool backdrop = false}) async {
-    _painting = true;
-    if (_moving) {
-      _rest?.cancel();
-      _rest = Timer(paintRest, () => setState(() {}));
+  /// The piece closest to the middle of [frame] of those that neither the
+  /// [picture] nor the edges have, or null when they have all of the frame.
+  MapFrame? _missingEdge(MapFrame frame, MapFrame picture) {
+    MapFrame? closest;
+    var least = double.infinity;
+    final has = {for (final edge in _edges) (edge.frame.left, edge.frame.top)};
+    final right = frame.left + frame.width;
+    final bottom = frame.top + frame.height;
+    int start(int at) => (at / _edgeSide).floor() * _edgeSide;
+    for (var top = start(frame.top); top < bottom; top += _edgeSide) {
+      for (var left = start(frame.left); left < right; left += _edgeSide) {
+        if (has.contains((left, top))) continue;
+        // What is needed of it.
+        final needed = _rectOf(frame).intersect(
+          Rect.fromLTWH(
+            left.toDouble(),
+            top.toDouble(),
+            _edgeSide.toDouble(),
+            _edgeSide.toDouble(),
+          ),
+        );
+        if (_rectOf(picture).expandToInclude(needed) == _rectOf(picture)) {
+          continue;
+        }
+        final distance = (needed.center - _rectOf(frame).center).distance;
+        if (distance >= least) continue;
+        least = distance;
+        closest = (
+          zoom: frame.zoom,
+          left: left,
+          top: top,
+          width: _edgeSide,
+          height: _edgeSide,
+          levelFt: frame.levelFt,
+          colors: frame.colors,
+        );
+      }
     }
+    return closest;
+  }
+
+  static Rect _rectOf(MapFrame frame) => Rect.fromLTWH(
+    frame.left.toDouble(),
+    frame.top.toDouble(),
+    frame.width.toDouble(),
+    frame.height.toDouble(),
+  );
+
+  Future<void> _paint(MapFrame frame, {_Part part = _Part.view}) async {
+    _painting = true;
     final bands = _bands;
     // The shades hold still under a finger.
-    final keepBands = backdrop || _moving;
+    final keepBands = part != _Part.view || _moving;
+    if (part != _Part.edge && _moving) _startRest(paintRest);
     try {
       final painted = await MapPainter.of(_floor)
           .paint(frame, bands: bands, keepBands: keepBands);
@@ -284,13 +365,23 @@ class _DepthMapState extends State<DepthMap>
           bands: painted.bands,
           keptBands: keepBands,
         );
-        if (backdrop) {
-          _backdrop?.image.dispose();
-          _backdrop = picture;
-          return;
+        switch (part) {
+          case _Part.backdrop:
+            _backdrop?.image.dispose();
+            _backdrop = picture;
+            return;
+          case _Part.edge:
+            _setEdges([
+              // Without those that the view has left behind.
+              for (final edge in _edges)
+                if (_rectOf(edge.frame).overlaps(_rectOf(_wanted))) edge,
+              picture,
+            ]);
+          case _Part.view:
+            _picture?.image.dispose();
+            _picture = picture;
+            _setEdges(const []);
         }
-        _picture?.image.dispose();
-        _picture = picture;
         if (painted.bands != _bands) {
           _bands = painted.bands;
           _legend = MapLegend(bands: _bands);
@@ -301,11 +392,18 @@ class _DepthMapState extends State<DepthMap>
     }
   }
 
-  /// Whether two frames differ by no more than where they are, and that by no
-  /// more than [slack] pixels.
+  void _setEdges(List<CellsPicture> edges) {
+    for (final edge in _edges) {
+      if (!edges.contains(edge)) edge.image.dispose();
+    }
+    _edges = edges;
+  }
+
   static bool _isNear(MapFrame a, MapFrame b, int slack) =>
-      (a.left - b.left).abs() <= slack &&
-      (a.top - b.top).abs() <= slack &&
+      (a.left - b.left).abs() <= slack && (a.top - b.top).abs() <= slack;
+
+  /// Whether two frames differ by no more than where they are.
+  static bool _isAlike(MapFrame a, MapFrame b) =>
       a.zoom == b.zoom &&
       a.width == b.width &&
       a.height == b.height &&
@@ -401,6 +499,7 @@ class _DepthMapState extends State<DepthMap>
         painter: CellsPainter(
           backdrop: _backdrop,
           picture: _picture,
+          edges: _edges,
           view: view,
         ),
       ),
@@ -606,16 +705,18 @@ class CellsPainter extends CustomPainter {
   const CellsPainter({
     required this.backdrop,
     required this.picture,
+    required this.edges,
     required this.view,
   });
 
   final CellsPicture? backdrop;
   final CellsPicture? picture;
+  final List<CellsPicture> edges;
   final MapView view;
 
   @override
   void paint(Canvas canvas, Size size) {
-    for (final picture in [?backdrop, ?this.picture]) {
+    for (final picture in [?backdrop, ?this.picture, ...edges]) {
       final (:image, :frame, bands: _, keptBands: _) = picture;
       final pxPerCell = pow(2, frame.zoom);
       final from = Size(frame.width.toDouble(), frame.height.toDouble());
@@ -627,7 +728,10 @@ class CellsPainter extends CustomPainter {
         image,
         Offset.zero & from,
         corner & from * (view.pxPerCell / pxPerCell),
-        Paint()..filterQuality = FilterQuality.none,
+        Paint()
+          ..filterQuality = FilterQuality.none
+          // Or there would be a faint line where two pieces meet.
+          ..isAntiAlias = false,
       );
     }
   }
@@ -636,6 +740,7 @@ class CellsPainter extends CustomPainter {
   bool shouldRepaint(CellsPainter old) =>
       old.backdrop != backdrop ||
       old.picture != picture ||
+      old.edges != edges ||
       old.view.center != view.center ||
       old.view.exactZoom != view.exactZoom;
 }
