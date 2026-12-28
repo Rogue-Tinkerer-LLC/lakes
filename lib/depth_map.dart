@@ -24,6 +24,9 @@ const paintRest = Duration(milliseconds: 150);
 /// How long after a drag the next one still counts as the same move.
 const dragRest = Duration(milliseconds: 300);
 
+/// How far in from the left edge a swipe opens the menu and does not move the map.
+const menuEdge = 20.0;
+
 /// What a picture is for.
 enum _Part { view, edge, backdrop }
 
@@ -675,7 +678,7 @@ class _DepthMapState extends State<DepthMap>
   );
 }
 
-/// Takes every touch that starts on the map. That leaves no room for a tap recognizer, so a touch that does not
+/// Takes the touches that start on the map. That leaves no room for a tap recognizer, so a touch that does not
 /// move is the tap.
 class _MapGestures extends ScaleGestureRecognizer {
   /// Unlike [onEnd], comes once for a gesture of any number of fingers. True
@@ -695,6 +698,12 @@ class _MapGestures extends ScaleGestureRecognizer {
     super.didStopTrackingLastPointer(pointer);
     onAllLifted?.call(_canceled);
   }
+
+  /// Leaves the edge to the menu, but for one more finger of a pinch.
+  @override
+  bool isPointerAllowed(PointerDownEvent event) =>
+      (pointerCount > 0 || event.localPosition.dx >= menuEdge) &&
+      super.isPointerAllowed(event);
 
   @override
   void addAllowedPointer(PointerDownEvent event) {

@@ -430,6 +430,7 @@ class _DepthScreenState extends State<DepthScreen> {
           ],
         ),
         drawer: MenuDrawer(about: (_) => AboutPage(lake: widget.lake)),
+        drawerEdgeDragWidth: menuEdge + MediaQuery.paddingOf(context).left,
         // Back would else close the panel, under an open menu.
         onDrawerChanged: (isOpen) {
           if (isOpen && _panelOpen) _closePanel();

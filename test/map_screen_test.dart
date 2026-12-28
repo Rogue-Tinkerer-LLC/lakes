@@ -662,6 +662,48 @@ void main() {
       expect(find.byTooltip(strings.recenter), findsNothing);
     });
 
+    testWidgets('a swipe in from the left edge opens the menu', (tester) async {
+      Future<void> swipe(double x) async {
+        await tester.timedDragFrom(
+          Offset(x, tester.getCenter(cells).dy),
+          const Offset(240, 0),
+          const Duration(milliseconds: 250),
+        );
+        await tester.pump(const Duration(seconds: 1));
+      }
+
+      await show(tester);
+      await fixAt(tester);
+      for (final open in [false, true]) {
+        if (open) await openPanel(tester);
+        await swipe(2);
+        expect(find.byType(Drawer), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(Drawer), findsNothing);
+        // The menu closed it.
+        expect(find.byType(TextField), findsNothing);
+        expect(find.byTooltip(strings.recenter), findsNothing);
+      }
+
+      // The second finger of a pinch can be there.
+      final center = tester.getCenter(cells);
+      final right = await tester.startGesture(center + const Offset(60, 0));
+      final left = await tester.startGesture(Offset(10, center.dy));
+      await right.moveBy(const Offset(-120, 0));
+      await tester.pump();
+      await left.up();
+      await right.up();
+      await settle(tester);
+      expect(cellsOf(tester).view.zoom, lessThan(MapView.defaultZoom));
+      expect(find.byType(Drawer), findsNothing);
+
+      await swipe(40);
+      expect(find.byType(Drawer), findsNothing);
+      expect(find.byTooltip(strings.recenter), findsOneWidget);
+    });
+
     testWidgets('a pinch goes to the next levels, and still follows', (
       tester,
     ) async {
