@@ -568,6 +568,23 @@ void main() {
       expect(await result, isNull);
       expect(open, 0);
     });
+
+    testWidgets('waits the whole timeout for the backup', (tester) async {
+      var done = false;
+      final result = fetch(
+        usgs: offline,
+        state: never,
+      ).whenComplete(() => done = true);
+
+      await tester.pump();
+      expect(asked, hasLength(2));
+      await tester.pump(gaugeTimeout - const Duration(milliseconds: 1));
+      expect(done, isFalse);
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(done, isTrue);
+      expect(await result, isNull);
+      expect(open, 0);
+    });
   });
 }
 
