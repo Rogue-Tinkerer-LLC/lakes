@@ -380,6 +380,73 @@ void main() {
       expect(cellsOf(tester).view.center, isNot(before));
     });
 
+    for (final size in const [
+      Size(320, 640),
+      Size(360, 640),
+      Size(360, 800),
+      Size(393, 852),
+      Size(412, 915),
+    ]) {
+      for (final scale in [1.0, 1.3, 1.6, 2.0]) {
+        testWidgets('is not over the boat, nor the depth where both fit, at '
+            '$size and scale $scale', (tester) async {
+          await show(tester, size: size, scale: scale);
+          final panel = find
+              .descendant(
+                of: find.byType(DropPanel),
+                matching: find.byType(Material),
+              )
+              .first;
+          for (final accuracyM in [6.0, 60.0]) {
+            await fixAt(tester, accuracyM: accuracyM);
+            final before = tester.getRect(find.byType(MapReadout));
+            final boat = marksOf(tester).boat;
+            await openPanel(tester);
+            await settle(tester);
+            final end = tester.getRect(panel).bottom;
+            final map = tester.getRect(cells);
+            final readout = tester.getRect(find.byType(MapReadout));
+            final reach = Rect.fromCircle(
+              center: map.topLeft + marksOf(tester).boat!,
+              radius: 20,
+            );
+            expect(reach.top, greaterThanOrEqualTo(end - 0.01));
+            expect(map.expandToInclude(reach), map);
+            expect(reach.overlaps(readout.deflate(0.01)), isFalse);
+            if (accuracyM == 6 && (scale == 1 || size.height >= 800)) {
+              expect(readout.top, closeTo(end + 8, 0.01));
+            }
+            if (readout.top < end) {
+              // Not half of it.
+              expect(readout.topLeft, before.topLeft);
+            }
+
+            await tester.tap(button);
+            await slide(tester);
+            await settle(tester);
+            expect(tester.getRect(find.byType(MapReadout)), before);
+            expect(marksOf(tester).boat, boat);
+          }
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+
+    testWidgets('has the reason for no depth under it, clear of the request '
+        'for a level', (tester) async {
+      await show(tester, level: false);
+      if (field.evaluate().isEmpty) await openPanel(tester);
+      final end = tester.getRect(field).bottom;
+      for (final reason in NoFixReason.values) {
+        location.add(NoFix(reason));
+        await settle(tester);
+        final readout = tester.getRect(find.byType(MapReadout));
+        final request = tester.getRect(find.text(strings.enterLevel));
+        expect(readout.top, greaterThan(end));
+        expect(request.top, greaterThan(readout.bottom));
+      }
+    });
+
     testWidgets('comes down from under the app bar', (tester) async {
       await show(tester);
       final bar = tester.getRect(find.byType(AppBar)).bottom;

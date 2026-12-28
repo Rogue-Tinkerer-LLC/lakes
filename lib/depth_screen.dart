@@ -111,6 +111,7 @@ class _DepthScreenState extends State<DepthScreen> {
 
   /// Whether the water level is out over the map.
   bool _panelOpen = false;
+  double _panelHeight = 0;
   bool _menuOpen = false;
 
   @override
@@ -396,6 +397,7 @@ class _DepthScreenState extends State<DepthScreen> {
       awaitsBoat: _awaitsBoat,
       // Without a usable level, the map says so itself.
       reading: reading.text == noLevel ? null : reading,
+      covered: _panelHeight,
     );
   }
 
@@ -467,6 +469,11 @@ class _DepthScreenState extends State<DepthScreen> {
             panel: DropPanel(
               open: _panelOpen,
               onClose: _closePanel,
+              onHeight: (height) {
+                if (height != _panelHeight) {
+                  setState(() => _panelHeight = height);
+                }
+              },
               child: LayoutBuilder(
                 builder: (context, constraints) =>
                     _panelRows(context, constraints.maxWidth),

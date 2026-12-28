@@ -15,11 +15,15 @@ class DropPanel extends StatefulWidget {
     super.key,
     required this.open,
     required this.onClose,
+    required this.onHeight,
     required this.child,
   });
 
   final bool open;
   final VoidCallback onClose;
+
+  /// Gets the height it takes once out, or 0 once it is told to close.
+  final ValueChanged<double> onHeight;
   final Widget child;
 
   @override
@@ -70,52 +74,61 @@ class _DropPanelState extends State<DropPanel>
     _settle();
   }
 
+  void _reportHeight(Duration _) {
+    if (!mounted) return;
+    widget.onHeight(widget.open ? _panel.currentContext!.size!.height : 0);
+  }
+
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _slide,
-    builder: (context, panel) => _slide.value == 0 && !widget.open
-        ? const SizedBox.shrink()
-        : ClipRect(
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  excludeFromSemantics: true,
-                  onTap: widget.onClose,
-                ),
-                Align(
-                  alignment: Alignment.topCenter,
-                  child: FractionalTranslation(
-                    translation: Offset(0, _slide.value - 1),
-                    child: panel,
+  Widget build(BuildContext context) {
+    // Known only once it is laid out.
+    WidgetsBinding.instance.addPostFrameCallback(_reportHeight);
+    return AnimatedBuilder(
+      animation: _slide,
+      builder: (context, panel) => _slide.value == 0 && !widget.open
+          ? const SizedBox.shrink()
+          : ClipRect(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    excludeFromSemantics: true,
+                    onTap: widget.onClose,
                   ),
-                ),
-              ],
+                  Align(
+                    alignment: Alignment.topCenter,
+                    child: FractionalTranslation(
+                      translation: Offset(0, _slide.value - 1),
+                      child: panel,
+                    ),
+                  ),
+                ],
+              ),
             ),
+      child: GestureDetector(
+        key: _panel,
+        // What fits does not scroll, which leaves the swipe to this.
+        onVerticalDragUpdate: _onDrag,
+        onVerticalDragEnd: _onDragEnd,
+        excludeFromSemantics: true,
+        child: Material(
+          color: Theme.of(context).colorScheme.surface,
+          shape: Border(
+            bottom: BorderSide(color: Theme.of(context).colorScheme.onSurface),
           ),
-    child: GestureDetector(
-      key: _panel,
-      // What fits does not scroll, which leaves the swipe to this.
-      onVerticalDragUpdate: _onDrag,
-      onVerticalDragEnd: _onDragEnd,
-      excludeFromSemantics: true,
-      child: Material(
-        color: Theme.of(context).colorScheme.surface,
-        shape: Border(
-          bottom: BorderSide(color: Theme.of(context).colorScheme.onSurface),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Flexible(child: SingleChildScrollView(child: widget.child)),
-            const _Handle(),
-          ],
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Flexible(child: SingleChildScrollView(child: widget.child)),
+              const _Handle(),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Shows that the panel can be swiped away, and takes the swipe when the rest
