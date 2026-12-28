@@ -19,7 +19,7 @@ Bureau of Reclamation, or the U.S. Geological Survey.
 - A map of the lake in shades of blue, where darker is deeper. Pinch to zoom, drag to move, and tap a
   place to see its estimated depth
 - Your boat on the map, as an arrow that shows your heading
-- Your speed and position
+- Your speed, while you move over the lake
 
 The water level comes from the lake gauge, or you can type one in. The map is stored in the app, so it
 needs no signal once it has a level. A level is used for up to 7 days.
