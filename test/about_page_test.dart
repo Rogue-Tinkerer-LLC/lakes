@@ -14,7 +14,7 @@ void main() {
   setUp(
     () => PackageInfo.setMockInitialValues(
       appName: 'Lake Pueblo',
-      packageName: 'com.roguetinkerer.sonar',
+      packageName: 'com.roguetinkerer.lakes',
       version: '1.2.3',
       buildNumber: '45',
       buildSignature: '',

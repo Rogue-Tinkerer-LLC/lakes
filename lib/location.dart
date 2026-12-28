@@ -80,7 +80,7 @@ Stream<LocationUpdate> locationUpdates() async* {
 
 /// Android is read straight from its GPS, by `MainActivity`.
 Stream<Fix> _fixes() => Platform.isAndroid
-    ? const EventChannel('com.roguetinkerer.sonar/gps')
+    ? const EventChannel('com.roguetinkerer.lakes/gps')
           .receiveBroadcastStream()
           .map((event) => fixFromAndroid(event as Map))
     : fixesFromApple(

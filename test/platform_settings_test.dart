@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lakes/strings.dart' as strings;
 
-const _id = 'com.roguetinkerer.sonar';
+const _id = 'com.roguetinkerer.lakes';
 
 void main() {
   final manifest = File('android/app/src/main/AndroidManifest.xml')

@@ -1,4 +1,4 @@
-package com.roguetinkerer.sonar
+package com.roguetinkerer.lakes
 
 import android.content.Context
 import android.location.Location
@@ -18,7 +18,7 @@ class MainActivity : FlutterActivity() {
         val manager = applicationContext.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val stream = GpsStream(manager)
         gps = stream
-        EventChannel(flutterEngine.dartExecutor.binaryMessenger, "com.roguetinkerer.sonar/gps")
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, "com.roguetinkerer.lakes/gps")
             .setStreamHandler(stream)
     }
 
