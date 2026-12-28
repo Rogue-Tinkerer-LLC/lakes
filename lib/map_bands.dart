@@ -9,9 +9,14 @@ const _steps = [1, 2, 5, 10, 20];
 
 /// How many bands a view is divided in.
 enum BandStyle {
+  /// For the depths near the middle of the view. The first band also holds
+  /// everything shallower, and the last everything deeper.
+  near(6, 10),
+
+  /// For all of the depths in view.
   wide(6, 10),
 
-  /// With a line at each edge, since the shades are closer to each other.
+  /// Like [wide], with a line at each edge, since the shades are closer to each other.
   fine(10, 16);
 
   const BandStyle(this.least, this.most);
@@ -20,9 +25,12 @@ enum BandStyle {
   final int most;
 }
 
-const bandStyle = String.fromEnvironment('MAP_BANDS') == 'fine'
+const _style = String.fromEnvironment('MAP_BANDS');
+const bandStyle = _style == 'fine'
     ? BandStyle.fine
-    : BandStyle.wide;
+    : _style == 'wide'
+    ? BandStyle.wide
+    : BandStyle.near;
 
 /// How the map's shades divide the depths in view: [count] bands, each [step]
 /// feet deep, from the lightest at the shallowest.
@@ -35,8 +43,9 @@ class DepthBands {
   });
 
   /// The finest bands that cover whole-foot depths from [shallowest] to
-  /// [deepest]. A flat floor gets spare bands at the deep end, so that it looks
-  /// flat.
+  /// [deepest]. A flat floor gets spare bands, so that it looks flat. They are
+  /// at the deep end, or for [BandStyle.near] at both, so that a hump or a hole
+  /// farther off shows.
   factory DepthBands.covering(
     int shallowest,
     int deepest, [
@@ -46,10 +55,13 @@ class DepthBands {
       (step) => _spanned(step, shallowest, deepest) <= style.most,
       orElse: () => _steps.last,
     );
+    final spanned = _spanned(step, shallowest, deepest);
+    final spare = max(style.least - spanned, 0);
+    final above = style == BandStyle.near ? (spare + 1) ~/ 2 : 0;
     return DepthBands(
       step: step,
-      first: shallowest ~/ step,
-      count: max(_spanned(step, shallowest, deepest), style.least),
+      first: max(shallowest ~/ step - above, 0),
+      count: max(spanned, style.least),
       style: style,
     );
   }

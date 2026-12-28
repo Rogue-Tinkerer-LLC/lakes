@@ -33,6 +33,29 @@ class MapLegend extends StatelessWidget {
               ),
             ),
     );
+    // What the numbers at the edges cannot say of the bands at the ends.
+    final ends = bandStyle != BandStyle.near
+        ? null
+        : SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 12,
+              children: [
+                for (final text in switch (bands) {
+                  null => const ['', ''],
+                  final bands => [
+                    if (bands.first == 0)
+                      ''
+                    else
+                      strings.orLess(bands.fromFt + bands.step - 1),
+                    strings.orMore(bands.toFt - bands.step),
+                  ],
+                })
+                  Text(text, style: _style),
+              ],
+            ),
+          );
     final hatch = Row(
       mainAxisSize: MainAxisSize.min,
       spacing: 4,
@@ -54,13 +77,13 @@ class MapLegend extends StatelessWidget {
             hatchWidth > constraints.maxWidth * 0.35
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [bar, hatch],
+                children: [bar, ?ends, hatch],
               )
             : Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 16,
                 children: [
-                  Expanded(child: bar),
+                  Expanded(child: Column(children: [bar, ?ends])),
                   hatch,
                 ],
               ),
@@ -95,7 +118,7 @@ class LegendPainter extends CustomPainter {
   TextPainter _label(int edge) => TextPainter(
     text: TextSpan(
       // The unit once, where there is always room for it.
-      text: edge == 0
+      text: edge == 0 && bands.style != BandStyle.near
           ? strings.feet(bands.fromFt)
           : '${bands.fromFt + edge * bands.step}',
       style: style.copyWith(color: ink),
@@ -107,6 +130,7 @@ class LegendPainter extends CustomPainter {
   /// The labels that fit in [width], and where each starts.
   List<(double, TextPainter)> _labels(double width) {
     final bandWidth = width / bands.count;
+    if (bands.style == BandStyle.near) return _labelsBetween(bandWidth);
     final widest = _label(bands.count);
     final first = _label(0);
     // The others are centered on their edges, but the first and last labels
@@ -123,6 +147,23 @@ class LegendPainter extends CustomPainter {
                 : min(edge * bandWidth - label.width / 2, width - label.width),
             label,
           ),
+    ];
+  }
+
+  /// Only for the edges between two bands, since the ones at the ends go on. A
+  /// first band that starts at 0 does not.
+  List<(double, TextPainter)> _labelsBetween(double bandWidth) {
+    final widest = _label(bands.count);
+    final every = ((widest.width + 6) / bandWidth).ceil();
+    widest.dispose();
+    return [
+      for (
+        var edge = bands.first == 0 ? 0 : 1;
+        edge < bands.count;
+        edge += every
+      )
+        if (_label(edge) case final label)
+          (max(edge * bandWidth - label.width / 2, 0), label),
     ];
   }
 

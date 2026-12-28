@@ -121,6 +121,8 @@ String wideAccuracy(int accuracy, int radius) =>
 
 // The map.
 String dangerous(int feet) => 'Under $feet ft';
+String orLess(int feet) => '$feet ft or less';
+String orMore(int feet) => '$feet ft or more';
 const recenter = 'Center on the boat';
 const openMap = 'Open the map';
 

@@ -42,7 +42,7 @@ void main() {
       colors: colors,
     );
     final floor = lakeOf([row, row, row]).floor;
-    final painted = paintCells(floor, null, frame);
+    final painted = paintCells(floor, null, frame, style: BandStyle.wide);
     return (
       cell: (cell) => [
         for (var y = 0; y < 8; y++)
@@ -160,7 +160,7 @@ void main() {
       height: 2,
       levelFt: level,
       colors: MapColors.dark,
-    ));
+    ), style: BandStyle.wide);
     expect(painted.bands!.fromFt, 0);
     // The other three are deep. This one is hatched, or the lightest.
     expect(
@@ -227,6 +227,85 @@ void main() {
           );
         }
       }
+    });
+  });
+
+  group('bands for the depths near the middle', () {
+    /// 200 by 100 cells, 1 px each: a bank from dry at the west edge down to 40
+    /// ft at column 40, then a flat floor of 57 ft with a low hump east of its
+    /// middle.
+    PaintedCells paintBank({DepthBands? were, bool keepBands = false}) {
+      final row = [
+        for (var col = 0; col < 200; col++)
+          value(
+            col < 40
+                ? col.toDouble()
+                : col >= 130 && col < 160
+                ? 56
+                : 57,
+          ),
+      ];
+      return paintCells(
+        lakeOf([for (var i = 0; i < 100; i++) row]).floor,
+        null,
+        (
+          zoom: 0,
+          left: 0,
+          top: 0,
+          width: 200,
+          height: 100,
+          levelFt: level,
+          colors: MapColors.dark,
+        ),
+        were: were,
+        keepBands: keepBands,
+        style: BandStyle.near,
+      );
+    }
+
+    List<Color> middleRow(PaintedCells painted) => [
+      for (var x = 0; x < 200; x++) color(painted.pixels[50 * 200 + x]),
+    ];
+
+    test('leave out the bank past a fifth of the width', () {
+      final painted = paintBank();
+      expect('${painted.bands}', '54 to 60 ft by 1');
+      final row = middleRow(painted);
+      expect(row[10], band(0, 6));
+      expect(row[39], band(0, 6));
+      expect(row[100], band(3, 6));
+      expect(row[145], band(2, 6));
+    });
+
+    test('stay as they were when told to, as under a finger', () {
+      final were = DepthBands.covering(10, 20, BandStyle.near);
+      expect(paintBank(were: were, keepBands: true).bands, were);
+      expect(paintBank(were: were).bands, isNot(were));
+    });
+
+    test('stay as they were with no water near the middle', () {
+      final floor = lakeOf([
+        [for (var col = 0; col < 200; col++) col < 20 ? value(30) : null],
+      ]).floor;
+      final frame = (
+        zoom: 0,
+        left: 0,
+        top: 0,
+        width: 200,
+        height: 1,
+        levelFt: level,
+        colors: MapColors.dark,
+      );
+      final were = DepthBands.covering(3, 20, BandStyle.near);
+      expect(
+        paintCells(floor, null, frame, were: were, style: BandStyle.near).bands,
+        were,
+      );
+      // For want of anything better.
+      expect(
+        paintCells(floor, null, frame, style: BandStyle.near).bands!.bandOf(30),
+        inInclusiveRange(1, 4),
+      );
     });
   });
 }

@@ -24,6 +24,10 @@ typedef MapFrame = ({
 /// Width of the shoreline, which is drawn on the ground beside the water.
 const _shorePx = 2;
 
+/// The part of the frame's width that sets the depths for [BandStyle.near], as
+/// the radius of a circle in its middle.
+const _nearShare = 0.2;
+
 /// The pixels of a frame, as red, green, blue, and alpha bytes, and the bands
 /// they are shaded by.
 typedef PaintedCells = ({Uint32List pixels, DepthBands? bands});
@@ -76,27 +80,47 @@ PaintedCells paintCells(
   }
   final dryFrom = depths.length;
 
-  var highest = -1;
-  var lowest = dryFrom;
-  for (final value in values) {
-    if (value >= dryFrom) continue;
-    if (value > highest) highest = value;
-    if (value < lowest) lowest = value;
+  /// The shallowest and deepest value under water, within [radius] cells of the
+  /// middle.
+  ({int highest, int lowest})? range(double radius) {
+    var highest = -1;
+    var lowest = dryFrom;
+    for (var row = 0; row < rows; row++) {
+      final y = row + 0.5 - rows / 2;
+      for (var col = 0; col < cols; col++) {
+        final value = values[row * cols + col];
+        if (value >= dryFrom) continue;
+        final x = col + 0.5 - cols / 2;
+        if (x * x + y * y > radius * radius) continue;
+        if (value > highest) highest = value;
+        if (value < lowest) lowest = value;
+      }
+    }
+    return highest < 0 ? null : (highest: highest, lowest: lowest);
   }
+
+  final all = range(double.infinity);
   var bands = were;
-  if (highest >= 0 && !(keepBands && were != null)) {
-    final (shallowest, deepest) = (depths[highest], depths[lowest]);
-    bands =
-        were?.next(shallowest, deepest) ??
-        DepthBands.covering(shallowest, deepest, style);
+  if (all != null && !(keepBands && were != null)) {
+    // With no water near the middle, the last bands will do.
+    final near = style == BandStyle.near
+        ? range(frame.width / (1 << shift) * _nearShare) ??
+              (were == null ? all : null)
+        : all;
+    if (near != null) {
+      final (shallowest, deepest) = (depths[near.highest], depths[near.lowest]);
+      bands =
+          were?.next(shallowest, deepest) ??
+          DepthBands.covering(shallowest, deepest, style);
+    }
   }
 
   final fine = style == BandStyle.fine;
   final bandAt = Uint8List(dryFrom);
   final shades = Uint32List(dryFrom);
   final edges = Uint32List(dryFrom);
-  for (var value = max(lowest, 0); value <= highest; value++) {
-    final band = bandAt[value] = bands!.bandOf(depths[value]);
+  for (var value = 0; bands != null && value < dryFrom; value++) {
+    final band = bandAt[value] = bands.bandOf(depths[value]);
     shades[value] = _rgba(MapColors.band(band, bands.count));
     if (fine) edges[value] = _rgba(MapColors.edge(band, bands.count));
   }

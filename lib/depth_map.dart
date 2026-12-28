@@ -217,7 +217,9 @@ class _DepthMapState extends State<DepthMap>
     final last = _picture?.frame;
     // Following a finger exactly would only keep the painter busy.
     final slack = _moving ? _margin ~/ 2 : 0;
-    if (last == null || !_isNear(last, frame, slack)) {
+    if (last == null ||
+        !_isNear(last, frame, slack) ||
+        (_picture!.keptBands && !_moving)) {
       unawaited(_paint(frame));
       return;
     }
@@ -235,9 +237,11 @@ class _DepthMapState extends State<DepthMap>
   Future<void> _paint(MapFrame frame, {bool backdrop = false}) async {
     _painting = true;
     final bands = _bands;
+    // The shades hold still under a finger.
+    final keepBands = backdrop || (_moving && bandStyle == BandStyle.near);
     try {
       final painted = await MapPainter.of(_floor)
-          .paint(frame, bands: bands, keepBands: backdrop);
+          .paint(frame, bands: bands, keepBands: keepBands);
       final done = Completer<ui.Image>();
       ui.decodeImageFromPixels(
         painted.pixels.buffer.asUint8List(),
@@ -252,7 +256,12 @@ class _DepthMapState extends State<DepthMap>
         return;
       }
       setState(() {
-        final picture = (image: image, frame: frame, bands: painted.bands);
+        final picture = (
+          image: image,
+          frame: frame,
+          bands: painted.bands,
+          keptBands: keepBands,
+        );
         if (backdrop) {
           _backdrop?.image.dispose();
           _backdrop = picture;
@@ -554,7 +563,14 @@ class _AbovePoint extends SingleChildLayoutDelegate {
 }
 
 /// Painted cells, which part of the grid they are, and the bands they show.
-typedef CellsPicture = ({ui.Image image, MapFrame frame, DepthBands? bands});
+typedef CellsPicture = ({
+  ui.Image image,
+  MapFrame frame,
+  DepthBands? bands,
+
+  /// Whether the bands were kept from the picture before it.
+  bool keptBands,
+});
 
 /// The last pictures of the cells, moved to where the view has them now.
 class CellsPainter extends CustomPainter {
@@ -571,7 +587,7 @@ class CellsPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     for (final picture in [?backdrop, ?this.picture]) {
-      final (:image, :frame, bands: _) = picture;
+      final (:image, :frame, bands: _, keptBands: _) = picture;
       final pxPerCell = pow(2, frame.zoom);
       final from = Size(frame.width.toDouble(), frame.height.toDouble());
       final corner = view.toScreen((

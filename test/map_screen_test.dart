@@ -208,7 +208,7 @@ void main() {
       final map = tester.getRect(find.byType(DepthMap));
       expect(map.left, 0);
       expect(map.width, 360);
-      expect(tester.getSize(cells).height, greaterThan(150));
+      expect(tester.getSize(cells).height, greaterThan(140));
       final shallow = find.textContaining('within a 98\u00A0ft radius');
       expect(tester.getBottomLeft(shallow).dy, lessThanOrEqualTo(map.top));
       final age = tester.getRect(find.text('Entered just now'));
@@ -551,6 +551,24 @@ void main() {
       expect(LegendPainter.labeledEdges(6, 40, 30), [0, 1, 2, 3, 4, 5, 6]);
       expect(LegendPainter.labeledEdges(6, 40, 40), [0, 2, 4, 6]);
       expect(LegendPainter.labeledEdges(7, 20, 50), [0, 3, 6]);
+    });
+
+    testWidgets('says that the bands at the ends go on', (tester) async {
+      Future<void> showBands(int shallowest, int deepest) => tester.pumpWidget(
+        MaterialApp(
+          home: MapLegend(
+            bands: DepthBands.covering(shallowest, deepest, BandStyle.near),
+          ),
+        ),
+      );
+      await showBands(57, 58);
+      expect(find.text('55 ft or less'), findsOneWidget);
+      expect(find.text('60 ft or more'), findsOneWidget);
+
+      // Nothing is shallower than 0.
+      await showBands(0, 9);
+      expect(find.textContaining('or less'), findsNothing);
+      expect(find.textContaining('or more'), findsOneWidget);
     });
 
     test('has room between the numbers on a 360 px phone', () {
