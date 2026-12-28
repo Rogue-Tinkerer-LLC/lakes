@@ -11,17 +11,18 @@ import 'package:sonar/level.dart';
 import 'fixtures.dart';
 
 void main() {
-  /// Three days of readings every 15 minutes, newest first in [newest], and the
-  /// rest at 4861.7 ft.
+  /// Three days of readings every 15 minutes, newest first in [newest], and all
+  /// earlier ones at [rest].
   List<GaugeReading> readings({
     List<double> newest = const [],
+    double rest = 4861.7,
     int count = 288,
     Duration age = const Duration(minutes: 20),
   }) => [
     for (var i = count - 1; i >= 0; i--)
       (
         time: noon.subtract(age + const Duration(minutes: 15) * i),
-        feet: i < newest.length ? newest[i] : 4861.7,
+        feet: i < newest.length ? newest[i] : rest,
       ),
   ];
 
@@ -51,6 +52,34 @@ void main() {
         expect(choose(readings(newest: newest))!.feet, 4861.7);
       });
     }
+
+    test('ignores the bad reading of October 13, 2026', () {
+      // The feed's own numbers, newest first. The lake stood at 4858.2 ft.
+      const newest = [
+        4766.9,
+        4858.17,
+        4858.17,
+        4858.16,
+        4858.16,
+        4858.17,
+        4858.16,
+        4858.16, //
+      ];
+      final level = choose(readings(newest: newest, rest: 4858.16))!;
+
+      expect(level.feet, closeTo(4858.16, 0.01));
+    });
+
+    test('gives no level when half of the last 8 are bad', () {
+      expect(choose(readings(newest: List.filled(3, 4766.9)))!.feet, 4861.7);
+      for (final bad in [4, 5, 8, 20]) {
+        expect(
+          choose(readings(newest: List.filled(bad, 4766.9))),
+          isNull,
+          reason: '$bad bad readings',
+        );
+      }
+    });
 
     test('dates the level by the newest usable reading', () {
       expect(
