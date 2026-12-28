@@ -1002,6 +1002,11 @@ void main() {
     testWidgets('has no empty edge while a finger drags or zooms it', (
       tester,
     ) async {
+      // Wide enough that a drag can pass what a picture holds around the map.
+      lake = lakeOf([
+        for (var row = 0; row < 400; row++)
+          [for (var col = 0; col < 600; col++) 1700 - col],
+      ]);
       await show(tester);
       await fixAt(tester);
       await settle(tester);
@@ -1021,6 +1026,7 @@ void main() {
       }
 
       // Faster than any picture could come.
+      final before = cellsOf(tester).view.center.col;
       final center = tester.getCenter(cells);
       final finger = await tester.startGesture(center);
       for (var step = 1; step <= 6; step++) {
@@ -1028,6 +1034,8 @@ void main() {
         await tester.pump(const Duration(milliseconds: 16));
         await expectCovered('drag $step');
       }
+      // Past the 128 px that a picture holds, at 2 px to a cell.
+      expect((cellsOf(tester).view.center.col - before) * 2, greaterThan(128));
       await finger.up();
       await settle(tester);
 
