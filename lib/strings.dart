@@ -177,11 +177,10 @@ const helpSupportTitle = 'Questions and problems';
 // The rest of the readings.
 const speedLabel = 'Speed';
 String speed(int mph) => '$mph mph';
-const headingLabel = 'Heading';
-const headingInfo =
-    'When the boat is moving, this is the direction it is going, from true '
-    'north. A heading marked magnetic is where the phone points, from '
-    'magnetic north. Do not steer by it.';
+const compassTitle = 'Compass';
+const compassInfo =
+    'The compass shows where the phone points, or where the boat is going when '
+    'it moves. Do not steer by it.';
 String heading(String spoken) => 'Heading $spoken';
 const noHeading = 'No heading';
 const accuracyLabel = 'Accuracy';

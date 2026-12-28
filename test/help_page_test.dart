@@ -15,8 +15,8 @@ const entries = [
   (strings.helpNoLevelTitle, strings.helpNoLevel),
   (strings.helpDepthTitle, strings.helpDepth),
   (strings.shallowestLabel, strings.shallowestInfo),
-  (strings.headingLabel, strings.headingInfo),
   (strings.accuracyLabel, strings.accuracyInfo),
+  (strings.compassTitle, strings.compassInfo),
   (strings.helpBottomTitle, strings.helpBottom),
   (strings.helpPositionTitle, strings.helpPosition),
   (strings.helpWrongLevelTitle, strings.helpWrongLevel),
@@ -60,6 +60,8 @@ void main() {
       'phone height',
       'Settings',
       'set from GPS',
+      'magnetic',
+      'true north',
     ];
     final texts = [
       for (final (title, text) in entries) ...[title, text],
