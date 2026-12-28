@@ -134,8 +134,9 @@ const northUp = 'North is up';
 /// Under the boat.
 String speed(int mph) => '$mph mph';
 
-// The button for the depth and the level.
+// The button for the depth and the level, and what it says without a level.
 const openPanel = 'Depth and water level';
+const levelNeeded = 'Water level needed';
 
 // Setting the level.
 const levelLabel = 'Water level';

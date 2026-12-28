@@ -82,6 +82,7 @@ class _DepthScreenState extends State<DepthScreen> {
 
   /// Whether the last lookup failed. One still running has not.
   bool _gaugeFailed = false;
+  bool _lookingUp = false;
   String? _note;
   Fix? _fix;
 
@@ -152,10 +153,12 @@ class _DepthScreenState extends State<DepthScreen> {
       return;
     }
     final started = _gaugeAsked = widget.now();
+    _lookingUp = true;
     final level = await widget.fetchGaugeLevel();
     // A later lookup knows better, whichever of them ends last.
     if (!mounted || _gaugeAsked != started) return;
     setState(() {
+      _lookingUp = false;
       _gaugeFailed = level == null;
       if (level == null) return;
       _gauge = level;
@@ -273,6 +276,10 @@ class _DepthScreenState extends State<DepthScreen> {
       (_gauge?.isFresh(widget.now()) ?? false) ? _gauge : null;
 
   LevelInUse? get _level => levelInUse(_saved, _gauge, widget.now());
+
+  /// Whether there can be no depth until the user gives a level. Not while the
+  /// first lookup may still bring one.
+  bool get _needsLevel => _level == null && (!_lookingUp || _gaugeFailed);
 
   bool get _isTyping => _typing?.isActive ?? false;
 
@@ -414,7 +421,13 @@ class _DepthScreenState extends State<DepthScreen> {
           title: const Text(strings.appName),
           // Or it would change color as the panel scrolls.
           scrolledUnderElevation: 0,
-          actions: [PanelButton(open: _panelOpen, onPressed: _togglePanel)],
+          actions: [
+            PanelButton(
+              open: _panelOpen,
+              alarmed: _needsLevel,
+              onPressed: _togglePanel,
+            ),
+          ],
         ),
         drawer: MenuDrawer(about: (_) => AboutPage(lake: widget.lake)),
         // Back would else close the panel, under an open menu.
