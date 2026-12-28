@@ -1329,9 +1329,10 @@ void main() {
       'draws the accuracy to scale, and the heading from true north',
       (tester) async {
         await show(tester);
-        await fixAt(tester, accuracyM: 20);
+        // Rough enough that the circle clears the arrow.
+        await fixAt(tester, accuracyM: 90);
         final marks = marksOf(tester);
-        expect(marks.accuracyPx, closeTo(20 * feetPerMetre / cellFt * 2, 1e-6));
+        expect(marks.accuracyPx, closeTo(90 * feetPerMetre / cellFt * 2, 1e-6));
         expect(marks.arrow, isNull);
 
         // True east.
@@ -1354,6 +1355,13 @@ void main() {
           pixel(origin + boat + const Offset(-12, 0)),
           isNot(MapColors.mark),
         );
+        // The circle, west of the boat: a dark line with light on each side.
+        double west(double far) =>
+            pixel(origin + boat - Offset(far, 0)).computeLuminance();
+        final radius = marks.accuracyPx!;
+        expect(west(radius), lessThan(0.1));
+        expect(west(radius - 2), greaterThan(0.5));
+        expect(west(radius + 2), greaterThan(0.5));
       },
     );
 
