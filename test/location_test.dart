@@ -169,8 +169,24 @@ void main() {
       expect(fix.time, noon);
       expect(fix.lat, 38.27);
       expect(fix.lon, -104.78);
+      expect(fix.accuracyM, 5);
+      expect(fix.speedMps, 0);
+      expect(fix.courseDeg, isNull);
     });
   }
+
+  test('parseFakeFix reads a speed in mph, and a course', () {
+    final fix = parseFakeFix('38.2700,-104.7800,1463.3,12,300', noon);
+
+    expect(fix.lat, 38.27);
+    expect(fix.lon, -104.78);
+    expect(fix.speedMps, closeTo(5.36, 0.01));
+    expect(fix.courseDeg, 300);
+    // The course can be left out too.
+    final noCourse = parseFakeFix('38.2700,-104.7800,1463.3,12', noon);
+    expect(noCourse.speedMps, fix.speedMps);
+    expect(noCourse.courseDeg, isNull);
+  });
 
   group('compassFromOrientation', () {
     double heading(Quaternion quaternion) => compassFromOrientation(

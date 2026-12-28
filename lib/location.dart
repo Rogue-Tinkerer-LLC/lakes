@@ -26,8 +26,9 @@ class NoFix extends LocationUpdate {
   final NoFixReason reason;
 }
 
-/// Latitude and longitude, separated by a comma. For trying the app away from
-/// the lake.
+/// For trying the app away from the lake: `38.27,-104.78`, or
+/// `38.27,-104.78,0,12,300` for a boat that reports 12 mph on a course of 300
+/// degrees from true north. See [parseFakeFix].
 const _fakeFix = String.fromEnvironment('FAKE_FIX');
 
 const _retry = Duration(seconds: 2);
@@ -132,10 +133,20 @@ Fix fixFromApple(Position position) => Fix(
       : null,
 );
 
-/// Anything after the longitude is ignored, since it once took a height too.
+/// Latitude, longitude, a height that is ignored, speed in mph, and course in
+/// degrees clockwise from true north. All after the longitude can be left out.
+/// The position stays put, whatever the speed.
 Fix parseFakeFix(String text, DateTime time) {
-  final [lat, lon, ...] = text.split(',').map(double.parse).toList();
-  return Fix(time: time, lat: lat, lon: lon, accuracyM: 5, speedMps: 0);
+  final values = text.split(',').map(double.parse).toList();
+  final [lat, lon, ...] = values;
+  return Fix(
+    time: time,
+    lat: lat,
+    lon: lon,
+    accuracyM: 5,
+    speedMps: (values.elementAtOrNull(3) ?? 0) / mphPerMps,
+    courseDeg: values.elementAtOrNull(4),
+  );
 }
 
 /// Where the phone points, in degrees from magnetic north.
