@@ -12,6 +12,7 @@ import 'package:sonar/format.dart';
 import 'package:sonar/lake.dart';
 import 'package:sonar/level.dart';
 import 'package:sonar/location.dart';
+import 'package:sonar/map_bands.dart';
 import 'package:sonar/map_colors.dart';
 import 'package:sonar/map_legend.dart';
 import 'package:sonar/map_page.dart';
@@ -482,6 +483,26 @@ void main() {
       expect(LegendPainter.labeledEdges(6, 40, 30), [0, 1, 2, 3, 4, 5, 6]);
       expect(LegendPainter.labeledEdges(6, 40, 40), [0, 2, 4, 6]);
       expect(LegendPainter.labeledEdges(7, 20, 50), [0, 3, 6]);
+    });
+
+    test('has room between the numbers on a 360 px phone', () {
+      for (final style in BandStyle.values) {
+        for (var deepest = 0; deepest <= 147; deepest++) {
+          final painter = LegendPainter(
+            bands: DepthBands.covering(0, deepest, style),
+            ink: Colors.white,
+            style: const TextStyle(fontFamily: 'Roboto', fontSize: 13),
+            textScaler: TextScaler.noScaling,
+          );
+          // What the hatch and the margins leave.
+          final spans = painter.labelSpans(224);
+          expect(spans.length, greaterThan(2));
+          for (var i = 1; i < spans.length; i++) {
+            expect(spans[i].$1 - spans[i - 1].$2, greaterThan(4));
+          }
+          expect(spans.last.$2, lessThanOrEqualTo(224));
+        }
+      }
     });
   });
 

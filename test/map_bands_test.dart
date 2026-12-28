@@ -78,4 +78,35 @@ void main() {
       expect(deep.next(0, 39).step, 5);
     });
   });
+
+  group('fine bands', () {
+    const fine = BandStyle.fine;
+
+    test('are 10 to 16 for any depths', () {
+      for (var shallowest = 0; shallowest <= 147; shallowest++) {
+        for (var deepest = shallowest; deepest <= 147; deepest++) {
+          final bands = DepthBands.covering(shallowest, deepest, fine);
+          expect(bands.count, inInclusiveRange(10, 16), reason: '$bands');
+          expect(bands.fromFt, lessThanOrEqualTo(shallowest));
+          expect(bands.toFt, greaterThan(deepest));
+        }
+      }
+      expect('${DepthBands.covering(0, 69, fine)}', '0 to 70 ft by 5');
+    });
+
+    test('do not flip as a boat goes back and forth', () {
+      for (var shallowest = 1; shallowest < 100; shallowest++) {
+        for (var deepest = shallowest; deepest < 147; deepest++) {
+          for (final (top, bottom) in [(1, 0), (0, 1), (1, 1), (-1, 1)]) {
+            final settled = DepthBands.covering(shallowest, deepest, fine)
+                .next(shallowest + top, deepest + bottom)
+                .next(shallowest, deepest);
+            final there = settled.next(shallowest + top, deepest + bottom);
+            expect(there, settled, reason: '$shallowest to $deepest');
+            expect(there.next(shallowest, deepest), settled);
+          }
+        }
+      }
+    });
+  });
 }

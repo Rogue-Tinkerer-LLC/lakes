@@ -6,8 +6,23 @@ import 'dart:math';
 const dangerousFt = 3;
 
 const _steps = [1, 2, 5, 10, 20];
-const minBands = 6;
-const maxBands = 10;
+
+/// How many bands a view is divided in.
+enum BandStyle {
+  wide(6, 10),
+
+  /// With a line at each edge, since the shades are closer to each other.
+  fine(10, 16);
+
+  const BandStyle(this.least, this.most);
+
+  final int least;
+  final int most;
+}
+
+const bandStyle = String.fromEnvironment('MAP_BANDS') == 'fine'
+    ? BandStyle.fine
+    : BandStyle.wide;
 
 /// How the map's shades divide the depths in view: [count] bands, each [step]
 /// feet deep, from the lightest at the shallowest.
@@ -16,20 +31,26 @@ class DepthBands {
     required this.step,
     required this.first,
     required this.count,
+    this.style = bandStyle,
   });
 
   /// The finest bands that cover whole-foot depths from [shallowest] to
   /// [deepest]. A flat floor gets spare bands at the deep end, so that it looks
   /// flat.
-  factory DepthBands.covering(int shallowest, int deepest) {
+  factory DepthBands.covering(
+    int shallowest,
+    int deepest, [
+    BandStyle style = bandStyle,
+  ]) {
     final step = _steps.firstWhere(
-      (step) => _spanned(step, shallowest, deepest) <= maxBands,
+      (step) => _spanned(step, shallowest, deepest) <= style.most,
       orElse: () => _steps.last,
     );
     return DepthBands(
       step: step,
       first: shallowest ~/ step,
-      count: max(_spanned(step, shallowest, deepest), minBands),
+      count: max(_spanned(step, shallowest, deepest), style.least),
+      style: style,
     );
   }
 
@@ -42,6 +63,7 @@ class DepthBands {
   /// How many steps down the first band starts.
   final int first;
   final int count;
+  final BandStyle style;
 
   int get fromFt => first * step;
   int get toFt => (first + count) * step;
@@ -56,21 +78,25 @@ class DepthBands {
   DepthBands next(int shallowest, int deepest) {
     final grown = shallowest >= fromFt && deepest < toFt
         ? this
-        : DepthBands.covering(min(shallowest, fromFt), max(deepest, toFt - 1));
+        : DepthBands.covering(
+            min(shallowest, fromFt),
+            max(deepest, toFt - 1),
+            style,
+          );
     return grown._isLoose(shallowest, deepest)
-        ? DepthBands.covering(shallowest, deepest)
+        ? DepthBands.covering(shallowest, deepest, style)
         : grown;
   }
 
-  /// Whether more than two bands are spare past the least there can be, or a finer step would now fit with
-  /// two bands to spare.
+  /// Whether more than two bands are spare past the least there can be, or a
+  /// finer step would now fit with two bands to spare.
   bool _isLoose(int shallowest, int deepest) {
-    if (count > max(_spanned(step, shallowest, deepest), minBands) + 2) {
+    if (count > max(_spanned(step, shallowest, deepest), style.least) + 2) {
       return true;
     }
     final finer = _steps.indexOf(step) - 1;
     return finer >= 0 &&
-        _spanned(_steps[finer], shallowest, deepest) <= maxBands - 2;
+        _spanned(_steps[finer], shallowest, deepest) <= style.most - 2;
   }
 
   @override

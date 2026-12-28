@@ -104,6 +104,34 @@ class LegendPainter extends CustomPainter {
     textScaler: textScaler,
   )..layout();
 
+  /// The labels that fit in [width], and where each starts.
+  List<(double, TextPainter)> _labels(double width) {
+    final bandWidth = width / bands.count;
+    final widest = _label(bands.count);
+    final first = _label(0);
+    // The others are centered on their edges, but the first and last labels
+    // stay inside the bar, so each is half a label closer to its neighbor.
+    final spacing = max(first.width, widest.width) + widest.width / 2;
+    widest.dispose();
+    first.dispose();
+    return [
+      for (final edge in labeledEdges(bands.count, bandWidth, spacing))
+        if (_label(edge) case final label)
+          (
+            edge == 0
+                ? 0.0
+                : min(edge * bandWidth - label.width / 2, width - label.width),
+            label,
+          ),
+    ];
+  }
+
+  /// Where the labels start and end in [width].
+  @visibleForTesting
+  List<(double, double)> labelSpans(double width) => [
+    for (final (x, label) in _labels(width)) (x, x + label.width),
+  ];
+
   @override
   void paint(Canvas canvas, Size size) {
     final width = size.width / bands.count;
@@ -112,6 +140,12 @@ class LegendPainter extends CustomPainter {
         Rect.fromLTWH(band * width, 0, width + 0.5, barHeight),
         Paint()..color = MapColors.band(band, bands.count),
       );
+      if (bands.style == BandStyle.fine && band > 0) {
+        canvas.drawRect(
+          Rect.fromLTWH(band * width, 0, 1, barHeight),
+          Paint()..color = MapColors.edge(band, bands.count),
+        );
+      }
     }
     canvas.drawRect(
       const Offset(0.5, 0.5) & Size(size.width - 1, barHeight - 1),
@@ -119,21 +153,10 @@ class LegendPainter extends CustomPainter {
         ..color = ink
         ..style = PaintingStyle.stroke,
     );
-    final widest = _label(bands.count);
-    final first = _label(0);
-    // The others are centered on their edges, but the first and last labels
-    // stay inside the bar, so each is half a label closer to its neighbor.
-    final spacing = max(first.width, widest.width) + widest.width / 2;
-    for (final edge in labeledEdges(bands.count, width, spacing)) {
-      final label = _label(edge);
-      final x = edge == 0
-          ? 0.0
-          : min(edge * width - label.width / 2, size.width - label.width);
+    for (final (x, label) in _labels(size.width)) {
       label.paint(canvas, Offset(x, barHeight + 2));
       label.dispose();
     }
-    widest.dispose();
-    first.dispose();
   }
 
   @override

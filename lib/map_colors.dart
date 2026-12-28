@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
 /// The map's own colors. All of them are told apart by brightness alone.
@@ -33,6 +35,21 @@ class MapColors {
 
   static Color band(int band, int count) =>
       Color.lerp(shallowest, deepest, band / (count - 1))!;
+
+  /// The line where [band] meets the one before it: the end of the ramp that
+  /// stands out more from both.
+  static Color edge(int band, int count) {
+    double contrast(Color line) => [
+      band - 1,
+      band,
+    ].map((band) => _contrast(line, MapColors.band(band, count))).reduce(min);
+    return contrast(deepest) > contrast(shallowest) ? deepest : shallowest;
+  }
+
+  static double _contrast(Color a, Color b) {
+    final (x, y) = (a.computeLuminance() + 0.05, b.computeLuminance() + 0.05);
+    return max(x, y) / min(x, y);
+  }
 }
 
 /// Whether a pixel is on one of the slanted lines of the hatch.

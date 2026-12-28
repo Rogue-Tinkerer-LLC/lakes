@@ -113,7 +113,11 @@ void main() {
   });
 
   test('each shade is darker than the one before by a clear step', () {
-    for (var count = minBands; count <= maxBands; count++) {
+    for (
+      var count = BandStyle.wide.least;
+      count <= BandStyle.wide.most;
+      count++
+    ) {
       for (var i = 1; i < count; i++) {
         final [light, dark] = [
           for (final i in [i - 1, i]) band(i, count).computeLuminance() + 0.05,
@@ -167,5 +171,62 @@ void main() {
       color(painted.pixels[0]),
       band(painted.bands!.bandOf(30), painted.bands!.count),
     );
+  });
+
+  group('fine bands', () {
+    // Two levels, 8 px to a cell: 52 ft, then 57 ft, and 1 ft to widen them.
+    ({List<Color> row, DepthBands bands}) paintTwoLevels(BandStyle style) {
+      final row = [value(52), value(52), value(57), value(57), value(1)];
+      final painted = paintCells(lakeOf([row, row, row]).floor, null, (
+        zoom: 3,
+        left: 0,
+        top: 8,
+        width: 40,
+        height: 8,
+        levelFt: level,
+        colors: MapColors.dark,
+      ), style: style);
+      return (
+        row: [for (var x = 0; x < 32; x++) color(painted.pixels[4 * 40 + x])],
+        bands: painted.bands!,
+      );
+    }
+
+    test('have a line of one pixel where two meet, and none inside', () {
+      final (:row, :bands) = paintTwoLevels(BandStyle.fine);
+      expect('$bands', '0 to 60 ft by 5');
+      final line = Color(MapColors.edge(11, 12).toARGB32());
+      expect(row.sublist(0, 16).toSet(), {band(10, 12)});
+      expect(row[16], line);
+      expect(row.sublist(17, 31).toSet(), {band(11, 12)});
+    });
+
+    test('are the only ones with a line', () {
+      final (:row, :bands) = paintTwoLevels(BandStyle.wide);
+      expect('$bands', '0 to 60 ft by 10');
+      expect(row.toSet(), {band(5, 6)});
+    });
+
+    test('have lines that stand out from both sides', () {
+      double contrast(Color a, Color b) {
+        final (x, y) = (
+          a.computeLuminance() + 0.05,
+          b.computeLuminance() + 0.05,
+        );
+        return x > y ? x / y : y / x;
+      }
+
+      for (var count = 10; count <= 16; count++) {
+        for (var i = 1; i < count; i++) {
+          final line = MapColors.edge(i, count);
+          expect(contrast(line, band(i - 1, count)), greaterThan(2.9));
+          expect(contrast(line, band(i, count)), greaterThan(2.9));
+          expect(
+            contrast(band(i - 1, count), band(i, count)),
+            greaterThan(1.13),
+          );
+        }
+      }
+    });
   });
 }

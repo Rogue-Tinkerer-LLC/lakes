@@ -33,6 +33,7 @@ const _shorePx = 2;
   LakeOverview? overview,
   MapFrame frame, {
   DepthBands? were,
+  BandStyle style = bandStyle,
 }) {
   // Zoomed in, a cell is several pixels. Zoomed out, a pixel is one block.
   final shift = max(frame.zoom, 0);
@@ -79,14 +80,17 @@ const _shorePx = 2;
     final (shallowest, deepest) = (depths[highest], depths[lowest]);
     bands =
         were?.next(shallowest, deepest) ??
-        DepthBands.covering(shallowest, deepest);
+        DepthBands.covering(shallowest, deepest, style);
   }
 
+  final fine = style == BandStyle.fine;
+  final bandAt = Uint8List(dryFrom);
   final shades = Uint32List(dryFrom);
+  final edges = Uint32List(dryFrom);
   for (var value = max(lowest, 0); value <= highest; value++) {
-    shades[value] = _rgba(
-      MapColors.band(bands!.bandOf(depths[value]), bands.count),
-    );
+    final band = bandAt[value] = bands!.bandOf(depths[value]);
+    shades[value] = _rgba(MapColors.band(band, bands.count));
+    if (fine) edges[value] = _rgba(MapColors.edge(band, bands.count));
   }
   final dangerousFrom = depths.indexWhere((feet) => feet < dangerousFt);
   final ground = _rgba(frame.colors.ground);
@@ -107,7 +111,20 @@ const _shorePx = 2;
       final value = values[row + col];
       final int pixel;
       if (value < dryFrom) {
-        pixel = value >= dangerousFrom && onHatch(x, y) ? hatch : shades[value];
+        // The line is on the deeper side, so it never hides shallow water.
+        bool deeperThan(int beside) =>
+            beside < dryFrom && bandAt[beside] < bandAt[value];
+        if (value >= dangerousFrom) {
+          pixel = onHatch(x, y) ? hatch : shades[value];
+        } else if (fine &&
+            (deeperThan(values[row + ((x - 1) >> shift)]) ||
+                deeperThan(values[row + ((x + 1) >> shift)]) ||
+                deeperThan(values[rowAt(y - 1) + col]) ||
+                deeperThan(values[rowAt(y + 1) + col]))) {
+          pixel = edges[value];
+        } else {
+          pixel = shades[value];
+        }
       } else {
         final atShore =
             values[above + col] < dryFrom ||
