@@ -57,7 +57,8 @@ PROJ_GRID_SHA256 = {
 }
 
 WEST, SOUTH, EAST, NORTH = -104.934, 38.2266, -104.72425, 38.3414
-DLON, DLAT = 0.000057, 0.000045
+# 1.5 m, just under the survey's 5 ft, so that no survey cell is skipped.
+DLON, DLAT = 0.0000171, 0.0000135
 GDAL_NODATA = -9999
 
 HIGHEST_FLOOR_FT = 4900.0
@@ -108,7 +109,7 @@ def warp():
             *("-et", "0.01"),
             *("-te", str(WEST), str(SOUTH), str(EAST), str(NORTH)),
             *("-tr", str(DLON), str(DLAT)),
-            *("-r", "average"),
+            *("-r", "near"),
             *("-ot", "Float32"),
             *("-dstnodata", str(GDAL_NODATA)),
             *("-of", "ENVI"),
@@ -128,7 +129,7 @@ def warp():
 def make_asset(floor_ft, north, west):
     """Cut, trim, and encode a grid whose first cell center is at (north, west).
 
-    Returns the lake.json contents and the stored integers.
+    Returns the lake.json contents and the full grid of integers.
     """
     floor_ft = np.where(floor_ft > HIGHEST_FLOOR_FT, np.nan, floor_ft)
     valid = ~np.isnan(floor_ft)
@@ -136,7 +137,7 @@ def make_asset(floor_ft, north, west):
     cols = np.flatnonzero(valid.any(axis=0))
     floor_ft = floor_ft[rows[0] : rows[-1] + 1, cols[0] : cols[-1] + 1]
     header = {
-        "format": 1,
+        "format": 2,
         "id": "pueblo",
         "name": "Pueblo Reservoir",
         "source": {
@@ -151,7 +152,7 @@ def make_asset(floor_ft, north, west):
         "horizontal_datum": "WGS84",
         "vertical_datum": "NGVD29",
         "grid": {
-            "file": "floor.u16.gz",
+            "file": "floor.gz",
             "rows": floor_ft.shape[0],
             "cols": floor_ft.shape[1],
             "north": round(north - int(rows[0]) * DLAT, 9),
@@ -160,7 +161,6 @@ def make_asset(floor_ft, north, west):
             "dlon": DLON,
             "base_ft": BASE_FT,
             "step_ft": STEP_FT,
-            "nodata": lakegrid.NODATA,
         },
         "level_ft": {
             "min": math.floor(float(np.nanmin(floor_ft)) * 10) / 10,
@@ -181,33 +181,41 @@ def make_asset(floor_ft, north, west):
 def make_vectors(grid, values):
     """Sample points for checking other readers of the format against this one."""
     rng = np.random.default_rng(2023)
-    valid = values != grid["nodata"]
+    valid = values != lakegrid.NODATA
     floor_ft = np.where(valid, BASE_FT + values * STEP_FT, np.nan)
-    corners = np.stack(
-        [floor_ft[:-1, :-1], floor_ft[:-1, 1:], floor_ft[1:, :-1], floor_ft[1:, 1:]]
-    )
-    # NaN wherever a corner is no data, so every comparison below is then false.
-    spread = corners.max(axis=0) - corners.min(axis=0)
-    valid_corners = (~np.isnan(corners)).sum(axis=0)
+    edges = np.diff(valid.astype("i1"), axis=1, prepend=0, append=0)
+    starts, ends = edges[:, :-1] == 1, edges[:, 1:] == -1
+    # NaN beside a no data cell, so the comparison below is then false.
+    drop = np.abs(np.diff(floor_ft, axis=1, append=np.nan))
     points = []
 
     def add(row, col):
         points.append((grid["north"] - row * DLAT, grid["west"] + col * DLON))
 
-    def add_between(mask, count):
-        """Points between four cell centers, clear of ties for the nearest one."""
-        cells = np.argwhere(mask)
-        for row, col in rng.choice(cells, count, replace=False):
-            down, right = rng.choice([0.15, 0.3, 0.4, 0.6, 0.7, 0.85], 2)
-            add(row + down, col + right)
+    def add_cells(mask, count, beside=0):
+        """Points in cells of the mask, or that many columns east of them."""
+        for row, col in rng.choice(np.argwhere(mask), count, replace=False):
+            # Off center, but clear of ties for the nearest cell.
+            down, right = rng.choice([-0.45, -0.3, 0, 0.3, 0.45], 2)
+            add(row + down, col + beside + right)
 
-    add_between(corners.max(axis=0) < 4790, 8)  # deep
-    add_between(spread > 15, 10)  # steep
-    add_between(spread < 1, 6)  # gentle
-    for count in (1, 2, 3):  # beside the no data cells
-        add_between(valid_corners == count, 6)
-    for row, col in rng.choice(np.argwhere(valid), 6, replace=False):
-        add(row, col)
+    add_cells(floor_ft < 4790, 8)  # deep
+    add_cells(drop > 5, 10)  # steep
+    add_cells(starts, 6)
+    add_cells(starts, 6, beside=-1)
+    add_cells(ends, 6)
+    add_cells(ends, 6, beside=1)
+    add_cells(floor_ft > HIGHEST_FLOOR_FT - STEP_FT / 2, 4)  # at the cutoff
+    add_cells(ends & (floor_ft > HIGHEST_FLOOR_FT - 1), 4, beside=1)  # past it
+
+    run_row, run_start = np.nonzero(starts)
+    run_end = np.nonzero(ends)[1]
+    followed = np.flatnonzero(run_row[:-1] == run_row[1:])
+    for run in rng.choice(followed, 6, replace=False):  # gaps between two runs
+        add(run_row[run], (run_end[run] + run_start[run + 1]) / 2)
+
+    for row in rng.choice(np.flatnonzero(~valid.any(axis=1)), 3, replace=False):
+        add(row, rng.integers(valid.shape[1]))  # rows with no data at all
 
     last_row, last_col = valid.shape[0] - 1, valid.shape[1] - 1
     for offset in (-0.25, 0.4, 0.6):  # inside, within half a cell, and beyond it

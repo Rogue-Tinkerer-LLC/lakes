@@ -8,9 +8,8 @@ const north = 38.27;
 const west = -104.78;
 const dlat = 0.000045;
 const dlon = 0.000057;
-const nodata = 65535;
 
-String lakeJson({int rows = 1, int cols = 1, int format = 1}) => jsonEncode({
+String lakeJson({int rows = 1, int cols = 1, int format = 2}) => jsonEncode({
   'format': format,
   'source': {
     'publisher': 'Bureau of Reclamation',
@@ -18,7 +17,7 @@ String lakeJson({int rows = 1, int cols = 1, int format = 1}) => jsonEncode({
     'license': 'CC0-1.0',
   },
   'grid': {
-    'file': 'floor.u16.gz',
+    'file': 'floor.gz',
     'rows': rows,
     'cols': cols,
     'north': north,
@@ -27,7 +26,6 @@ String lakeJson({int rows = 1, int cols = 1, int format = 1}) => jsonEncode({
     'dlon': dlon,
     'base_ft': 4700.0,
     'step_ft': 0.1,
-    'nodata': nodata,
   },
   'level_ft': {'min': 4751.7, 'max': 4898.7},
   'ellipsoid_to_datum_ft': {
@@ -40,12 +38,34 @@ String lakeJson({int rows = 1, int cols = 1, int format = 1}) => jsonEncode({
   'msl_to_datum_ft': -0.6,
 });
 
-List<int> gzipGrid(List<List<int>> rows) => gzip.encode(
-  Uint16List.fromList(rows.expand((r) => r).toList()).buffer.asUint8List(),
-);
+/// The grid file for these raw values, where null is no data.
+List<int> gzipGrid(List<List<int?>> rows) {
+  final rowRuns = [0];
+  final runCols = <int>[];
+  final runValues = <int>[];
+  final values = <int>[];
+  for (final row in rows) {
+    for (final (col, value) in row.indexed) {
+      if (value == null) continue;
+      if (col == 0 || row[col - 1] == null) {
+        runCols.add(col);
+        runValues.add(values.length);
+      }
+      values.add(value);
+    }
+    rowRuns.add(runCols.length);
+  }
+  runValues.add(values.length);
+  final tables = Uint32List.fromList([...rowRuns, ...runCols, ...runValues]);
+  return gzip.encode([
+    ...tables.buffer.asUint8List(),
+    ...Uint16List.fromList(values).buffer.asUint8List(),
+  ]);
+}
 
-/// A lake whose grid holds these raw values, tenths of a foot above 4700.
-Lake lakeOf(List<List<int>> rows) => Lake.decode(
+/// A lake whose grid holds these raw values, tenths of a foot above 4700, where
+/// null is no data.
+Lake lakeOf(List<List<int?>> rows) => Lake.decode(
   lakeJson(rows: rows.length, cols: rows.first.length),
   gzipGrid(rows),
 );

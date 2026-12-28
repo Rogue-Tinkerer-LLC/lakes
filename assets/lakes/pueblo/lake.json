@@ -1,5 +1,5 @@
 {
-  "format": 1,
+  "format": 2,
   "id": "pueblo",
   "name": "Pueblo Reservoir",
   "source": {
@@ -12,19 +12,18 @@
   "horizontal_datum": "WGS84",
   "vertical_datum": "NGVD29",
   "grid": {
-    "file": "floor.u16.gz",
-    "rows": 2038,
-    "cols": 3123,
-    "north": 38.3232425,
-    "west": -104.9031345,
-    "dlat": 4.5e-05,
-    "dlon": 5.7e-05,
+    "file": "floor.gz",
+    "rows": 6840,
+    "cols": 10469,
+    "north": 38.32361375,
+    "west": -104.90416905,
+    "dlat": 1.35e-05,
+    "dlon": 1.71e-05,
     "base_ft": 4700.0,
-    "step_ft": 0.1,
-    "nodata": 65535
+    "step_ft": 0.1
   },
   "level_ft": {
-    "min": 4751.7,
+    "min": 4751.4,
     "max": 4898.7
   },
   "ellipsoid_to_datum_ft": {

@@ -14,7 +14,7 @@ data/raw/work/venv/bin/python tools/grid/build.py
 
 The first run downloads about 250 MB into `data/raw/`, which git ignores. That folder grows to about 1 GB once unpacked. Every download is checked against a known SHA-256. Files that are already there are not downloaded again.
 
-The tool writes `lake.json`, `floor.u16.gz`, and `tools/grid/vectors.json`. A second run on the same machine writes identical bytes. Another zlib version may compress `floor.u16.gz` differently, but the unpacked contents should match.
+The tool writes `lake.json`, `floor.gz`, and `tools/grid/vectors.json`. A second run on the same machine writes identical bytes. Another zlib version may compress `floor.gz` differently, but the unpacked contents should match.
 
 ## Run the tests
 
@@ -27,7 +27,7 @@ The tests in `test_lakegrid.py` need only the repository. The tests in `test_sur
 
 ## What the tool does
 
-1. It resamples the survey surface from 5 ft cells to cells of about 5 m on a WGS84 latitude and longitude grid. Each new cell is the average of the old cells it covers.
+1. It resamples the survey surface from 5 ft cells to cells of about 1.5 m on a WGS84 latitude and longitude grid. Each new cell takes the value of the nearest old cell. The new cells are slightly smaller than the old ones, so none is skipped and nothing is averaged.
 2. It drops every cell with a floor above 4900 ft and trims the grid to what is left.
 3. It stores each floor elevation as a 16-bit integer.
 
@@ -35,19 +35,37 @@ The survey uses the NAD27 datum, which is about 48 m from WGS84 here. `grid_to_w
 
 ## File format
 
-`floor.u16.gz` is a gzip file of `rows * cols` unsigned 16-bit little-endian integers. They are stored row by row. The first row is the northernmost, and the first column is the westernmost.
+The grid has `rows * cols` cells. Row 0 is the northernmost, and column 0 is the westernmost. Most cells have no data, so the file stores only the ones that do. A run is an unbroken stretch of cells with data in one row.
+
+`floor.gz` is a gzip file of four tables, one after the other with nothing between them. All integers are unsigned and little-endian.
+
+| Table | Type | Entries | Meaning |
+| --- | --- | --- | --- |
+| `row_runs` | 32-bit | `rows + 1` | Index of the first run of each row, then the total number of runs |
+| `run_col` | 32-bit | number of runs | Column of the first cell of each run |
+| `run_values` | 32-bit | number of runs + 1 | Index in `values` of the first cell of each run, then the total number of values |
+| `values` | 16-bit | number of values | Floor of every cell with data |
+
+Runs and values are ordered from north to south, and from west to east within a row. The runs of row `r` are `row_runs[r]` up to, but not including, `row_runs[r + 1]`. A row with no data has none. Run `i` covers `run_values[i + 1] - run_values[i]` cells, starting at column `run_col[i]`. Any cell outside every run has no data.
 
 ```
 floor elevation in feet = base_ft + value * step_ft
 ```
 
-The value 65535 means no data.
+For example, take a grid of 2 rows and 5 columns, with `-` for no data:
+
+```
+-  7  8  -  9
+5  -  -  -  -
+```
+
+Its tables are `row_runs` = 0, 2, 3, `run_col` = 1, 4, 0, `run_values` = 0, 2, 3, 4, and `values` = 7, 8, 9, 5.
 
 `lake.json` describes the grid:
 
 | Key | Meaning |
 | --- | --- |
-| `format` | Version of this format, currently 1 |
+| `format` | Version of this format, currently 2 |
 | `id`, `name` | Short identifier and display name of the lake |
 | `source` | Where the survey came from, and its license |
 | `horizontal_datum` | Datum of every latitude and longitude |
@@ -56,7 +74,7 @@ The value 65535 means no data.
 | `grid.rows`, `grid.cols` | Size of the grid |
 | `grid.north`, `grid.west` | Latitude and longitude of the center of the first cell |
 | `grid.dlat`, `grid.dlon` | Cell size in degrees, both positive |
-| `grid.base_ft`, `grid.step_ft`, `grid.nodata` | How to decode the integers |
+| `grid.base_ft`, `grid.step_ft` | How to turn a stored value into feet |
 | `level_ft.min` | Lowest floor elevation, rounded down to 0.1 ft |
 | `level_ft.max` | Design elevation of the spillway crest |
 | `ellipsoid_to_datum_ft` | Converts a GPS height to the vertical datum, see below |
@@ -72,8 +90,13 @@ height_m * 3937 / 1200 + c + per_deg_lon * (lon - lon0) + per_deg_lat * (lat - l
 
 ## Reading the floor at a point
 
-1. Find the four cell centers around the point. If all four have data, interpolate between them (bilinear).
-2. Otherwise, use the nearest cell center if it has data.
-3. Otherwise, there is no reading. This includes any point more than half a cell outside the grid.
+Take the value of the cell whose center is nearest. Do not interpolate.
+
+```
+row = floor((north - lat) / dlat + 0.5)
+col = floor((lon - west) / dlon + 0.5)
+```
+
+If that cell is outside the grid or has no data, there is no reading.
 
 `read_floor` in `lakegrid.py` is the reference version. `vectors.json` lists sample points with the answer it gives, so that a reader in another language can be checked against it. A `floor_ft` of `null` means no reading.

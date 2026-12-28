@@ -17,7 +17,7 @@ class Lake {
     required this.floor,
   });
 
-  static const supportedFormat = 1;
+  static const supportedFormat = 2;
 
   /// Decodes the contents of `lake.json` and the grid file it names.
   factory Lake.decode(String json, List<int> gzippedGrid) {
@@ -59,49 +59,60 @@ class Lake {
 typedef FloorRange = ({double min, double max});
 
 /// Surveyed lake floor elevations on a regular latitude and longitude grid.
+///
+/// Most of the grid is dry land with no data, so each row holds only its runs
+/// of surveyed cells. `tools/grid/README.md` describes the layout.
 class FloorGrid {
   const FloorGrid({
     required this.rows,
-    required this.cols,
     required this.north,
     required this.west,
     required this.dlat,
     required this.dlon,
     required this.baseFt,
     required this.stepFt,
-    required this.nodata,
+    required this.rowRuns,
+    required this.runCols,
+    required this.runValues,
     required this.values,
   });
 
   factory FloorGrid.decode(Map<String, Object?> grid, List<int> gzipped) {
     double number(String key) => (grid[key] as num).toDouble();
     final rows = grid['rows'] as int;
-    final cols = grid['cols'] as int;
-    final bytes = Uint8List.fromList(gzip.decode(gzipped));
-    if (bytes.length != rows * cols * 2) {
+    // Every table is a view of these bytes, so nothing is copied. They are
+    // little-endian, as is every phone Flutter runs on.
+    final bytes = gzip.decode(gzipped) as Uint8List;
+    final colsAt = (rows + 1) * 4;
+    final rowRuns = Uint32List.sublistView(bytes, 0, colsAt);
+    final runs = rowRuns[rows];
+    final runValuesAt = colsAt + runs * 4;
+    final valuesAt = runValuesAt + (runs + 1) * 4;
+    final runValues = Uint32List.sublistView(bytes, runValuesAt, valuesAt);
+    final values = Uint16List.sublistView(bytes, valuesAt);
+    if (values.length != runValues[runs]) {
       throw FormatException(
-        'Grid holds ${bytes.length} bytes, expected ${rows * cols * 2}',
+        'Grid holds ${values.length} values, expected ${runValues[runs]}',
       );
     }
     return FloorGrid(
       rows: rows,
-      cols: cols,
       north: number('north'),
       west: number('west'),
       dlat: number('dlat'),
       dlon: number('dlon'),
       baseFt: number('base_ft'),
       stepFt: number('step_ft'),
-      nodata: grid['nodata'] as int,
-      // Little-endian in the file, as is every phone Flutter runs on.
-      values: bytes.buffer.asUint16List(),
+      rowRuns: rowRuns,
+      runCols: Uint32List.sublistView(bytes, colsAt, runValuesAt),
+      runValues: runValues,
+      values: values,
     );
   }
 
   static const _metresPerDegree = 111320.0;
 
   final int rows;
-  final int cols;
 
   /// The center of the northwest cell.
   final double north;
@@ -111,33 +122,31 @@ class FloorGrid {
   final double dlon;
   final double baseFt;
   final double stepFt;
-  final int nodata;
+
+  /// The first run of each row, then the number of runs.
+  final Uint32List rowRuns;
+
+  /// The first column of each run.
+  final Uint32List runCols;
+
+  /// Where each run starts in [values], then the number of values.
+  final Uint32List runValues;
+
   final Uint16List values;
 
-  double? _cell(int row, int col) {
-    if (row < 0 || row >= rows || col < 0 || col >= cols) return null;
-    final value = values[row * cols + col];
-    return value == nodata ? null : baseFt + value * stepFt;
-  }
-
-  /// The floor elevation in feet, or null where the survey has no reading.
+  /// The elevation of the nearest cell in feet, or null where the survey has no
+  /// reading.
   double? floorFt(double lat, double lon) {
-    final row = (north - lat) / dlat;
-    final col = (lon - west) / dlon;
-    final r = row.floor();
-    final c = col.floor();
-    final nw = _cell(r, c);
-    final ne = _cell(r, c + 1);
-    final sw = _cell(r + 1, c);
-    final se = _cell(r + 1, c + 1);
-    if (nw != null && ne != null && sw != null && se != null) {
-      final y = row - r;
-      final x = col - c;
-      final top = nw + (ne - nw) * x;
-      final bottom = sw + (se - sw) * x;
-      return top + (bottom - top) * y;
+    final row = ((north - lat) / dlat + 0.5).floor();
+    final col = ((lon - west) / dlon + 0.5).floor();
+    if (row < 0 || row >= rows) return null;
+    for (var run = rowRuns[row]; run < rowRuns[row + 1]; run++) {
+      final i = runValues[run] + col - runCols[run];
+      if (i >= runValues[run] && i < runValues[run + 1]) {
+        return baseFt + values[i] * stepFt;
+      }
     }
-    return _cell(row.round(), col.round());
+    return null;
   }
 
   /// The lowest and highest floor within [radiusM] of a point, counting the
@@ -153,15 +162,21 @@ class FloorGrid {
     final col = (lon - west) / dlon;
     final rowReach = radiusM / rowM;
     final colReach = radiusM / colM;
-    for (var r = (row - rowReach).ceil(); r <= row + rowReach; r++) {
-      for (var c = (col - colReach).ceil(); c <= col + colReach; c++) {
-        final y = (r - row) * rowM;
-        final x = (c - col) * colM;
-        if (x * x + y * y > radiusM * radiusM) continue;
-        final floor = _cell(r, c);
-        if (floor == null) continue;
-        low = min(low, floor);
-        high = max(high, floor);
+    final lastRow = min((row + rowReach).floor(), rows - 1);
+    final firstCol = (col - colReach).ceil();
+    final lastCol = (col + colReach).floor();
+    for (var r = max((row - rowReach).ceil(), 0); r <= lastRow; r++) {
+      final y = (r - row) * rowM;
+      for (var run = rowRuns[r]; run < rowRuns[r + 1]; run++) {
+        final start = runCols[run];
+        final end = start + runValues[run + 1] - runValues[run];
+        for (var c = max(firstCol, start); c <= lastCol && c < end; c++) {
+          final x = (c - col) * colM;
+          if (x * x + y * y > radiusM * radiusM) continue;
+          final floor = baseFt + values[runValues[run] + c - start] * stepFt;
+          low = min(low, floor);
+          high = max(high, floor);
+        }
       }
     }
     return (min: low, max: high);

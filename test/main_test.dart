@@ -20,7 +20,7 @@ void main() {
   test('loadLake reads the grid named by lake.json', () async {
     final bundle = _Bundle({
       'somewhere/lake.json': utf8.encode(lakeJson(cols: 2)),
-      'somewhere/floor.u16.gz': gzipGrid([
+      'somewhere/floor.gz': gzipGrid([
         [100, 200],
       ]),
     });

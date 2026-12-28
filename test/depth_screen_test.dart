@@ -13,7 +13,7 @@ import 'fixtures.dart';
 void main() {
   // Floors of 4840, 4850, 4860, 4900 ft, then a hole.
   final lake = lakeOf([
-    [1400, 1500, 1600, 2000, nodata],
+    [1400, 1500, 1600, 2000, null],
   ]);
 
   late StreamController<LocationUpdate> location;

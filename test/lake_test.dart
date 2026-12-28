@@ -21,23 +21,27 @@ void main() {
     });
 
     test('names the grid file', () {
-      expect(Lake.gridFile(lakeJson()), 'floor.u16.gz');
+      expect(Lake.gridFile(lakeJson()), 'floor.gz');
     });
 
     test('rejects a format it does not know', () {
       expect(
-        () => Lake.decode(lakeJson(format: 2), const []),
+        () => Lake.decode(lakeJson(format: 1), const []),
         throwsFormatException,
       );
     });
 
-    test('rejects a grid of the wrong size', () {
+    test('rejects a grid with values missing', () {
+      final whole = gzip.decode(
+        gzipGrid([
+          [1, 2, 3],
+        ]),
+      );
+
       expect(
         () => Lake.decode(
-          lakeJson(rows: 2, cols: 2),
-          gzipGrid([
-            [1, 2, 3],
-          ]),
+          lakeJson(cols: 3),
+          gzip.encode(whole.sublist(0, whole.length - 2)),
         ),
         throwsFormatException,
       );
@@ -57,25 +61,36 @@ void main() {
       expect(square.floorFt(latOf(1), lonOf(1)), closeTo(4730, 0.001));
     });
 
-    test('interpolates between four valid cells', () {
-      expect(square.floorFt(latOf(0.5), lonOf(0.5)), closeTo(4715, 0.001));
-      expect(square.floorFt(latOf(0.25), lonOf(0.75)), closeTo(4712.5, 0.001));
+    test('takes the nearest cell without blending', () {
+      expect(square.floorFt(latOf(0.4), lonOf(0.4)), closeTo(4700, 0.001));
+      expect(square.floorFt(latOf(0.4), lonOf(0.6)), closeTo(4710, 0.001));
+      expect(square.floorFt(latOf(0.6), lonOf(0.4)), closeTo(4720, 0.001));
     });
 
-    test('takes the nearest cell when a neighbor has no data', () {
-      final holed = lakeOf([
-        [0, 100],
-        [200, nodata],
+    test('reads each run of a row, and nothing in the gaps', () {
+      final floor = lakeOf([
+        [null, 10, 20, null, null, 30, null],
+        [null, null, null, null, null, null, null],
+        [40, null, null, null, null, null, 50],
       ]).floor;
+      List<double?> read(int row) => [
+        for (var col = -1; col <= 7; col++)
+          floor.floorFt(latOf(row), lonOf(col))?.roundToDouble(),
+      ];
 
-      expect(holed.floorFt(latOf(0.4), lonOf(0.4)), closeTo(4700, 0.001));
-      expect(holed.floorFt(latOf(0.4), lonOf(0.6)), closeTo(4710, 0.001));
+      expect(read(0), [
+        ...[null, null, 4701, 4702, null, null, 4703, null, null],
+      ]);
+      expect(read(1), everyElement(isNull));
+      expect(read(2), [
+        ...[null, 4704, null, null, null, null, null, 4705, null],
+      ]);
     });
 
     test('has no reading when the nearest cell has no data', () {
       final holed = lakeOf([
         [0, 100],
-        [200, nodata],
+        [200, null],
       ]).floor;
 
       expect(holed.floorFt(latOf(0.9), lonOf(0.9)), isNull);
@@ -112,12 +127,27 @@ void main() {
 
     test('skips cells with no data', () {
       final holed = lakeOf([
-        [100, 200, nodata],
+        [100, 200, null],
       ]).floor;
       final range = holed.floorRangeFt(latOf(0), lonOf(1), 6)!;
 
       expect(range.min, closeTo(4710, 0.001));
       expect(range.max, closeTo(4720, 0.001));
+    });
+
+    test('spans rows and the gaps between runs', () {
+      final floor = lakeOf([
+        [100, null, 300, null, 900],
+        [null, null, null, null, null],
+        [null, 50, 200, null, null],
+      ]).floor;
+
+      final near = floor.floorRangeFt(latOf(0), lonOf(2), 10.1)!;
+      expect(near.min, closeTo(4710, 0.001));
+      expect(near.max, closeTo(4790, 0.001));
+
+      final wide = floor.floorRangeFt(latOf(0), lonOf(2), 12)!;
+      expect(wide.min, closeTo(4705, 0.001));
     });
 
     test('is null off the grid even when cells are in reach', () {
@@ -155,7 +185,7 @@ void main() {
 String? _missingAssets() {
   final missing = [
     'assets/lakes/pueblo/lake.json',
-    'assets/lakes/pueblo/floor.u16.gz',
+    'assets/lakes/pueblo/floor.gz',
     'tools/grid/vectors.json',
   ].where((path) => !File(path).existsSync());
   return missing.isEmpty ? null : 'Not generated yet: ${missing.join(', ')}';

@@ -1,5 +1,6 @@
 """Checks that need nothing but the repository."""
 
+import gzip
 import hashlib
 import json
 
@@ -16,7 +17,6 @@ GRID = {
     "dlon": 1.0,
     "base_ft": 100.0,
     "step_ft": 0.1,
-    "nodata": 65535,
 }
 # Floors of 100, 110, 120 over 130, 140, no data.
 VALUES = np.array([[0, 100, 200], [300, 400, 65535]], dtype="<u2")
@@ -46,14 +46,38 @@ def test_encode_rejects_what_does_not_fit(floor_ft):
 
 
 def test_written_files_load_back(tmp_path):
-    header = {"grid": {"file": "floor.u16.gz", "rows": 2, "cols": 3}}
+    header = {"grid": {"file": "floor.gz", "rows": 2, "cols": 3}}
     (tmp_path / "lake.json").write_text(json.dumps(header))
-    (tmp_path / "floor.u16.gz").write_bytes(lakegrid.pack(VALUES))
+    (tmp_path / "floor.gz").write_bytes(lakegrid.pack(VALUES))
 
     loaded_header, loaded_values = lakegrid.load(tmp_path)
 
     assert loaded_header == header
     assert np.array_equal(loaded_values, VALUES)
+
+
+def test_packed_layout_is_the_documented_one():
+    none = lakegrid.NODATA
+    values = np.array(
+        [[none, 7, 8, none, 9], [none] * 5, [5, none, none, none, none]], dtype="<u2"
+    )
+
+    raw = gzip.decompress(lakegrid.pack(values))
+
+    assert np.frombuffer(raw, "<u4", 11).tolist() == [
+        *(0, 2, 2, 3),  # first run of each row, then the number of runs
+        *(1, 4, 0),  # first column of each run
+        *(0, 2, 3, 4),  # first value of each run, then the number of values
+    ]
+    assert np.frombuffer(raw, "<u2", offset=44).tolist() == [7, 8, 9, 5]
+    assert np.array_equal(lakegrid.unpack(gzip.compress(raw), 3, 5), values)
+
+
+def test_unpack_rejects_missing_values():
+    raw = gzip.decompress(lakegrid.pack(VALUES))
+
+    with pytest.raises(ValueError, match="holds 4 values, expected 5"):
+        lakegrid.unpack(gzip.compress(raw[:-2]), 2, 3)
 
 
 def test_packed_bytes_carry_no_time_or_name():
@@ -64,19 +88,16 @@ def test_packed_bytes_carry_no_time_or_name():
     assert packed[4:8] == bytes(4)  # modification time
 
 
-def test_four_valid_corners_are_interpolated():
-    assert read(9.5, 20.5) == pytest.approx(120.0)
-    assert read(9.75, 20.25) == pytest.approx(110.0)
-
-
 def test_exact_cell_centers():
     assert read(10.0, 20.0) == pytest.approx(100.0)
     assert read(9.0, 21.0) == pytest.approx(140.0)
     assert np.isnan(read(9.0, 22.0))
 
 
-def test_missing_corner_falls_back_to_the_nearest_cell():
-    assert read(9.6, 21.4) == pytest.approx(110.0)
+def test_reads_the_nearest_cell():
+    assert read(9.6, 20.4) == pytest.approx(100.0)
+    assert read(9.6, 20.6) == pytest.approx(110.0)
+    assert read(9.4, 20.4) == pytest.approx(130.0)
     assert read(9.4, 21.4) == pytest.approx(140.0)
 
 
@@ -103,8 +124,8 @@ def test_asset_is_cut_at_4900_ft_and_trimmed():
 
     grid = header["grid"]
     assert (grid["rows"], grid["cols"]) == values.shape == (2, 4)
-    assert grid["north"] == pytest.approx(38.3 - 2 * 0.000045)
-    assert grid["west"] == pytest.approx(-104.9 + 0.000057)
+    assert grid["north"] == pytest.approx(38.3 - 2 * 0.0000135)
+    assert grid["west"] == pytest.approx(-104.9 + 0.0000171)
     assert values[0, 0] == 2000
     assert values[1, 3] == 520
     assert (values != lakegrid.NODATA).sum() == 2
@@ -126,19 +147,17 @@ def test_bundled_header(bundled):
         "ellipsoid_to_datum_ft",
         "msl_to_datum_ft",
     ]
-    assert header["format"] == 1
+    assert header["format"] == 2
     assert header["id"] == "pueblo"
     grid = header["grid"]
-    assert (grid["dlat"], grid["dlon"]) == (0.000045, 0.000057)
+    assert (grid["dlat"], grid["dlon"]) == (0.0000135, 0.0000171)
     assert (grid["base_ft"], grid["step_ft"]) == (4700.0, 0.1)
-    assert grid["nodata"] == 65535
 
 
 def test_bundled_grid_agrees_with_its_header(bundled):
-    # load() already fails unless the size is exactly rows * cols * 2.
     header, values = bundled
     grid = header["grid"]
-    valid = values != grid["nodata"]
+    valid = values != lakegrid.NODATA
     floor_ft = grid["base_ft"] + values[valid] * grid["step_ft"]
 
     assert 0 <= floor_ft.min() - header["level_ft"]["min"] < 0.15
