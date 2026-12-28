@@ -75,13 +75,23 @@ Stream<LocationUpdate> locationUpdates({String fakeFix = _fakeFix}) async* {
         }
       }
     } on Exception catch (e) {
-      // Location was switched off or revoked mid-stream. The next pass finds
-      // out which and says so.
       debugPrint('Location stopped: $e');
+      // Said before the wait, so that no old depth stays up through it.
+      yield NoFix(_failureReason(e));
     }
     await Future<void>.delayed(_retry);
   }
 }
+
+/// The codes are the ones `MainActivity` sends. An error that names no cause
+/// reads as waiting, since the next pass tries again.
+NoFixReason _failureReason(Exception error) => switch (error) {
+  PlatformException(code: 'off') ||
+  LocationServiceDisabledException() => NoFixReason.locationOff,
+  PlatformException(code: 'denied') ||
+  PermissionDeniedException() => NoFixReason.permissionDenied,
+  _ => NoFixReason.waiting,
+};
 
 /// Android is read straight from its GPS, by `MainActivity`.
 Stream<Fix> _fixes() => Platform.isAndroid

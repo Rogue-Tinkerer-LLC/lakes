@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_rotation_sensor/flutter_rotation_sensor.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
@@ -13,6 +14,7 @@ import 'fixtures.dart';
 class FakeGeolocator extends GeolocatorPlatform {
   LocationAccuracyStatus accuracy = LocationAccuracyStatus.precise;
   int accuracyChecks = 0;
+  Exception? permissionError;
   final _positions = StreamController<Position>.broadcast();
 
   void send({required double accuracy}) => _positions.add(
@@ -24,12 +26,16 @@ class FakeGeolocator extends GeolocatorPlatform {
     }),
   );
 
+  void fail(Exception error) => _positions.addError(error);
+
   @override
   Future<bool> isLocationServiceEnabled() async => true;
 
   @override
-  Future<LocationPermission> checkPermission() async =>
-      LocationPermission.whileInUse;
+  Future<LocationPermission> checkPermission() async {
+    if (permissionError case final error?) throw error;
+    return LocationPermission.whileInUse;
+  }
 
   @override
   Future<LocationAccuracyStatus> getLocationAccuracy() async {
@@ -250,6 +256,53 @@ void main() {
       });
     }
 
+    Matcher noFix(NoFixReason reason) =>
+        isA<NoFix>().having((update) => update.reason, 'reason', reason);
+
+    // The first two are what `MainActivity` sends.
+    for (final (error, reason) in [
+      (PlatformException(code: 'off'), NoFixReason.locationOff),
+      (PlatformException(code: 'denied'), NoFixReason.permissionDenied),
+      (const LocationServiceDisabledException(), NoFixReason.locationOff),
+      (const PermissionDeniedException(''), NoFixReason.permissionDenied),
+      (PlatformException(code: 'no_gps'), NoFixReason.waiting),
+    ]) {
+      testWidgets('says at once why the stream failed with $error', (
+        tester,
+      ) async {
+        final updates = <LocationUpdate>[];
+        final subscription = locationUpdates().listen(updates.add);
+        await tester.pump();
+        geolocator.send(accuracy: 4);
+        await tester.pump();
+
+        geolocator.fail(error);
+        await tester.pump();
+        // Ending a stream waits on a future the fake clock never runs.
+        await tester.runAsync(() async {});
+        await tester.pump();
+
+        expect(updates.last, noFix(reason));
+        unawaited(subscription.cancel());
+        await tester.pump(const Duration(seconds: 2));
+      });
+    }
+
+    testWidgets('keeps reporting while the permission check throws', (
+      tester,
+    ) async {
+      geolocator.permissionError = PlatformException(code: 'boom');
+      final updates = <LocationUpdate>[];
+      final subscription = locationUpdates().listen(updates.add);
+      await tester.pump();
+
+      expect(updates.single, noFix(NoFixReason.waiting));
+      await tester.pump(const Duration(seconds: 2));
+      expect(updates.last, noFix(NoFixReason.waiting));
+      unawaited(subscription.cancel());
+      await tester.pump(const Duration(seconds: 2));
+    });
+
     testWidgets('says when Precise Location is switched off mid-stream', (
       tester,
     ) async {
@@ -267,14 +320,7 @@ void main() {
       await tester.runAsync(() async {});
       await tester.pump(const Duration(seconds: 2));
 
-      expect(
-        updates.last,
-        isA<NoFix>().having(
-          (update) => update.reason,
-          'reason',
-          NoFixReason.approximateOnly,
-        ),
-      );
+      expect(updates.last, noFix(NoFixReason.approximateOnly));
 
       geolocator.accuracy = LocationAccuracyStatus.precise;
       await tester.pump(const Duration(seconds: 4));
