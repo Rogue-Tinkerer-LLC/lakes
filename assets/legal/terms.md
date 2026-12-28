@@ -93,7 +93,7 @@ Phone accuracy depends on the phone, the case, the satellites, the weather, and 
 | **Android** | Median error 12 ft (3.6 m) on a high-end phone and 22 ft (6.8 m) on a low-end one, while skiing. Largest error 286 ft (87 m). In a separate test of six older Samsung phones, the worst had a 95% radius of 59 ft (17.9 m). | **66 ft (20 m)**, with rare errors of 450 ft |
 | **iPhone** | Median error 13 ft (4.1 m) on a high-end phone and 21 ft (6.4 m) on a low-end one, in the same skiing study. Largest error 442 ft (135 m). | **66 ft (20 m)**, with rare errors of 450 ft |
 
-The App shows the phone's own accuracy figure as "Accuracy". That circle is smaller than it sounds. On Android it means a 68% chance that you are inside it. So you are outside it about one time in three. Apple calls it a "radius of uncertainty" and gives no percentage.
+The distance in the "Shallow" row is the phone's own accuracy figure, up to 98 ft. The circle that figure describes is smaller than it sounds. On Android it means a 68% chance that you are inside it. So you are outside it about one time in three. Apple calls it a "radius of uncertainty" and gives no percentage.
 
 A position error matters little over flat floor and a lot over steep floor. This is how far the depth moves when the position is wrong, for the floor below 4861.72 ft:
 
