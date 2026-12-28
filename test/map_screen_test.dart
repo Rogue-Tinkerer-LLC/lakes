@@ -36,6 +36,7 @@ void main() {
   late StreamController<LocationUpdate> location;
   late StreamController<double> compass;
   late DateTime now;
+  late List<SavedLevel?> stored;
   final typed = SavedLevel(4860, LevelSource.typed, noon);
 
   setUp(() {
@@ -47,6 +48,7 @@ void main() {
     location = StreamController();
     compass = StreamController.broadcast();
     now = noon;
+    stored = [];
   });
 
   Widget screen({bool level = true}) => DepthScreen(
@@ -54,7 +56,7 @@ void main() {
     location: location.stream,
     compass: compass.stream,
     savedLevel: level ? typed : null,
-    onLevelChanged: (_) {},
+    onLevelChanged: stored.add,
     savedGaugeLevel: null,
     fetchGaugeLevel: () async => null,
     onGaugeLevelChanged: (_) {},
@@ -624,6 +626,8 @@ void main() {
     });
 
     for (final MapEntry(key: way, value: close) in ways.entries) {
+      // It lasts longer than the typing pause, which would use the level too.
+      if (way == 'a slow swipe up') continue;
       testWidgets('a level typed in it counts at once on closing by $way', (
         tester,
       ) async {
@@ -633,7 +637,17 @@ void main() {
         await tester.enterText(field, '4870');
         await tester.pump();
         expect(find.text('5 ft'), findsOneWidget);
-        await close(tester);
+        expect(stored, isEmpty);
+        // Through the menu and back takes longer than the typing pause.
+        final menu = way == 'the menu';
+        await (menu
+            ? tester.tap(find.byTooltip('Open navigation menu'))
+            : close(tester));
+        expect([for (final level in stored) level?.feet], [4870]);
+        if (menu) {
+          await slide(tester);
+          await tester.binding.handlePopRoute();
+        }
         await slide(tester);
         await settle(tester);
         expect(field, findsNothing);
