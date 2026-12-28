@@ -269,7 +269,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.text(strings.termsNotLoaded), findsOneWidget);
+    expect(find.text(strings.pageNotLoaded), findsOneWidget);
     await expectNoAgreement(tester);
   });
 
@@ -277,7 +277,7 @@ void main() {
     await gate(tester, Completer<ByteData>().future);
     await tester.pump(const Duration(minutes: 1));
 
-    expect(find.text(strings.termsNotLoaded), findsNothing);
+    expect(find.text(strings.pageNotLoaded), findsNothing);
     await expectNoAgreement(tester);
   });
 
@@ -289,7 +289,7 @@ void main() {
     load.complete(ByteData.sublistView(File(termsAsset).readAsBytesSync()));
     await tester.pumpAndSettle();
     expect(enabled(tester), isTrue);
-    expect(find.text(strings.termsNotLoaded), findsNothing);
+    expect(find.text(strings.pageNotLoaded), findsNothing);
     await tester.tap(find.text('I agree'));
     await tester.pump();
 

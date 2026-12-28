@@ -4,9 +4,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sonar/legal_page.dart';
+import 'package:sonar/strings.dart' as strings;
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 import 'fake_launcher.dart';
+
+class _NoPrivacy extends CachingAssetBundle {
+  @override
+  Future<ByteData> load(String key) => key == privacyAsset
+      ? Future.error(StateError('gone'))
+      : rootBundle.load(key);
+}
 
 void main() {
   const issues = 'https://github.com/Rogue-Tinkerer-LLC/pueblo/issues';
@@ -47,6 +55,27 @@ void main() {
         ['3'],
       ]);
     });
+  });
+
+  testWidgets('a failed privacy page does not name the terms', (tester) async {
+    await tester.pumpWidget(
+      DefaultAssetBundle(
+        bundle: _NoPrivacy(),
+        child: const MaterialApp(
+          home: LegalPage(title: strings.privacyTitle, asset: privacyAsset),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'This page could not be loaded. Close the app and open it again.',
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('terms', findRichText: true), findsNothing);
   });
 
   for (final (title, asset) in [

@@ -51,7 +51,7 @@ class _LegalTextState extends State<LegalText> {
     builder: (context, snapshot) {
       final blocks =
           snapshot.data ??
-          [if (snapshot.hasError) const LegalParagraph(strings.termsNotLoaded)];
+          [if (snapshot.hasError) const LegalParagraph(strings.pageNotLoaded)];
       final header = widget.header;
       final above = header == null ? 0 : 1;
       return SelectionArea(
