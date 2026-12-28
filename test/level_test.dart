@@ -1,0 +1,189 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sonar/level.dart';
+
+import 'fixtures.dart';
+
+Fix fixAt(num row, num col, {double? accuracyM = 1}) =>
+    Fix(time: noon, lat: latOf(row), lon: lonOf(col), accuracyM: accuracyM);
+
+void main() {
+  group('levelInUse', () {
+    const estimate = (feet: 4863.0, spreadFt: 4.0, minutes: 5);
+    final saved = SavedLevel(4861.7, LevelSource.typed, noon);
+
+    test('prefers the saved level and says how old it is', () {
+      final level = levelInUse(
+        saved,
+        estimate,
+        noon.add(const Duration(days: 2)),
+      )!;
+
+      expect(level.feet, 4861.7);
+      expect(level.source, LevelSource.typed);
+      expect(level.age, const Duration(days: 2));
+      expect(level.spreadFt, isNull);
+    });
+
+    test('uses a saved level at exactly 7 days', () {
+      final now = noon.add(const Duration(days: 7));
+
+      expect(levelInUse(saved, estimate, now)!.source, LevelSource.typed);
+    });
+
+    test('falls back to GPS once the saved level is over 7 days old', () {
+      final now = noon.add(const Duration(days: 7, seconds: 1));
+      final level = levelInUse(saved, estimate, now)!;
+
+      expect(level.feet, 4863.0);
+      expect(level.source, LevelSource.gps);
+      expect(level.age, isNull);
+      expect(level.spreadFt, 4.0);
+    });
+
+    test('is null with neither', () {
+      expect(levelInUse(null, null, noon), isNull);
+      expect(
+        levelInUse(saved, null, noon.add(const Duration(days: 8))),
+        isNull,
+      );
+    });
+  });
+
+  test('SavedLevel survives a round trip through storage', () {
+    final saved = SavedLevel(4861.7, LevelSource.detected, noon);
+    final loaded = SavedLevel.fromJson(saved.toJson());
+
+    expect(loaded.feet, 4861.7);
+    expect(loaded.source, LevelSource.detected);
+    expect(loaded.setAt, noon);
+  });
+
+  group('depthOver', () {
+    test('is whole feet, rounded down', () {
+      final depth = depthOver(4850, 4861.7);
+
+      expect(depth, isA<DepthFeet>().having((d) => d.feet, 'feet', 11));
+    });
+
+    test('is zero feet for less than a foot of water', () {
+      final depth = depthOver(4861, 4861.7);
+
+      expect(depth, isA<DepthFeet>().having((d) => d.feet, 'feet', 0));
+    });
+
+    test('is dry or very shallow at zero and below', () {
+      expect(depthOver(4861.7, 4861.7), isA<DryOrVeryShallow>());
+      expect(depthOver(4870, 4861.7), isA<DryOrVeryShallow>());
+    });
+
+    test('is no reading off the grid, with or without a level', () {
+      expect(depthOver(null, 4861.7), isA<NoReading>());
+      expect(depthOver(null, null), isA<NoReading>());
+    });
+
+    test('is null without a level', () {
+      expect(depthOver(4850, null), isNull);
+    });
+  });
+
+  group('Fix.nearbyRadiusM', () {
+    test('is the GPS accuracy, capped at 30 m', () {
+      expect(fixAt(0, 0, accuracyM: 5).nearbyRadiusM, 5);
+      expect(fixAt(0, 0, accuracyM: 200).nearbyRadiusM, 30);
+      expect(fixAt(0, 0, accuracyM: null).nearbyRadiusM, 30);
+    });
+  });
+
+  group('detectLevel', () {
+    final floor = lakeOf([
+      [1600, 1617, 1650],
+    ]).floor;
+
+    test('is the floor here and its spread within GPS accuracy', () {
+      final level = detectLevel(floor, fixAt(0, 1, accuracyM: 6))!;
+
+      expect(level.feet, closeTo(4861.7, 0.001));
+      expect(level.spreadFt, closeTo(5, 0.001));
+    });
+
+    test('is null off the grid', () {
+      expect(detectLevel(floor, fixAt(0, 5)), isNull);
+    });
+  });
+
+  group('the level looks too low', () {
+    const tenMph = 10 / mphPerMps;
+    const twelveMph = 12 / mphPerMps;
+    const nineMph = 9 / mphPerMps;
+
+    /// Whether the check reports after one fix a second at each depth.
+    bool after(
+      List<double?> depthsFt, {
+      double? speedMps = twelveMph,
+      double? levelFt = 4861,
+    }) {
+      DateTime? since;
+      var time = noon;
+      for (final (i, depthFt) in depthsFt.indexed) {
+        time = noon.add(Duration(seconds: i));
+        since = tooShallowSince(
+          since,
+          time: time,
+          speedMps: speedMps,
+          floorFt: depthFt == null ? null : 4861 - depthFt,
+          levelFt: levelFt,
+        );
+      }
+      return levelLooksTooLow(since, time);
+    }
+
+    test('after 5 s over ground that reads as dry', () {
+      expect(after([-3, -3, -3, -3, -3]), isFalse);
+      expect(after([-3, -3, -3, -3, -3, -3]), isTrue);
+    });
+
+    test('after 5 s over ground under 2 ft', () {
+      expect(after(List.filled(6, 1.9)), isTrue);
+      expect(after(List.filled(6, 2)), isFalse);
+    });
+
+    test('not at 9 mph, at exactly 10 mph, or with no speed', () {
+      expect(after(List.filled(20, -3), speedMps: nineMph), isFalse);
+      expect(after(List.filled(20, -3), speedMps: tenMph), isFalse);
+      expect(after(List.filled(20, -3), speedMps: null), isFalse);
+    });
+
+    test('not for a single glitch fix', () {
+      expect(after([20, 20, 20, -3, 20, 20, 20, 20, 20]), isFalse);
+      expect(after([20, 20, 20, 20, 20, 20, -3]), isFalse);
+    });
+
+    test('starts over when the depth recovers partway', () {
+      expect(after([-3, -3, -3, 20, -3, -3, -3, -3]), isFalse);
+    });
+
+    test('clears when the depth recovers', () {
+      expect(after([-3, -3, -3, -3, -3, -3, -3, 20]), isFalse);
+    });
+
+    test('clears when the speed drops', () {
+      final since = tooShallowSince(
+        noon,
+        time: noon.add(const Duration(seconds: 9)),
+        speedMps: nineMph,
+        floorFt: 4870,
+        levelFt: 4861,
+      );
+
+      expect(since, isNull);
+    });
+
+    test('never off the grid', () {
+      expect(after(List.filled(20, null)), isFalse);
+    });
+
+    test('never without a level', () {
+      expect(after(List.filled(20, -3), levelFt: null), isFalse);
+    });
+  });
+}
