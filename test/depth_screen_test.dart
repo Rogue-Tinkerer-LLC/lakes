@@ -936,15 +936,104 @@ void main() {
       expect(find.text(range), findsNothing);
     });
 
-    testWidgets('leaves no level when emptied', (tester) async {
-      await show(tester, savedLevel: typed);
-      await fixAt(tester, 0);
-      await tester.enterText(levelField, '');
-      await tester.pump(typingPause);
+    final gauge = SavedLevel(4860.2, LevelSource.usgs, noon);
+    String text(WidgetTester tester) =>
+        tester.widget<TextField>(levelField).controller!.text;
+    String? hint(WidgetTester tester) =>
+        tester.widget<TextField>(levelField).decoration!.hintText;
 
+    for (final (way, empty) in [
+      ('deleted', (WidgetTester tester) => tester.enterText(levelField, '')),
+      (
+        'cleared',
+        (WidgetTester tester) async {
+          await tester.enterText(levelField, '48');
+          await tester.pump();
+          await tester.tap(find.byTooltip('Clear the field'));
+        },
+      ),
+    ]) {
+      testWidgets('keeps the saved level when the text is $way', (
+        tester,
+      ) async {
+        await show(tester, savedLevel: typed, savedGaugeLevel: gauge);
+        await fixAt(tester, 0);
+        await empty(tester);
+        await tester.pump(typingPause);
+
+        expect(text(tester), isEmpty);
+        expect(hint(tester), '4861.7');
+        expect(find.text('Entered just now'), findsOneWidget);
+        expect(find.text(range), findsNothing);
+        expect(depth('21 ft'), findsOneWidget);
+        expect(stored, isEmpty);
+
+        await tester.enterText(levelField, '4850.2');
+        await tester.pump(typingPause);
+        expect(depth('10 ft'), findsOneWidget);
+        expect(stored.single!.feet, 4850.2);
+      });
+
+      for (final (name, finish) in [
+        (
+          'done',
+          (WidgetTester tester) =>
+              tester.testTextInput.receiveAction(TextInputAction.done),
+        ),
+        (
+          'left',
+          (WidgetTester tester) =>
+              tester.tap(find.text('Lake Pueblo Depth Finder')),
+        ),
+      ]) {
+        testWidgets('puts the saved level back when the text is $way, '
+            'then $name', (tester) async {
+          await show(tester, savedLevel: typed);
+          await tester.showKeyboard(levelField);
+          await empty(tester);
+          await finish(tester);
+          await tester.pump();
+
+          expect(text(tester), '4861.7');
+          expect(find.byTooltip('Clear the field'), findsOneWidget);
+          await tester.pump(typingPause);
+          expect(stored, isEmpty);
+        });
+      }
+    }
+
+    for (final last in ['', '48']) {
+      for (final paused in [false, true]) {
+        testWidgets('brings back no level that ended under "$last", '
+            '${paused ? 'after' : 'before'} a pause', (tester) async {
+          await show(tester, savedLevel: typed, savedGaugeLevel: gauge);
+          await tester.enterText(levelField, last);
+          if (paused) await tester.pump(typingPause);
+          now = noon.add(const Duration(days: 8));
+          await tester.testTextInput.receiveAction(TextInputAction.done);
+          await tester.pump(const Duration(seconds: 1));
+
+          expect(text(tester), isEmpty);
+          expect(stored, [null]);
+          expect(find.textContaining('Entered'), findsNothing);
+        });
+      }
+    }
+
+    testWidgets('leaves the gauge in use when emptied with no level', (
+      tester,
+    ) async {
+      await show(tester, savedGaugeLevel: gauge);
+      await tester.enterText(levelField, '48');
+      await tester.pump(typingPause);
+      await tester.tap(find.byTooltip('Clear the field'));
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+
+      expect(text(tester), isEmpty);
+      expect(hint(tester), '4860.2');
       expect(find.text(range), findsNothing);
-      expect(find.text('Enter the water level.'), findsOneWidget);
-      expect(stored, [null]);
+      expect(stored, isEmpty);
     });
   });
 
@@ -952,18 +1041,20 @@ void main() {
     String hint(WidgetTester tester) =>
         tester.widget<TextField>(levelField).decoration!.hintText!;
 
-    testWidgets('gives way to text and comes back', (tester) async {
+    testWidgets('shows the entered level once the field is cleared', (
+      tester,
+    ) async {
       final gauge = SavedLevel(4860.2, LevelSource.usgs, noon);
       await show(tester, savedGaugeLevel: gauge);
       await tester.enterText(levelField, '4861');
       await tester.pump(typingPause);
       expect(find.widgetWithText(TextField, '4861'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Clear the water level'));
+      await tester.tap(find.byTooltip('Clear the field'));
       await tester.pump();
       expect(find.widgetWithText(TextField, '4861'), findsNothing);
-      expect(find.textContaining('Entered'), findsNothing);
-      expect(hint(tester), '4860.2');
+      expect(find.text('Entered just now'), findsOneWidget);
+      expect(hint(tester), '4861.0');
     });
 
     for (final (feet, shown) in [
@@ -1006,7 +1097,7 @@ void main() {
   });
 
   group('the clear icon', () {
-    final clear = find.byTooltip('Clear the water level');
+    final clear = find.byTooltip('Clear the field');
 
     testWidgets('shows only with text in the field', (tester) async {
       await show(tester);
@@ -1050,30 +1141,28 @@ void main() {
       await tester.tap(clear);
       await tester.pump();
 
-      expect(find.textContaining('Entered'), findsNothing);
-      expect(find.text('4861.7'), findsNothing);
+      expect(find.widgetWithText(TextField, '4861.7'), findsOneWidget);
+      expect(tester.widget<TextField>(levelField).controller!.text, isEmpty);
+      expect(find.text('Entered just now'), findsOneWidget);
       expect(clear, findsNothing);
-      expect(stored, [null]);
       expect(tester.testTextInput.isVisible, isFalse);
+      await tester.pump(typingPause);
+      expect(stored, isEmpty);
     });
 
-    testWidgets('removes the saved level when tapped mid-typing', (
-      tester,
-    ) async {
+    testWidgets('keeps the saved level when tapped mid-typing', (tester) async {
       final gauge = SavedLevel(4860.2, LevelSource.usgs, noon);
       await show(tester, savedLevel: typed, savedGaugeLevel: gauge);
       await tester.enterText(levelField, '48');
       await tester.pump();
       await tester.tap(clear);
-      await tester.pump();
-
-      expect(stored, [null]);
-      expect(
-        tester.widget<TextField>(levelField).decoration!.hintText,
-        '4860.2',
-      );
       await tester.pump(typingPause);
-      expect(stored, [null]);
+
+      expect(stored, isEmpty);
+      final field = tester.widget<TextField>(levelField);
+      expect(field.controller!.text, isEmpty);
+      expect(field.decoration!.hintText, '4861.7');
+      expect(find.text('Entered just now'), findsOneWidget);
     });
 
     testWidgets('keeps the keyboard open while typing', (tester) async {
@@ -1281,11 +1370,11 @@ void main() {
       expect(find.text('Entered 2 days ago'), findsOneWidget);
       expect(depth('10 ft'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Clear the water level'));
+      await tester.tap(find.byTooltip('Clear the field'));
       await tester.pump();
-      expectOnlyTheRow(tester, '4861.7');
-      expect(depth('21 ft'), findsOneWidget);
-      expect(stored, [null]);
+      expectTheRowAndLine(tester, 'Entered 2 days ago');
+      expect(depth('10 ft'), findsOneWidget);
+      expect(stored, isEmpty);
     });
 
     testWidgets('can be typed over', (tester) async {
@@ -1308,7 +1397,8 @@ void main() {
 
       await tester.enterText(levelField, '');
       await tester.pump(typingPause);
-      expectOnlyTheRow(tester, '4861.7');
+      expectTheRowAndLine(tester, 'Entered just now');
+      expect(stored, hasLength(1));
     });
 
     testWidgets('leaves half-typed text alone', (tester) async {

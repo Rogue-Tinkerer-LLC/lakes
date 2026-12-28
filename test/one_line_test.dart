@@ -576,7 +576,7 @@ void main() {
           check('$name entered');
 
           final unit = find.descendant(of: field, matching: find.text('ft'));
-          final clear = find.byTooltip('Clear the water level');
+          final clear = find.byTooltip('Clear the field');
           await tester.ensureVisible(clear);
           await tester.pump();
           expect(unit.hitTestable(), findsOneWidget);
@@ -584,7 +584,9 @@ void main() {
           expect(target.shortestSide, greaterThanOrEqualTo(48));
           await tester.tap(clear);
           await tester.pump();
-          expect(find.text('4898.7'), findsNothing);
+          // The level stays in use, and shows as the hint.
+          expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+          check('$name cleared');
         }
 
         expect(wrong, isEmpty);

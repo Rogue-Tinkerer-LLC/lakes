@@ -77,8 +77,7 @@ const mustAgree = 'You must agree to these terms to use the app.';
 const mustAgreeAgain =
     'The terms have changed. You must agree to the new ones to use the app.';
 const agree = 'I agree';
-const pageNotLoaded =
-    'This page could not be loaded. Reinstall the app.';
+const pageNotLoaded = 'This page could not be loaded. Reinstall the app.';
 
 // The circled i beside a label.
 String explain(String label) => 'Explain $label';
@@ -125,7 +124,7 @@ const levelInfo =
     'The app looks up the lake gauge and shows its level in fainter text. A '
     'level you enter replaces it for 7 days. Without a level there is no depth.';
 const ft = 'ft';
-const clearLevel = 'Clear the water level';
+const clearLevel = 'Clear the field';
 String levelOutOfRange(String min, String max) => 'Enter $min to $max ft.';
 
 // Where the level in use came from.
@@ -147,9 +146,9 @@ const helpLookup =
     "phone's clock is far off.";
 const helpTypeTitle = 'Your own level';
 const helpType =
-    'A level you enter replaces the gauge level and is used for 7 days. Tap the '
-    'X in the field to remove it and go back to the gauge. A typing mistake or '
-    'an old level makes every depth wrong.';
+    'A level you enter replaces the gauge level. It is used for 7 days, or until '
+    'you enter another. The X only clears the field so you can type. A typing '
+    'mistake or an old level makes every depth wrong.';
 const helpNoLevelTitle = 'Enter the water level';
 const helpNoLevel =
     'This message means the app has no level, so it cannot show a depth. The '

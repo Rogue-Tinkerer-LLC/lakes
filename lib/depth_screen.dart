@@ -94,7 +94,7 @@ class _DepthScreenState extends State<DepthScreen> {
     _saved = widget.savedLevel;
     _field = TextEditingController(text: _fieldText(_saved));
     _fieldFocus.addListener(_onFieldFocus);
-    _dropOldText();
+    _dropOldLevel();
     _location = widget.location.listen(_onLocation);
     // The app can be left while it starts. onShow covers the return.
     final lifecycleState = WidgetsBinding.instance.lifecycleState;
@@ -185,7 +185,7 @@ class _DepthScreenState extends State<DepthScreen> {
           widget.now().difference(arrived).abs() > maxFixAge) {
         _dropFix(NoFixReason.waiting);
       }
-      _dropOldText();
+      _dropOldLevel();
     });
   }
 
@@ -235,7 +235,11 @@ class _DepthScreenState extends State<DepthScreen> {
 
   bool get _isTyping => _typing?.isActive ?? false;
 
-  void _useLevel(SavedLevel? level) {
+  /// The entered level while it is good to use.
+  SavedLevel? get _freshSaved =>
+      (_saved?.isFresh(widget.now()) ?? false) ? _saved : null;
+
+  void _useLevel(SavedLevel level) {
     setState(() {
       _saved = level;
       _note = null;
@@ -244,20 +248,16 @@ class _DepthScreenState extends State<DepthScreen> {
     widget.onLevelChanged(level);
   }
 
-  void _clearLevel() {
+  /// Makes room to type. The level stays until a good one replaces it.
+  void _clearText() {
     _typing?.cancel();
     _field.clear();
-    _useLevel(null);
+    setState(() => _note = null);
   }
 
-  /// The field only ever shows a level in use, so one past its life goes,
-  /// from storage too.
-  void _dropOldText() {
-    final saved = _saved;
-    if (saved != null &&
-        !saved.isFresh(widget.now()) &&
-        !_isTyping &&
-        _field.text.isNotEmpty) {
+  /// An entered level past its life goes, from storage too.
+  void _dropOldLevel() {
+    if (_saved != null && _freshSaved == null && !_isTyping) {
       _field.clear();
       _saved = null;
       _note = null;
@@ -278,16 +278,21 @@ class _DepthScreenState extends State<DepthScreen> {
   /// Leaves the level alone when nothing was typed, so its age and source stay.
   void _finishTyping() {
     if (_isTyping) _useTyped();
+    // Before the next tick, so that an ended level is not written back.
+    setState(_dropOldLevel);
     // As the app writes it, which fits the field at any text size. Not before
     // the typing ends, since it would move the caret.
     final text = _fieldText(_saved);
-    if (_saved != null && _field.text != text) _field.text = text;
+    if (_saved != null && _field.text != text) {
+      // For the icon that comes with text.
+      setState(() => _field.text = text);
+    }
   }
 
   void _useTyped() {
     _typing?.cancel();
     if (_field.text.trim().isEmpty) {
-      _useLevel(null);
+      setState(() => _note = null);
       return;
     }
     final lake = widget.lake;
@@ -312,8 +317,11 @@ class _DepthScreenState extends State<DepthScreen> {
     final level = _level;
     final lake = widget.lake;
     final gauge = _freshGauge;
-    final onGauge = gauge != null && !_gaugeFailed;
+    final saved = _freshSaved;
+    final onGauge = saved == null && gauge != null && !_gaugeFailed;
     final hasText = _field.text.isNotEmpty;
+    // An entered level in use shows in an emptied field, not the gauge's.
+    final hinted = hasText ? gauge : saved ?? gauge;
     final floorFt = fix == null || _isPoor(fix)
         ? null
         : lake.floor.floorFt(fix.lat, fix.lon);
@@ -407,7 +415,7 @@ class _DepthScreenState extends State<DepthScreen> {
                         decoration: InputDecoration(
                           border: const OutlineInputBorder(),
                           isDense: true,
-                          hintText: gauge == null ? null : _feetText(gauge),
+                          hintText: hinted == null ? null : _feetText(hinted),
                           // Not suffixText, which hides itself and moves.
                           suffixIcon: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -430,7 +438,7 @@ class _DepthScreenState extends State<DepthScreen> {
                                             .colorScheme
                                             .error,
                                         tooltip: strings.clearLevel,
-                                        onPressed: _clearLevel,
+                                        onPressed: _clearText,
                                       )
                                     : null,
                               ),
