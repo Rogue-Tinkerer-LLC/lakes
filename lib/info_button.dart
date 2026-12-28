@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:material_ui/material_ui.dart';
 
 import 'strings.dart' as strings;
@@ -32,8 +30,8 @@ class InfoButton extends StatelessWidget {
   );
 }
 
-/// The width [text] needs in [style] so that none of its words breaks.
-double wordWidth(BuildContext context, String text, TextStyle? style) {
+/// The width [text] needs in [style] to stay on one line.
+double textWidth(BuildContext context, String text, TextStyle? style) {
   final painter = TextPainter(
     text: TextSpan(
       text: text,
@@ -48,62 +46,86 @@ double wordWidth(BuildContext context, String text, TextStyle? style) {
     textDirection: Directionality.of(context),
     textScaler: MediaQuery.textScalerOf(context),
   )..layout();
-  final width = painter.minIntrinsicWidth;
+  final width = painter.width;
   painter.dispose();
   return width;
 }
 
-/// A label on the left, with its [info] behind a circled i, and a value or a
-/// form field on the right, or below where large text leaves no room there.
+const _labelStyle = TextStyle(fontSize: 16);
+
+/// The width [LabeledRow] needs for a label and its circled i. The icon leaves
+/// its own gap before the value.
+double labelWidth(BuildContext context, String label, {required bool info}) =>
+    textWidth(context, label, _labelStyle) +
+    (info ? kMinInteractiveDimension : 8);
+
+/// A label, with its [info] behind a circled i, and a value or a form field.
 class LabeledRow extends StatelessWidget {
   const LabeledRow({
     super.key,
     required this.label,
     this.info,
-    required this.valueWidth,
+    required this.labelWidth,
     required this.child,
+    this.note,
   });
 
   final String label;
   final String? info;
 
-  /// The least width that shows the [child] whole.
-  final double Function(BuildContext context) valueWidth;
+  /// The room for the label, with the [child] to its right, or null to put the
+  /// [child] below it.
+  final double? labelWidth;
   final Widget child;
 
+  /// A line under both.
+  final Widget? note;
+
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: LayoutBuilder(
-      builder: (context, constraints) {
-        const style = TextStyle(fontSize: 16);
-        final info = this.info;
-        final name = Row(
-          children: [
-            Flexible(child: Text(label, style: style)),
-            if (info != null) InfoButton(label: label, text: info),
-          ],
-        );
-        // Two fifths, or a little more where the label needs it. The circled
-        // i leaves its own gap before the value.
-        final labelWidth = max(
-          constraints.maxWidth * 2 / 5,
-          wordWidth(context, label, style) +
-              (info == null ? 8 : kMinInteractiveDimension),
-        );
-        if (valueWidth(context) > constraints.maxWidth - labelWidth) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [name, child],
-          );
-        }
-        return Row(
-          children: [
-            SizedBox(width: labelWidth, child: name),
-            Expanded(child: child),
-          ],
-        );
-      },
-    ),
-  );
+  Widget build(BuildContext context) {
+    final info = this.info;
+    final note = this.note;
+    final name = Row(
+      children: [
+        Flexible(child: Text(label, style: _labelStyle)),
+        if (info != null) InfoButton(label: label, text: info),
+      ],
+    );
+    if (labelWidth case final width?) {
+      // With or without a note, so that a field keeps its focus as one comes.
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              children: [
+                SizedBox(width: width, child: name),
+                Expanded(child: child),
+              ],
+            ),
+          ),
+          ?note,
+        ],
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 4,
+        children: [
+          // As tall as a circled i, so that rows without one are spaced alike.
+          ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: kMinInteractiveDimension,
+            ),
+            child: name,
+          ),
+          child,
+          ?note,
+        ],
+      ),
+    );
+  }
 }

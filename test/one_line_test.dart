@@ -1,12 +1,11 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sonar/depth_screen.dart';
+import 'package:sonar/info_button.dart';
 import 'package:sonar/level.dart';
 import 'package:sonar/location.dart';
 import 'package:sonar/theme.dart';
@@ -15,17 +14,7 @@ import 'fixtures.dart';
 
 void main() {
   // The usual test font is far wider than the one on a phone.
-  setUpAll(() async {
-    final fonts =
-        '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/'
-        'material_fonts';
-    final roboto = FontLoader('Roboto');
-    for (final weight in ['Regular', 'Medium', 'Bold']) {
-      final bytes = File('$fonts/Roboto-$weight.ttf').readAsBytesSync();
-      roboto.addFont(Future.value(ByteData.sublistView(bytes)));
-    }
-    await roboto.load();
-  });
+  setUpAll(loadRoboto);
 
   // Floors of 4840 and 4861.5 ft.
   final lake = lakeOf([
@@ -403,6 +392,62 @@ void main() {
         );
   }
 
+  /// Whether each row has its value below its label. A value beside its label
+  /// must be on one line.
+  Map<String, bool> stackedRows(WidgetTester tester) {
+    final stacked = <String, bool>{};
+    for (final element in find.byType(LabeledRow).evaluate()) {
+      final row = element.widget as LabeledRow;
+      Finder inRow(Finder matching) => find.descendant(
+        of: find.byWidget(row),
+        matching: matching,
+        skipOffstage: false,
+      );
+      final label = tester.getRect(inRow(find.text(row.label)).first);
+      final value = tester.getRect(inRow(find.byWidget(row.child)).first);
+      final below = value.top >= label.bottom;
+      stacked[row.label] = below;
+      if (below) {
+        expect(value.left, 16, reason: row.label);
+        continue;
+      }
+      expect(value.left, greaterThan(label.right), reason: row.label);
+      for (final text
+          in find
+              .descendant(
+                of: find.byWidget(row.child),
+                matching: find.byType(RichText),
+              )
+              .evaluate()) {
+        final paragraph = text.renderObject! as RenderParagraph;
+        expect(
+          paragraph.getMaxIntrinsicWidth(double.infinity),
+          lessThanOrEqualTo(paragraph.size.width + 0.5),
+          reason: row.label,
+        );
+      }
+    }
+    return stacked;
+  }
+
+  testWidgets('stacked rows are evenly spaced', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    now = noon;
+    await show(tester, typed, size: const Size(360, 1500));
+    await fix(tester, speedMps: 0);
+
+    final rows = [
+      for (final label in ['Speed', 'Position', 'Accuracy'])
+        find.widgetWithText(LabeledRow, label),
+    ];
+    final labels = {
+      for (final (i, label) in ['Speed', 'Position', 'Accuracy'].indexed)
+        tester.getCenter(find.text(label)).dy - tester.getTopLeft(rows[i]).dy,
+    };
+    expect(labels, hasLength(1));
+  });
+
   for (final width in [320.0, 360.0, 412.0]) {
     for (final scale in [1.0, 1.3, 1.6, 2.0, 2.5, 3.0, 3.12]) {
       testWidgets('nothing is cut at width $width and scale $scale', (
@@ -420,6 +465,13 @@ void main() {
           ]);
           final error = tester.takeException();
           if (error != null) wrong.add('$state: $error');
+          final stacked = stackedRows(tester);
+          expect(stacked, hasLength(greaterThan(4)));
+          expect(stacked.values.toSet(), hasLength(1), reason: '$stacked');
+          if (width == 360 && scale == 1) {
+            expect(stacked.values, everyElement(isFalse));
+          }
+          if (scale >= 2) expect(stacked.values, everyElement(isTrue));
         }
 
         for (final (name, theme) in [

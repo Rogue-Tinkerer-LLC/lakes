@@ -2,8 +2,22 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:sonar/lake.dart';
 import 'package:sonar/level.dart';
+
+/// The font on a phone, in place of the far wider one of the tests.
+Future<void> loadRoboto() async {
+  final fonts =
+      '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/'
+      'material_fonts';
+  final roboto = FontLoader('Roboto');
+  for (final weight in ['Regular', 'Medium', 'Bold']) {
+    final bytes = File('$fonts/Roboto-$weight.ttf').readAsBytesSync();
+    roboto.addFont(Future.value(ByteData.sublistView(bytes)));
+  }
+  await roboto.load();
+}
 
 const north = 38.27;
 const west = -104.78;

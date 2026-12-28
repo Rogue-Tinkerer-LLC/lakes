@@ -13,6 +13,8 @@ import 'package:sonar/strings.dart' as strings;
 import 'fixtures.dart';
 
 void main() {
+  setUpAll(loadRoboto);
+
   // Floors of 4840, 4850, 4860, 4900 ft, then a hole.
   final lake = lakeOf([
     [1400, 1500, 1600, 2000, null],
@@ -546,10 +548,8 @@ void main() {
     }
 
     void expectTheRowAndLine(WidgetTester tester, String line) {
-      expect(betweenTheRules(tester), [
-        tester.widget(row('Water level')),
-        tester.widget(find.text(line)),
-      ]);
+      expect(betweenTheRules(tester), [tester.widget(row('Water level'))]);
+      expectRow('Water level', line);
     }
 
     testWidgets('leaves one row between the rules', (tester) async {

@@ -264,141 +264,143 @@ class _DepthScreenState extends State<DepthScreen> {
       ),
       drawer: MenuDrawer(about: (_) => AboutPage(lake: widget.lake)),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // A minimum, so that the rows below stay put as this changes.
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  // A depth and its Shallow row. The rare accuracy warning
-                  // moves the rows, rather than leave a gap for it always.
-                  minHeight:
-                      MediaQuery.textScalerOf(context).scale(_bigSize) *
-                          _bigHeight +
-                      kMinInteractiveDimension +
-                      8,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: _depthLines(fix, floorFt, level),
-                ),
-              ),
-              const Divider(height: 24),
-              LabeledRow(
-                label: strings.levelLabel,
-                info: strings.levelInfo,
-                valueWidth: (context) =>
-                    wordWidth(
-                      context,
-                      lake.maxLevelFt.toStringAsFixed(1),
-                      Theme.of(context).textTheme.bodyLarge?.merge(_valueStyle),
-                    ) +
-                    wordWidth(context, strings.ft, _valueStyle) +
-                    kMinInteractiveDimension +
-                    _fieldPadding,
-                child: Semantics(
-                  container: true,
-                  label: strings.levelLabel,
-                  child: TextField(
-                    controller: _field,
-                    focusNode: _fieldFocus,
-                    style: _valueStyle,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final labelWidth = _labelWidth(context, constraints.maxWidth - 32);
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // A minimum, so that the rows below stay put as this changes.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      // A depth and its Shallow row. The rare accuracy warning
+                      // moves the rows, rather than leave a gap for it always.
+                      minHeight:
+                          MediaQuery.textScalerOf(context).scale(_bigSize) *
+                              _bigHeight +
+                          kMinInteractiveDimension +
+                          8,
                     ),
-                    onChanged: _onTyped,
-                    onSubmitted: (_) => _finishTyping(),
-                    // The iPhone's number pad has no key that closes it.
-                    // Not the scope's unfocus, which remembers the field and
-                    // hands it back when a dialog or page closes.
-                    onTapOutside: (_) => _fieldFocus.unfocus(),
-                    decoration: InputDecoration(
-                      border: const OutlineInputBorder(),
-                      isDense: true,
-                      hintText: gauge == null ? null : _feetText(gauge),
-                      // Not suffixText, which hides itself and moves.
-                      suffixIcon: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            strings.ft,
-                            style: _valueStyle.copyWith(
-                              color: Theme.of(context)
-                                  .inputDecorationTheme
-                                  .hintStyle
-                                  ?.color,
-                            ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: _depthLines(fix, floorFt, level, labelWidth),
+                    ),
+                  ),
+                  const Divider(height: 24),
+                  LabeledRow(
+                    label: strings.levelLabel,
+                    info: strings.levelInfo,
+                    labelWidth: labelWidth,
+                    note: level == null || (onGauge && !hasText)
+                        ? null
+                        : Text(
+                            _describeLevel(level),
+                            style: _smallStyle,
+                            textAlign: TextAlign.right,
                           ),
-                          SizedBox.square(
-                            dimension: kMinInteractiveDimension,
-                            child: hasText
-                                ? IconButton(
-                                    icon: const Icon(Icons.cancel_outlined),
-                                    color: Theme.of(context).colorScheme.error,
-                                    tooltip: strings.clearLevel,
-                                    onPressed: _clearLevel,
-                                  )
-                                : null,
+                    child: Semantics(
+                      container: true,
+                      label: strings.levelLabel,
+                      child: TextField(
+                        controller: _field,
+                        focusNode: _fieldFocus,
+                        style: _valueStyle,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        onChanged: _onTyped,
+                        onSubmitted: (_) => _finishTyping(),
+                        // The iPhone's number pad has no key that closes it.
+                        // Not the scope's unfocus, which remembers the field and
+                        // hands it back when a dialog or page closes.
+                        onTapOutside: (_) => _fieldFocus.unfocus(),
+                        decoration: InputDecoration(
+                          border: const OutlineInputBorder(),
+                          isDense: true,
+                          hintText: gauge == null ? null : _feetText(gauge),
+                          // Not suffixText, which hides itself and moves.
+                          suffixIcon: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                strings.ft,
+                                style: _valueStyle.copyWith(
+                                  color: Theme.of(context)
+                                      .inputDecorationTheme
+                                      .hintStyle
+                                      ?.color,
+                                ),
+                              ),
+                              SizedBox.square(
+                                dimension: kMinInteractiveDimension,
+                                child: hasText
+                                    ? IconButton(
+                                        icon: const Icon(Icons.cancel_outlined),
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .error,
+                                        tooltip: strings.clearLevel,
+                                        onPressed: _clearLevel,
+                                      )
+                                    : null,
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
-                ),
+                  if (_note case final note?) _Notice(note),
+                  const Divider(height: 24),
+                  if (fix?.speedMps case final speedMps?)
+                    _valueRow(
+                      strings.speedLabel,
+                      labelWidth: labelWidth,
+                      strings.speed(wholeMph(speedMps)),
+                    ),
+                  if (heading != null)
+                    _valueRow(
+                      strings.headingLabel,
+                      labelWidth: labelWidth,
+                      info: strings.headingInfo,
+                      heading.fromCourse
+                          ? formatHeading(heading.degrees)
+                          : strings.magneticHeading(
+                              formatHeading(heading.degrees),
+                            ),
+                    ),
+                  if (fix != null)
+                    LabeledRow(
+                      label: strings.positionLabel,
+                      labelWidth: labelWidth,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        // The largest text can be wider than the screen.
+                        children: [
+                          for (final coordinate in [
+                            formatLatitude(fix.lat),
+                            formatLongitude(fix.lon),
+                          ])
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: _Value(coordinate),
+                            ),
+                        ],
+                      ),
+                    ),
+                  if (fix?.accuracyM case final accuracyM?)
+                    _valueRow(
+                      strings.accuracyLabel,
+                      labelWidth: labelWidth,
+                      info: strings.accuracyInfo,
+                      strings.feet((accuracyM * feetPerMetre).ceil()),
+                    ),
+                ],
               ),
-              if (level != null && (!onGauge || hasText))
-                Text(
-                  _describeLevel(level),
-                  style: _smallStyle,
-                  textAlign: TextAlign.right,
-                ),
-              if (_note case final note?) _Notice(note),
-              const Divider(height: 24),
-              if (fix?.speedMps case final speedMps?)
-                _valueRow(
-                  strings.speedLabel,
-                  strings.speed(wholeMph(speedMps)),
-                ),
-              if (heading != null)
-                _valueRow(
-                  strings.headingLabel,
-                  info: strings.headingInfo,
-                  heading.fromCourse
-                      ? formatHeading(heading.degrees)
-                      : strings.magneticHeading(formatHeading(heading.degrees)),
-                ),
-              if (fix != null)
-                LabeledRow(
-                  label: strings.positionLabel,
-                  valueWidth: (context) => max(
-                    wordWidth(context, formatLatitude(fix.lat), _valueStyle),
-                    wordWidth(context, formatLongitude(fix.lon), _valueStyle),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    // The largest text can be wider than the screen.
-                    children: [
-                      for (final coordinate in [
-                        formatLatitude(fix.lat),
-                        formatLongitude(fix.lon),
-                      ])
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: _Value(coordinate),
-                        ),
-                    ],
-                  ),
-                ),
-              if (fix?.accuracyM case final accuracyM?)
-                _valueRow(
-                  strings.accuracyLabel,
-                  info: strings.accuracyInfo,
-                  strings.feet((accuracyM * feetPerMetre).ceil()),
-                ),
-            ],
-          ),
+            );
+          },
         ),
       ),
       // Outside the scrolling part, so it is always in view.
@@ -415,7 +417,43 @@ class _DepthScreenState extends State<DepthScreen> {
     );
   }
 
-  List<Widget> _depthLines(Fix? fix, double? floorFt, LevelInUse? level) {
+  /// The room every row gives its label, or null where some row could not then
+  /// show its value on one line, and all of them stack.
+  ///
+  /// Goes by the widest value of each row, not the one it shows now, so that
+  /// the rows do not rearrange themselves as the boat moves.
+  double? _labelWidth(BuildContext context, double width) {
+    double value(String text, [TextStyle style = _valueStyle]) =>
+        textWidth(context, text, style);
+    final label = [
+      width * 2 / 5,
+      labelWidth(context, strings.levelLabel, info: true),
+      labelWidth(context, strings.shallowestLabel, info: true),
+      labelWidth(context, strings.headingLabel, info: true),
+      labelWidth(context, strings.accuracyLabel, info: true),
+      labelWidth(context, strings.positionLabel, info: false),
+    ].reduce(max);
+    final widest = [
+      value(strings.shallowest(strings.underOneFoot, 98)),
+      value(
+            widget.lake.maxLevelFt.toStringAsFixed(1),
+            Theme.of(context).textTheme.bodyLarge!.merge(_valueStyle),
+          ) +
+          value(strings.ft) +
+          kMinInteractiveDimension +
+          _fieldPadding,
+      value(strings.magneticHeading('257° NW')),
+      value('104°44\'44.4"W'),
+    ].reduce(max);
+    return label + widest > width ? null : label;
+  }
+
+  List<Widget> _depthLines(
+    Fix? fix,
+    double? floorFt,
+    LevelInUse? level,
+    double? labelWidth,
+  ) {
     if (fix == null) {
       return [
         _Message(switch (_noFixReason) {
@@ -454,6 +492,7 @@ class _DepthScreenState extends State<DepthScreen> {
       if (shallowest != null)
         _valueRow(
           strings.shallowestLabel,
+          labelWidth: labelWidth,
           info: strings.shallowestInfo,
           strings.shallowest(
             shallowest is DryOrVeryShallow
@@ -500,11 +539,19 @@ const _valueStyle = TextStyle(fontSize: 18);
 /// What the level field holds beside its number, its unit, and its icon.
 const _fieldPadding = 20.0;
 
-LabeledRow _valueRow(String label, String value, {String? info}) => LabeledRow(
+LabeledRow _valueRow(
+  String label,
+  String value, {
+  required double? labelWidth,
+  String? info,
+}) => LabeledRow(
   label: label,
   info: info,
-  valueWidth: (context) => wordWidth(context, value, _valueStyle),
-  child: _Value(value),
+  labelWidth: labelWidth,
+  // A value under its label can wrap, but not between a number and its unit.
+  child: _Value(
+    labelWidth == null ? value.replaceAll(' ft', '\u00A0ft') : value,
+  ),
 );
 
 class _Value extends StatelessWidget {
