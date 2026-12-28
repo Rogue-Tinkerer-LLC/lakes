@@ -4,7 +4,7 @@
 
 ## The short version
 
-We collect nothing. There are no accounts, no ads, no analytics, and no tracking. The app makes one kind of network request, to look up the lake level from the State of Colorado. Nothing you do in the app reaches us.
+We collect nothing. There are no accounts, no ads, no analytics, and no tracking. The app makes one kind of network request, to look up the lake level from the U.S. Geological Survey, with the State of Colorado as the backup. Nothing you do in the app reaches us.
 
 ## Your location
 
@@ -12,11 +12,11 @@ The app asks for your precise location. It uses it on the phone, while the app i
 
 ## The lake level lookup
 
-The app asks the Colorado Division of Water Resources (dwr.state.co.us) for the lake level, over an encrypted connection. It asks each time you open the app and when you return to it, at most once every 5 minutes while it runs. It never asks before you agree to the terms of service.
+The app asks the U.S. Geological Survey, or USGS (api.waterdata.usgs.gov), for the lake level. Only if that gives no usable level does it ask the Colorado Division of Water Resources (dwr.state.co.us). Both connections are encrypted. It asks each time you open the app and when you return to it, at most once every 5 minutes while it runs. It never asks before you agree to the terms of service.
 
-The state's server can see your phone's IP address, the time, and the standard details any web request carries. The request holds no position, no identifier, and nothing you typed. The state's own privacy policy covers what it does with this.
+Each server the app asks can see your phone's IP address, the time, and the standard details any web request carries. The request holds no position, no identifier, and nothing you typed. Each agency's own privacy policy covers what it does with this.
 
-The lookup can fail, and the state can end it at any time. The app then works without it.
+The lookup can fail, and either agency can change or end it at any time. The app then works without it.
 
 ## What stays on your phone
 
