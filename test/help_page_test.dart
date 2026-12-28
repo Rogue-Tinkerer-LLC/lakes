@@ -111,6 +111,13 @@ void main() {
     );
   });
 
+  test('the Compass text names the speed where the course takes over', () {
+    expect(
+      strings.compassInfo,
+      contains('Above 2 mph, it shows where the boat is going.'),
+    );
+  });
+
   testWidgets('fits a narrow phone with large text', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);

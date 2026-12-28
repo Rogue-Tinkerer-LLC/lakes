@@ -181,8 +181,8 @@ const speedLabel = 'Speed';
 String speed(int mph) => '$mph mph';
 const compassTitle = 'Compass';
 const compassInfo =
-    'The compass shows where the phone points, or where the boat is going when '
-    'it moves. Do not steer by it.';
+    'The compass shows where the phone points. Above 2 mph, it shows where the '
+    'boat is going. Do not steer by it.';
 String heading(String spoken) => 'Heading $spoken';
 const noHeading = 'No heading';
 const positionLabel = 'Position';
