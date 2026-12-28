@@ -22,6 +22,10 @@ Heading? chooseHeading({
   return null;
 }
 
+/// The short way around from one direction to another, from -180 up to 180.
+/// Clockwise is positive.
+double turnBetween(double from, double to) => (to - from + 180) % 360 - 180;
+
 /// Where a phone points, from its axes in east and north components.
 ///
 /// The top edge gives the direction for a phone lying flat, and the back gives

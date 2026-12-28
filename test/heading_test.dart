@@ -46,6 +46,13 @@ void main() {
     });
   });
 
+  test('turnBetween goes the short way around', () {
+    expect(turnBetween(359, 1), 2);
+    expect(turnBetween(1, 359), -2);
+    expect(turnBetween(90, 180), 90);
+    expect(turnBetween(721, 359), -2);
+  });
+
   group('compassDegrees', () {
     /// A phone facing [degrees], tipped up by [tilt] from flat on its back.
     double facing(double degrees, double tilt) {

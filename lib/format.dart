@@ -5,6 +5,21 @@ const _compassPoints = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 String compassPoint(double degrees) =>
     _compassPoints[(degrees / 45).round() % _compassPoints.length];
 
+const _pointNames = {
+  'N': 'north',
+  'NE': 'northeast',
+  'E': 'east',
+  'SE': 'southeast',
+  'S': 'south',
+  'SW': 'southwest',
+  'W': 'west',
+  'NW': 'northwest',
+};
+
+/// For a screen reader, such as `257 degrees, west`.
+String spokenHeading(double degrees) =>
+    '${degrees.round() % 360} degrees, ${_pointNames[compassPoint(degrees)]}';
+
 String formatHeading(double degrees) =>
     '${degrees.round() % 360}° ${compassPoint(degrees)}';
 

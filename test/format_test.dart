@@ -12,6 +12,12 @@ void main() {
     expect(compassPoint(360), 'N');
   });
 
+  test('spokenHeading uses words', () {
+    expect(spokenHeading(257), '257 degrees, west');
+    expect(spokenHeading(359.7), '0 degrees, north');
+    expect(spokenHeading(135), '135 degrees, southeast');
+  });
+
   test('formatHeading never shows 360', () {
     expect(formatHeading(274.4), '274° W');
     expect(formatHeading(359.7), '0° N');

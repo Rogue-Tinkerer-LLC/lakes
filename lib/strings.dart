@@ -183,6 +183,8 @@ const headingInfo =
     'north. A heading marked magnetic is where the phone points, from '
     'magnetic north. Do not steer by it.';
 String magneticHeading(String heading) => '$heading (magnetic)';
+String heading(String spoken) => 'Heading $spoken';
+const noHeading = 'No heading';
 const accuracyLabel = 'Accuracy';
 const accuracyInfo =
     'How close the phone thinks its GPS position is. The boat can be farther off '
