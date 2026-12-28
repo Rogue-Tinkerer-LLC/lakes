@@ -25,7 +25,6 @@ class HelpPage extends StatelessWidget {
             _Entry(strings.helpShallowestTitle, strings.shallowestInfo),
             _Entry(strings.headingLabel, strings.headingInfo),
             _Entry(strings.accuracyLabel, strings.accuracyInfo),
-            _Entry(strings.floorLabel, strings.floorInfo),
             _Entry(strings.gpsLevelLabel, strings.gpsLevelInfo),
             _Entry(strings.rawHeightLabel, strings.rawHeightInfo),
             _Section(strings.helpUnknownTitle),

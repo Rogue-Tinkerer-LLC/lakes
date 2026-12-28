@@ -146,7 +146,7 @@ void main() {
     expectRow('GPS accuracy', '20 ft');
     expectRow('Position', '38°16\'12.0"N');
     expectRow('Position', '104°46\'48.0"W');
-    expectRow('Lake floor here', '4840.0 ft');
+    expect(find.textContaining('Lake floor'), findsNothing);
   });
 
   testWidgets('says when GPS accuracy is past the search', (tester) async {
@@ -595,7 +595,6 @@ void main() {
       strings.setFromGps: strings.setFromGpsInfo,
       strings.headingLabel: strings.headingInfo,
       strings.accuracyLabel: strings.accuracyInfo,
-      strings.floorLabel: strings.floorInfo,
       strings.gpsLevelLabel: strings.gpsLevelInfo,
       strings.rawHeightLabel: strings.rawHeightInfo,
     };

@@ -194,11 +194,6 @@ const accuracyInfo =
     'How close the phone thinks its position is. The boat can be farther off '
     'than this.';
 const positionLabel = 'Position';
-const floorLabel = 'Lake floor here';
-const floorInfo =
-    'The elevation of the lake floor at this spot, from the 2023 survey. The '
-    'depth is the water level minus this number.';
-String floorHere(String feet) => '$feet ft';
 
 // For comparing GPS against the published gauge.
 const gpsLevelLabel = 'GPS level';

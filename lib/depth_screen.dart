@@ -326,12 +326,6 @@ class _DepthScreenState extends State<DepthScreen> {
                     ],
                   ),
                 ),
-              if (floorFt != null)
-                LabeledRow(
-                  label: strings.floorLabel,
-                  info: strings.floorInfo,
-                  child: _Value(strings.floorHere(floorFt.toStringAsFixed(1))),
-                ),
               LabeledRow(
                 label: strings.gpsLevelLabel,
                 info: strings.gpsLevelInfo,
