@@ -68,12 +68,22 @@ void main() {
     expect(manifest, contains('android:screenOrientation="portrait"'));
     const upright = ['UIInterfaceOrientationPortrait'];
     expect(orientations('UISupportedInterfaceOrientations'), upright);
-    expect(orientations('UISupportedInterfaceOrientations~ipad'), upright);
-    // Apple takes fewer than all four on an iPad only with this.
-    expect(
-      plist,
-      matches(RegExp(r'<key>UIRequiresFullScreen</key>\s*<true/>')),
-    );
+  });
+
+  test('the iPhone app is for iPhones alone', () {
+    final project = File('ios/Runner.xcodeproj/project.pbxproj')
+        .readAsStringSync();
+    final families = [
+      for (final match in RegExp(
+        'TARGETED_DEVICE_FAMILY = (.*);',
+      ).allMatches(project))
+        match.group(1),
+    ];
+
+    // Debug, release, and profile.
+    expect(families, ['1', '1', '1']);
+    expect(plist, isNot(contains('~ipad')));
+    expect(plist, isNot(contains('UIRequiresFullScreen')));
   });
 
   test('the iPhone app declares no encryption but HTTPS', () {
