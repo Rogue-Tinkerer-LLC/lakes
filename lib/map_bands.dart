@@ -77,7 +77,8 @@ class DepthBands {
     ].firstWhere((sides) => sides.$1.length + sides.$2.length <= room);
     return DepthBands._(
       starts: [
-        ..._shallow.take(_shallow.length - 1),
+        for (final start in _shallow.take(_shallow.length - 1))
+          if (start == 0 || start < deepest) start,
         ...shallower,
         ...fine,
         ...deeper,
@@ -119,7 +120,7 @@ class DepthBands {
     return (
       [
         for (var band = first; band < end; band++)
-          if (band == first || band * step < deepest) max(band * step, least),
+          if (band * step < deepest) max(band * step, least),
       ],
       end * step,
     );

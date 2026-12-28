@@ -91,15 +91,24 @@ void main() {
   });
 
   test('a lake of any depth has bands', () {
-    for (var deepest = 0; deepest <= 40; deepest++) {
+    for (var deepest = 0; deepest <= 147; deepest++) {
       for (var from = 0; from <= deepest; from++) {
-        final bands = DepthBands.covering(
-          near: (from: from, to: deepest),
-          view: (from: 0, to: deepest),
-          deepest: deepest,
-        );
-        expect(bands.starts.first, 0);
-        expect(bands.count, lessThanOrEqualTo(DepthBands.most));
+        for (final to in {from, (from + deepest) ~/ 2, deepest}) {
+          final bands = DepthBands.covering(
+            near: (from: from, to: to),
+            view: (from: 0, to: deepest),
+            deepest: deepest,
+          );
+          final reason = '$from to $to: $bands';
+          expect(bands.count, lessThanOrEqualTo(DepthBands.most));
+          expect(bands.starts.first, 0, reason: reason);
+          expect(bands.deepest, deepest);
+          // Water of less than a foot is all one depth, so its band is empty.
+          final edges = [...bands.starts, if (deepest > 0) deepest];
+          for (var i = 1; i < edges.length; i++) {
+            expect(edges[i], greaterThan(edges[i - 1]), reason: reason);
+          }
+        }
       }
     }
   });

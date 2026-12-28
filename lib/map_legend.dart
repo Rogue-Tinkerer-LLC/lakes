@@ -8,8 +8,9 @@ import 'strings.dart' as strings;
 
 const _style = TextStyle(fontSize: 13);
 
-/// Says which depths the map's shades stand for right now. Without [bands] it
-/// keeps its room, so that the map does not change size as they come.
+/// Says which depths the map's shades stand for right now. Without [bands], or
+/// with less than a foot of water, it only keeps its room, so that the map does
+/// not change size as they come.
 class MapLegend extends StatelessWidget {
   const MapLegend({super.key, required this.bands, this.stippled = true});
 
@@ -32,7 +33,7 @@ class MapLegend extends StatelessWidget {
             LegendPainter.heightFor(constraints.maxWidth, style, textScaler),
           );
           return switch (bands) {
-            null => SizedBox.fromSize(size: size),
+            null || DepthBands(deepest: 0) => SizedBox.fromSize(size: size),
             final bands => CustomPaint(
               size: size,
               painter: LegendPainter(
@@ -143,7 +144,12 @@ class LegendPainter extends CustomPainter {
   }
 
   List<_Label> _labels(double width) => _layOut(
-    [0, hatchedFt, ...bands.starts.skip(1), bands.deepest],
+    [
+      0,
+      if (hatchedFt < bands.deepest) hatchedFt,
+      ...bands.starts.skip(1),
+      bands.deepest,
+    ],
     width,
     style.copyWith(color: ink),
     textScaler,
@@ -164,7 +170,7 @@ class LegendPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final shades = MapColors.shadesOf(bands);
-    final all = [shades.first, ...shades];
+    final all = [if (hatchedFt < bands.deepest) shades.first, ...shades];
     final width = size.width / all.length;
     for (final (i, shade) in all.indexed) {
       canvas.drawRect(
