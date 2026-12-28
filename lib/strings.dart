@@ -165,6 +165,13 @@ const helpDepthTitle = 'Depth';
 const helpDepth =
     'The water level minus the lake floor at your GPS position, rounded down '
     'to a whole foot. It is worked out from a survey, not measured.';
+const helpMap =
+    'Lighter blue is shallower. The key below the map says which depths the '
+    'shades mean, and it changes with the view. Slanted lines mark water under '
+    '3 ft deep. Gray is dry or was not surveyed. Tap a place on the full map '
+    'to see its depth. Zoomed out, each point shows the shallowest spot under '
+    'it. The map is drawn from the 2023 survey at the water level in use, so '
+    'it is wrong wherever they are.';
 const helpUnknownTitle = 'What the app cannot know';
 const helpBottomTitle = 'What is on the bottom now';
 const helpBottom =
