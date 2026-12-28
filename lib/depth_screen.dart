@@ -362,14 +362,6 @@ class _DepthScreenState extends State<DepthScreen> {
                           ),
                   ),
                 ),
-              if (fix?.accuracyM case final accuracyM?)
-                LabeledRow(
-                  label: strings.accuracyLabel,
-                  info: strings.accuracyInfo,
-                  child: _Value(
-                    strings.feet((accuracyM * feetPerMetre).ceil()),
-                  ),
-                ),
               if (fix != null)
                 LabeledRow(
                   label: strings.positionLabel,
@@ -379,6 +371,14 @@ class _DepthScreenState extends State<DepthScreen> {
                       _Value(formatLatitude(fix.lat)),
                       _Value(formatLongitude(fix.lon)),
                     ],
+                  ),
+                ),
+              if (fix?.accuracyM case final accuracyM?)
+                LabeledRow(
+                  label: strings.accuracyLabel,
+                  info: strings.accuracyInfo,
+                  child: _Value(
+                    strings.feet((accuracyM * feetPerMetre).ceil()),
                   ),
                 ),
               LabeledRow(

@@ -142,9 +142,20 @@ void main() {
     expect(find.text('Entered 2 days ago'), findsOneWidget);
     expectRow('Speed', '20 mph');
     expectRow('Heading', '274° W');
-    expectRow('Accuracy', '20 ft');
     expectRow('Position', '38°16\'12.0"N');
     expectRow('Position', '104°46\'48.0"W');
+    expectRow('Accuracy', '20 ft');
+    final tops = [
+      for (final label in [
+        'Speed',
+        'Heading',
+        'Position',
+        'Accuracy',
+        'GPS level',
+      ])
+        tester.getTopLeft(row(label)).dy,
+    ];
+    expect(tops, orderedEquals([...tops]..sort()));
     expect(find.textContaining('Lake floor'), findsNothing);
   });
 
