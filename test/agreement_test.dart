@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:sonar/agreement.dart';
@@ -138,6 +139,25 @@ void main() {
     expect(channels, isNot(usesLocation));
     expect(network.clients, 0);
   });
+
+  for (final (name, stored) in <(String, Object)>[
+    ('a missing field', '{"version":"$termsVersion"}'),
+    ('a value that is not text', true),
+    ('text that is not JSON', 'x{'),
+  ]) {
+    testWidgets('asks again when the stored agreement has $name', (
+      tester,
+    ) async {
+      final preferences = SharedPreferencesAsync();
+      stored is bool
+          ? await preferences.setBool('terms_agreement', stored)
+          : await preferences.setString('terms_agreement', stored as String);
+      await launch(tester);
+
+      expect(find.byType(LegalText), findsOneWidget);
+      expect(find.text('I agree').hitTestable(), findsOneWidget);
+    });
+  }
 
   testWidgets('fits a narrow phone with large text', (tester) async {
     tester.view.physicalSize = const Size(360, 740);

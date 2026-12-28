@@ -34,9 +34,15 @@ class Agreement {
   });
 }
 
+/// A value that cannot be read is no agreement, so the user is asked again.
 Future<Agreement?> loadAgreement() async {
-  final json = await SharedPreferencesAsync().getString(_key);
-  return json == null ? null : Agreement.fromJson(json);
+  try {
+    final json = await SharedPreferencesAsync().getString(_key);
+    return json == null ? null : Agreement.fromJson(json);
+  } catch (_) {
+    // A bad cast is an Error, not an Exception, and either would stop startup.
+    return null;
+  }
 }
 
 Future<void> saveAgreement(Agreement agreement) =>
