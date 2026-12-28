@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'depth_map.dart';
 import 'strings.dart' as strings;
 
-/// What the main screen says of the depth here. Without a [shallow] value the
+/// What the app says of the depth here. Without a [shallow] value the
 /// [text] says why there is no depth.
 typedef Reading = ({String text, String? shallow, String? notice});
 

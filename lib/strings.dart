@@ -3,7 +3,6 @@ library;
 
 const appName = 'Lake Pueblo';
 const appSubtitle = 'Depth Map';
-const mainTitle = '$appName $appSubtitle';
 
 /// Under every reading, and next to every map.
 const caution = 'Estimate only. Not for navigation.';
@@ -62,7 +61,6 @@ const stateDisclaimer =
 const stateLicense = '$stateCredit\n\n$stateDisclaimer';
 
 // The menu.
-const mapTitle = 'Map';
 const helpTitle = 'Help';
 const aboutTitle = 'About';
 const dedication =
@@ -128,11 +126,16 @@ String wideAccuracy(int accuracy, int radius) =>
 /// be in the grid.
 const noData = 'No data here';
 const recenter = 'Center on the boat';
+
+/// For a screen reader.
+const mapLabel = 'Map';
 const northUp = 'North is up';
-const openMap = 'Open the map';
 
 /// Under the boat.
 String speed(int mph) => '$mph mph';
+
+// The button for the depth and the level.
+const openPanel = 'Depth and water level';
 
 // Setting the level.
 const levelLabel = 'Water level';

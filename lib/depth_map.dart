@@ -40,7 +40,6 @@ class DepthMap extends StatefulWidget {
     this.moving = false,
     this.awaitsBoat = false,
     this.readout,
-    this.onOpen,
   });
 
   final Lake lake;
@@ -67,10 +66,6 @@ class DepthMap extends StatefulWidget {
   /// Goes over the top left corner. The depth of a tapped place stays clear of
   /// it.
   final Widget? readout;
-
-  /// Opens a larger map. With this the map only follows the boat, and a tap
-  /// anywhere on it is for this.
-  final VoidCallback? onOpen;
 
   @override
   State<DepthMap> createState() => _DepthMapState();
@@ -488,7 +483,7 @@ class _DepthMapState extends State<DepthMap>
       );
       return Stack(fit: StackFit.expand, children: [message, _labels()]);
     }
-    final map = Column(
+    return Column(
       children: [
         Expanded(
           child: LayoutBuilder(
@@ -498,20 +493,6 @@ class _DepthMapState extends State<DepthMap>
         ),
         _legend,
       ],
-    );
-    final onOpen = widget.onOpen;
-    if (onOpen == null) return map;
-    return Semantics(
-      container: true,
-      excludeSemantics: true,
-      button: true,
-      label: strings.openMap,
-      onTap: onOpen,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onOpen,
-        child: map,
-      ),
     );
   }
 
@@ -548,29 +529,25 @@ class _DepthMapState extends State<DepthMap>
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (widget.onOpen != null)
-            cells
-          else
-            Semantics(
-              label: strings.mapTitle,
-              child: RawGestureDetector(
-                behavior: HitTestBehavior.opaque,
-                gestures: {
-                  _MapGestures:
-                      GestureRecognizerFactoryWithHandlers<_MapGestures>(
-                        _MapGestures.new,
-                        (gestures) => gestures
-                          ..onStart = ((details) =>
-                              _onScaleStart(details, size))
-                          ..onUpdate = ((details) =>
-                              _onScaleUpdate(details, size))
-                          ..onAllLifted = ((canceled) =>
-                              _onAllLifted(size, canceled: canceled)),
-                      ),
-                },
-                child: cells,
-              ),
+          Semantics(
+            label: strings.mapLabel,
+            child: RawGestureDetector(
+              behavior: HitTestBehavior.opaque,
+              gestures: {
+                _MapGestures:
+                    GestureRecognizerFactoryWithHandlers<_MapGestures>(
+                      _MapGestures.new,
+                      (gestures) => gestures
+                        ..onStart = ((details) => _onScaleStart(details, size))
+                        ..onUpdate = ((details) =>
+                            _onScaleUpdate(details, size))
+                        ..onAllLifted = ((canceled) =>
+                            _onAllLifted(size, canceled: canceled)),
+                    ),
+              },
+              child: cells,
             ),
+          ),
           IgnorePointer(
             child: RepaintBoundary(
               child: CustomPaint(
@@ -648,12 +625,6 @@ class _DepthMapState extends State<DepthMap>
               ),
             ),
           ),
-          if (widget.onOpen != null)
-            const Positioned(
-              right: 8,
-              bottom: 8,
-              child: MapPlate(child: Icon(Icons.open_in_full, size: 20)),
-            ),
           if (!_following && boat != null)
             Positioned(
               right: 8,
@@ -704,8 +675,7 @@ class _DepthMapState extends State<DepthMap>
   );
 }
 
-/// Takes every touch that starts on the map, since the page around it may
-/// scroll. That leaves no room for a tap recognizer, so a touch that does not
+/// Takes every touch that starts on the map. That leaves no room for a tap recognizer, so a touch that does not
 /// move is the tap.
 class _MapGestures extends ScaleGestureRecognizer {
   /// Unlike [onEnd], comes once for a gesture of any number of fingers. True
@@ -774,8 +744,9 @@ class _LabelsLayout extends MultiChildLayoutDelegate {
     var readout = Rect.zero;
     if (hasChild(_Label.readout)) {
       const at = Offset(_inset, _inset);
-      final room = Size(max(0, size.width - 2 * _inset), size.height);
-      readout = at & layoutChild(_Label.readout, BoxConstraints.loose(room));
+      // On a very short map the end of it is cut, which is never the depth.
+      final room = BoxConstraints(maxWidth: max(0, size.width - 2 * _inset));
+      readout = at & layoutChild(_Label.readout, room);
       positionChild(_Label.readout, at);
     }
     final point = this.point;

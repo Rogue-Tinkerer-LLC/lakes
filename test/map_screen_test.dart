@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +9,7 @@ import 'package:lakes/agreement.dart';
 import 'package:lakes/depth_map.dart';
 import 'package:lakes/depth_screen.dart';
 import 'package:lakes/format.dart';
+import 'package:lakes/drop_panel.dart';
 import 'package:lakes/info_button.dart';
 import 'package:lakes/lake.dart';
 import 'package:lakes/level.dart';
@@ -17,7 +17,6 @@ import 'package:lakes/location.dart';
 import 'package:lakes/map_bands.dart';
 import 'package:lakes/map_colors.dart';
 import 'package:lakes/map_legend.dart';
-import 'package:lakes/map_page.dart';
 import 'package:lakes/map_view.dart';
 import 'package:lakes/strings.dart' as strings;
 import 'package:lakes/theme.dart';
@@ -116,12 +115,10 @@ void main() {
     await settle(tester);
   }
 
-  Future<void> openPage(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('Open navigation menu'));
+  Future<void> openPanel(WidgetTester tester) async {
+    await tester.tap(find.byIcon(Icons.anchor));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.widgetWithText(ListTile, 'Map'));
-    await settle(tester);
   }
 
   final cells = find.byWidgetPredicate(
@@ -223,10 +220,7 @@ void main() {
     });
   }
 
-  group('the main screen', () {
-    ScrollPosition scroll(WidgetTester tester) =>
-        tester.state<ScrollableState>(find.byType(Scrollable).first).position;
-
+  group('the caution', () {
     /// The one line of it, all in view between the title and [bottom], with
     /// nothing over it.
     Rect expectCaution(WidgetTester tester, double bottom) {
@@ -238,253 +232,344 @@ void main() {
         rect.top,
         greaterThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom),
       );
-      expect(rect.bottom, lessThanOrEqualTo(bottom));
+      expect(rect.bottom + 8, bottom);
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(of: caution, matching: find.byType(RichText)),
+      );
+      expect(
+        paragraph.getMaxIntrinsicHeight(paragraph.size.width),
+        lessThanOrEqualTo(paragraph.size.height),
+      );
       expect(tester.takeException(), isNull);
       return rect;
     }
 
-    /// Goes to the end, and expects the caution to stay where it is, over none
-    /// of the depth at first, nor of the map in the end.
-    Future<void> expectPinned(WidgetTester tester, double bottom) async {
-      final position = scroll(tester);
-      expect(position.maxScrollExtent, greaterThan(0));
-      position.jumpTo(0);
-      await tester.pump();
-      final at = expectCaution(tester, bottom);
-      expect(at.bottom + 8, closeTo(bottom, 0.01));
-      for (final part in [0.5, 1.0]) {
-        position.jumpTo(position.maxScrollExtent * part);
-        await tester.pump();
-        expect(expectCaution(tester, bottom), at, reason: '$part');
-      }
-      expect(
-        tester.getRect(find.byType(DepthMap)).bottom,
-        closeTo(at.top - 8, 0.01),
-      );
-    }
-
-    for (final (size, fitsTo) in [
-      (const Size(320, 640), 0.0),
-      (const Size(360, 800), 1.3),
-      (const Size(393, 852), 1.3),
-      (const Size(412, 915), 1.6),
+    for (final size in const [
+      Size(320, 640),
+      Size(360, 800),
+      Size(393, 852),
+      Size(412, 915),
+      // On its side.
+      Size(640, 320),
     ]) {
       for (final scale in [1.0, 1.3, 1.5, 1.6, 2.0]) {
-        testWidgets('has the caution in view, and the map, at $size and scale '
-            '$scale', (tester) async {
+        testWidgets('is whole under the map at $size and scale $scale', (
+          tester,
+        ) async {
           await show(tester, size: size, scale: scale);
-          compass.add(225);
-          await fixAt(tester, speedMps: 5);
           // Down to the bar for gestures.
           final bottom = size.height - 24;
-          final caution = expectCaution(tester, bottom);
+          final at = expectCaution(tester, bottom);
+          compass.add(225);
+          await fixAt(tester, speedMps: 5, accuracyM: 60);
+          expect(expectCaution(tester, bottom), at);
+          expect(
+            tester.getRect(find.byType(DepthMap)),
+            Rect.fromLTRB(0, 88, size.width, at.top - 8),
+          );
 
-          if (scale <= fitsTo) {
-            expect(scroll(tester).maxScrollExtent, 0);
-            final level = tester.getRect(
-              find.widgetWithText(LabeledRow, strings.levelLabel),
-            );
-            final map = tester.getRect(find.byType(DepthMap));
-            expect(level.bottom + 8, caution.top);
-            expect(caution.bottom + 8, map.top);
-            expect(map.bottom, bottom);
-          } else {
-            final depth = find.descendant(
-              of: find.byType(FittedBox),
-              matching: find.text('5 ft'),
-            );
-            expect(
-              tester.getRect(depth).bottom,
-              lessThanOrEqualTo(caution.top),
-            );
-            await expectPinned(tester, bottom);
-          }
-          await settle(tester);
-          final map = tester.getRect(find.byType(DepthMap));
-          expect((map.left, map.width), (0, size.width));
-          expect(tester.getSize(cells).height, greaterThan(100));
+          await openPanel(tester);
+          expect(expectCaution(tester, bottom), at);
+          final position = tester
+              .state<ScrollableState>(
+                find
+                    .descendant(
+                      of: find.byType(DropPanel),
+                      matching: find.byType(Scrollable),
+                    )
+                    .first,
+              )
+              .position;
+          position.jumpTo(position.maxScrollExtent);
+          await tester.pump();
+          expect(expectCaution(tester, bottom), at);
+          final field = tester.getRect(find.byType(TextField));
+          expect(field.bottom, lessThan(at.top));
         });
       }
     }
 
-    for (final (name, scale) in [('fits', 1.0), ('scrolls', 2.0)]) {
-      testWidgets('has the caution without a map, where it $name', (
-        tester,
-      ) async {
-        Future<void> check() => scale == 1
-            ? Future.sync(() {
-                expect(scroll(tester).maxScrollExtent, 0);
-                final caution = expectCaution(tester, 776);
-                final map = tester.getRect(find.byType(DepthMap));
-                expect(caution.bottom + 8, map.top);
-              })
-            : expectPinned(tester, 776);
+    testWidgets('is there without a map', (tester) async {
+      await show(tester);
+      expect(find.text(strings.waitingForGps), findsOneWidget);
+      final at = expectCaution(tester, 776);
+      for (var second = 0; second <= 5; second++) {
+        now = noon.add(Duration(seconds: second));
+        await fixAt(tester, col: 80, speedMps: 10);
+      }
+      expect(find.text(strings.levelTooLow), findsOneWidget);
+      expect(expectCaution(tester, 776), at);
 
-        await show(tester, scale: scale);
-        expect(find.text(strings.waitingForGps), findsOneWidget);
-        await check();
-        for (var second = 0; second <= 5; second++) {
-          now = noon.add(Duration(seconds: second));
-          await fixAt(tester, col: 80, speedMps: 10);
-        }
-        expect(
-          find.text(strings.levelTooLow, skipOffstage: false),
-          findsNWidgets(2),
-        );
-        await check();
+      await tester.pumpWidget(const SizedBox());
+      location = StreamController();
+      await show(tester, level: false);
+      expect(find.text(strings.enterLevel), findsOneWidget);
+      expect(expectCaution(tester, 776), at);
+    });
 
-        await tester.pumpWidget(const SizedBox());
-        location = StreamController();
-        await show(tester, level: false, scale: scale);
+    for (final size in const [Size(320, 640), Size(360, 800)]) {
+      for (final scale in [1.0, 1.5, 2.0]) {
+        testWidgets('is over the keyboard, and the field over it, at $size and '
+            'scale $scale', (tester) async {
+          await show(tester, size: size, scale: scale);
+          await fixAt(tester);
+          final before = expectCaution(tester, size.height - 24);
+          final map = tester.getSize(find.byType(DepthMap));
+          await openPanel(tester);
+          final field = find.byType(TextField);
+          await tester.ensureVisible(field);
+          await tester.pump();
+          await tester.tap(field);
+          await tester.pump();
+          for (final height in [10.0, 24.0, 300.0]) {
+            tester.view.viewInsets = FakeViewPadding(bottom: height);
+            tester.view.padding = FakeViewPadding(
+              top: 32,
+              bottom: max(0, 24 - height),
+            );
+            await tester.pump();
+            // Or each step of it would paint the map again.
+            expect(tester.getSize(find.byType(DepthMap)), map);
+          }
+          await tester.pump(const Duration(seconds: 1));
+          final at = expectCaution(tester, size.height - 300);
+          final typing = tester.getRect(find.byType(EditableText));
+          expect(typing.bottom, lessThanOrEqualTo(at.top - 8));
+          expect(
+            typing.top,
+            greaterThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom),
+          );
+
+          tester.view.viewInsets = FakeViewPadding.zero;
+          tester.view.padding = const FakeViewPadding(top: 32, bottom: 24);
+          await tester.pump();
+          expect(expectCaution(tester, size.height - 24), before);
+        });
+      }
+    }
+  });
+
+  group('the panel', () {
+    final button = find.byIcon(Icons.anchor);
+    final field = find.byType(TextField);
+
+    Future<void> slide(WidgetTester tester) async {
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    testWidgets('has the depth, the Shallow row, and the level', (
+      tester,
+    ) async {
+      await show(tester);
+      await fixAt(tester);
+      expect(field, findsNothing);
+      expect(find.byType(LabeledRow), findsNothing);
+      // One in the corner of the map.
+      expect(find.text('5 ft'), findsOneWidget);
+
+      await openPanel(tester);
+      expect(field.hitTestable(), findsOneWidget);
+      expect(find.byType(LabeledRow), findsNWidgets(2));
+      expect(find.text('5 ft'), findsNWidgets(2));
+      expect(
+        tester.getRect(find.byType(LabeledRow).first).top,
+        greaterThan(tester.getRect(find.byType(AppBar)).bottom),
+      );
+      // The map goes on under it.
+      final before = cellsOf(tester).view.center;
+      await fixAt(tester, col: 180);
+      expect(find.text('8 ft'), findsNWidgets(2));
+      expect(cellsOf(tester).view.center, isNot(before));
+    });
+
+    testWidgets('comes down from under the app bar', (tester) async {
+      await show(tester);
+      final bar = tester.getRect(find.byType(AppBar)).bottom;
+      await tester.tap(button);
+      await tester.pump();
+      final tops = <double>[];
+      for (var frame = 0; frame < 20; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        tops.add(tester.getRect(find.byType(SingleChildScrollView)).top);
+      }
+      expect(tops.first, lessThan(bar - 100));
+      expect(tops, [...tops]..sort());
+      expect(tops.last, bar);
+    });
+
+    final Map<String, Future<void> Function(WidgetTester)> ways = {
+      'the button': (tester) => tester.tap(button),
+      'a tap on the map': (tester) =>
+          tester.tapAt(tester.getRect(cells).bottomCenter - const Offset(0, 9)),
+      'a swipe up': (tester) => tester.fling(
+        find.text(strings.levelLabel),
+        const Offset(0, -120),
+        800,
+      ),
+      'a slow swipe up': (tester) => tester.timedDrag(
+        find.text(strings.levelLabel),
+        const Offset(0, -250),
+        const Duration(seconds: 1),
+      ),
+      'the back gesture': (tester) => tester.binding.handlePopRoute(),
+      'the menu': (tester) async {
+        await tester.tap(find.byTooltip('Open navigation menu'));
+        await slide(tester);
+        await tester.binding.handlePopRoute();
+      },
+    };
+    for (final MapEntry(key: way, value: close) in ways.entries) {
+      testWidgets('closes by $way', (tester) async {
+        await show(tester);
         await fixAt(tester);
-        await check();
+        await openPanel(tester);
+        expect(field, findsOneWidget);
+        await close(tester);
+        await slide(tester);
+        expect(field, findsNothing);
+        // Still the app, and none of it reached the map.
+        expect(find.byType(DepthMap), findsOneWidget);
+        expect(find.byType(Drawer), findsNothing);
+        expect(marksOf(tester).tapped, isNull);
+        expect(find.byTooltip(strings.recenter), findsNothing);
+
+        // The map has its touches back.
+        await tester.tapAt(onScreen(tester, 220, 175));
+        await tester.pump();
+        expect(marksOf(tester).tapped, isNotNull);
+        await openPanel(tester);
+        expect(field, findsOneWidget);
       });
     }
 
-    testWidgets('has the caution over the keyboard, with the field over it', (
-      tester,
-    ) async {
-      for (final scale in [1.0, 2.0]) {
-        await tester.pumpWidget(const SizedBox());
-        location = StreamController();
-        await show(tester, scale: scale);
-        await fixAt(tester);
-        final before = tester.getRect(
-          find.text(strings.caution, skipOffstage: false),
-        );
-        final field = find.byType(TextField, skipOffstage: false);
-        await tester.ensureVisible(field);
-        await tester.tap(field);
-        await tester.pump();
-        tester.view.viewInsets = const FakeViewPadding(bottom: 300);
-        tester.view.padding = const FakeViewPadding(top: 32);
-        await tester.pump();
-        await tester.pump(const Duration(seconds: 1));
-
-        final at = expectCaution(tester, 500);
-        expect(
-          tester.getRect(find.byType(EditableText)).bottom,
-          lessThanOrEqualTo(at.top),
-        );
-        await expectPinned(tester, 500);
-
-        // Back where it was.
-        tester.view.viewInsets = FakeViewPadding.zero;
-        tester.view.padding = const FakeViewPadding(top: 32, bottom: 24);
-        await tester.pump();
-        scroll(tester).jumpTo(0);
-        await tester.pump();
-        expect(tester.getRect(find.text(strings.caution)), before);
-      }
-    });
-
-    testWidgets('the caution stays put as a finger scrolls past the end', (
-      tester,
-    ) async {
-      await show(
-        tester,
-        scale: 2,
-        theme: darkTheme.copyWith(platform: defaultTargetPlatform),
+    testWidgets('back leaves the app once it is closed', (tester) async {
+      await show(tester);
+      final calls = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        calls.add(call.method);
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
       );
-      final at = expectCaution(tester, 776);
-      final reached = <double>[];
-      final finger = await tester.startGesture(const Offset(180, 600));
-      for (var step = 0; step < 20; step++) {
-        await finger.moveBy(Offset(0, step < 4 ? 60 : -90));
-        await tester.pump(const Duration(milliseconds: 16));
-        // A moving screen takes no taps, so this is only about the place.
-        final now = tester.getRect(find.text(strings.caution));
-        expect(now, rectMoreOrLessEquals(at), reason: '$step');
-        reached.add(scroll(tester).pixels);
-      }
-      // An iPhone goes past both ends, and comes back.
-      if (defaultTargetPlatform == TargetPlatform.iOS) {
-        expect(reached.reduce(min), lessThan(0));
-        expect(
-          reached.reduce(max),
-          greaterThan(scroll(tester).maxScrollExtent),
-        );
-      }
-      await finger.up();
-      for (var frame = 0; frame < 60; frame++) {
-        await tester.pump(const Duration(milliseconds: 16));
-        final now = tester.getRect(find.text(strings.caution));
-        expect(now, rectMoreOrLessEquals(at), reason: 'let go, $frame');
-      }
-      await tester.pumpAndSettle();
-      expect(expectCaution(tester, 776), rectMoreOrLessEquals(at));
-    }, variant: TargetPlatformVariant.mobile());
+      await openPanel(tester);
+      await tester.binding.handlePopRoute();
+      await slide(tester);
+      expect(field, findsNothing);
+      expect(calls, isNot(contains('SystemNavigator.pop')));
+      await tester.binding.handlePopRoute();
+      expect(calls, contains('SystemNavigator.pop'));
+    });
 
-    testWidgets('the keyboard does not change the size of the map', (
+    testWidgets('a short pull springs back', (tester) async {
+      await show(tester);
+      await openPanel(tester);
+      final before = tester.getRect(field);
+      final finger = await tester.startGesture(
+        tester.getCenter(find.text(strings.levelLabel)),
+      );
+      for (var step = 0; step < 6; step++) {
+        await finger.moveBy(const Offset(0, -10));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(tester.getRect(field).top, lessThan(before.top));
+      await finger.up();
+      await slide(tester);
+      expect(tester.getRect(field), before);
+    });
+
+    testWidgets('swipes away by its handle where the rest scrolls', (
       tester,
     ) async {
+      await show(tester, size: const Size(320, 640), scale: 2);
+      await openPanel(tester);
+      final panel = tester.getRect(find.byType(SingleChildScrollView));
+      await tester.flingFrom(
+        Offset(160, panel.bottom + 12),
+        const Offset(0, -120),
+        800,
+      );
+      await slide(tester);
+      expect(field, findsNothing);
+    });
+
+    testWidgets('a level typed in it changes the map', (tester) async {
       await show(tester);
       await fixAt(tester);
-      final map = tester.getSize(find.byType(DepthMap));
-      for (final height in [10.0, 24.0, 300.0]) {
-        tester.view.viewInsets = FakeViewPadding(bottom: height);
-        tester.view.padding = FakeViewPadding(
-          top: 32,
-          bottom: max(0, 24 - height),
+      expect(cellsOf(tester).picture!.frame.levelFt, 4860);
+      await openPanel(tester);
+      await tester.enterText(field, '4865');
+      await tester.pump(typingPause);
+      await settle(tester);
+      expect(cellsOf(tester).picture!.frame.levelFt, 4865);
+      expect(find.text('10 ft'), findsNWidgets(2));
+
+      // What is typed counts at once when the panel closes.
+      await tester.enterText(field, '4870');
+      await tester.tap(button);
+      await settle(tester);
+      expect(field, findsNothing);
+      expect(tester.testTextInput.isVisible, isFalse);
+      expect(cellsOf(tester).picture!.frame.levelFt, 4870);
+      expect(find.text('15 ft'), findsOneWidget);
+    });
+
+    testWidgets('does not slide where the phone leaves out motion', (
+      tester,
+    ) async {
+      for (final features in const [
+        FakeAccessibilityFeatures(disableAnimations: true),
+        FakeAccessibilityFeatures(reduceMotion: true),
+      ]) {
+        tester.platformDispatcher.accessibilityFeaturesTestValue = features;
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
         );
+        await show(tester);
+        await tester.tap(button);
         await tester.pump();
         expect(
-          tester.getSize(find.byType(DepthMap, skipOffstage: false)),
-          map,
-          reason: '$height',
+          tester.getRect(find.byType(SingleChildScrollView)).top,
+          tester.getRect(find.byType(AppBar)).bottom,
         );
+        await tester.tap(button);
+        await tester.pump();
+        await tester.pump();
+        expect(field, findsNothing);
       }
     });
 
-    testWidgets('keeps the map in place as the depth changes', (tester) async {
-      await show(tester);
-      double top() => tester.getTopLeft(find.byType(DepthMap)).dy;
-      final tops = {top()};
-      await fixAt(tester);
-      tops.add(top());
-      await fixAt(tester, col: 290);
-      tops.add(top());
-      await fixAt(tester, col: 50);
-      tops.add(top());
-      expect(tops, hasLength(1));
-    });
-
-    testWidgets('a tap on the map opens its page', (tester) async {
-      await show(tester);
-      await fixAt(tester);
-      expect(find.byIcon(Icons.open_in_full), findsOneWidget);
-      expect(find.bySemanticsLabel('Open the map'), findsOneWidget);
-
-      await tester.tapAt(tester.getCenter(cells) + const Offset(60, 30));
-      await settle(tester);
-
-      expect(find.byType(MapPage), findsOneWidget);
-      expect(find.byIcon(Icons.open_in_full), findsNothing);
-    });
-
-    testWidgets('a drag on the map scrolls the screen, not the map', (
+    testWidgets('its button says what it is for, and whether it is out', (
       tester,
     ) async {
-      await show(tester, size: const Size(360, 600));
-      await fixAt(tester);
-      final top = tester.getTopLeft(find.byType(DepthMap)).dy;
-      final center = cellsOf(tester).view.center;
-
-      await tester.drag(find.byType(DepthMap), const Offset(30, -60));
-      await settle(tester);
-
-      expect(tester.getTopLeft(find.byType(DepthMap)).dy, lessThan(top));
-      expect(cellsOf(tester).view.center, center);
-      expect(find.byType(MapPage), findsNothing);
+      final semantics = tester.ensureSemantics();
+      await show(tester);
+      final node = find.byTooltip('Depth and water level');
+      expect(
+        tester.getSemantics(node),
+        isSemantics(
+          isButton: true,
+          tooltip: 'Depth and water level',
+          hasExpandedState: true,
+          isExpanded: false,
+        ),
+      );
+      await openPanel(tester);
+      expect(
+        tester.getSemantics(node),
+        isSemantics(hasExpandedState: true, isExpanded: true),
+      );
+      semantics.dispose();
     });
   });
 
-  group('the page', () {
+  group('the map', () {
     testWidgets('has the depth, a legend, a scale bar, and the caution', (
       tester,
     ) async {
       await show(tester);
-      await openPage(tester);
       expect(find.text('Waiting for GPS.'), findsOneWidget);
 
       await fixAt(tester);
@@ -504,7 +589,6 @@ void main() {
       tester,
     ) async {
       await show(tester);
-      await openPage(tester);
       await fixAt(tester);
       final middle = tester.getSize(cells).center(Offset.zero);
       expect(marksOf(tester).boat, middle);
@@ -530,7 +614,6 @@ void main() {
       tester,
     ) async {
       await show(tester);
-      await openPage(tester);
       await fixAt(tester);
       expect(cellsOf(tester).view.zoom, 1);
 
@@ -561,7 +644,6 @@ void main() {
       tester,
     ) async {
       await show(tester);
-      await openPage(tester);
       await fixAt(tester);
       await settle(tester);
       final map = tester.getRect(cells);
@@ -606,7 +688,6 @@ void main() {
 
     testWidgets('swiping paints only what it uncovers', (tester) async {
       await show(tester);
-      await openPage(tester);
       await fixAt(tester);
       await pinch(tester, 4);
       await settle(tester);
@@ -644,7 +725,6 @@ void main() {
       tester,
     ) async {
       await show(tester);
-      await openPage(tester);
       await fixAt(tester);
       final picture = cellsOf(tester).picture;
       final finger = await tester.startGesture(tester.getCenter(cells));
@@ -696,7 +776,6 @@ void main() {
 
     testWidgets('can be left while a pinch comes to rest', (tester) async {
       await show(tester);
-      await openPage(tester);
       await fixAt(tester);
       final center = tester.getCenter(cells);
       final left = await tester.startGesture(center - const Offset(50, 0));
@@ -713,7 +792,6 @@ void main() {
       tester,
     ) async {
       await show(tester);
-      await openPage(tester);
       await fixAt(tester);
       await settle(tester);
       DepthBands bands() =>
@@ -735,7 +813,6 @@ void main() {
       tester,
     ) async {
       await show(tester);
-      await openPage(tester);
       await fixAt(tester);
       final center = tester.getCenter(cells);
       const from = Offset(50, 0);
@@ -756,7 +833,6 @@ void main() {
       tester,
     ) async {
       await show(tester);
-      await openPage(tester);
       await fixAt(tester, col: 180);
       for (final col in [115.0, 124.0, 220.0]) {
         await tester.tapAt(onScreen(tester, 220, col));
@@ -783,7 +859,6 @@ void main() {
     testWidgets('a tapped depth is clear of the depth here', (tester) async {
       await show(tester, size: const Size(360, 600));
       await fixAt(tester);
-      await openPage(tester);
       Rect plate(Finder text) => tester.getRect(
         find.ancestor(of: text, matching: find.byType(MapPlate)),
       );
@@ -816,7 +891,6 @@ void main() {
     testWidgets('a touch that the phone takes away is no tap', (tester) async {
       await show(tester);
       await fixAt(tester);
-      await openPage(tester);
       final label = find.byWidgetPredicate(
         (widget) => widget is Semantics && widget.properties.liveRegion == true,
       );
@@ -847,7 +921,6 @@ void main() {
 
     testWidgets('a tap says dry, or that there is no data', (tester) async {
       await show(tester);
-      await openPage(tester);
       await fixAt(tester, col: 100);
       await tester.tapAt(onScreen(tester, 220, 50));
       await tester.pump();
@@ -871,7 +944,6 @@ void main() {
       'draws the accuracy to scale, and the heading from true north',
       (tester) async {
         await show(tester);
-        await openPage(tester);
         await fixAt(tester, accuracyM: 20);
         final marks = marksOf(tester);
         expect(marks.accuracyPx, closeTo(20 * feetPerMetre / cellFt * 2, 1e-6));
@@ -904,9 +976,6 @@ void main() {
       await show(tester, level: false);
       await fixAt(tester);
       expect(cells, findsNothing);
-      expect(find.text(strings.enterLevel), findsNWidgets(2));
-      await openPage(tester);
-      expect(cells, findsNothing);
       expect(find.text(strings.enterLevel), findsOneWidget);
     });
 
@@ -914,7 +983,6 @@ void main() {
       tester,
     ) async {
       await show(tester);
-      await openPage(tester);
       location.add(const NoFix(NoFixReason.locationOff));
       await settle(tester);
       expect(cellsOf(tester).view.zoom, MapView.minZoom);
@@ -939,30 +1007,22 @@ void main() {
   });
 
   for (final (name, theme) in [('light', lightTheme), ('dark', darkTheme)]) {
-    testWidgets('a rose points up on both maps in the $name theme', (
-      tester,
-    ) async {
+    testWidgets('a rose points up in the $name theme', (tester) async {
       await show(tester, theme: theme);
-      for (final page in [false, true]) {
-        if (page) await openPage(tester);
-        // On gray, and on water.
-        for (final col in [20.0, 240.0]) {
-          await fixAt(tester, col: col);
-          expectRose(tester);
-          expect(
-            find.bySemanticsLabel('North is up'),
-            page ? findsOneWidget : findsNothing,
-          );
-          final pixel = await pixels(tester);
-          final at = tester.getRect(rose);
-          Color from(double x, double y) =>
-              pixel(at.topLeft + Offset(16 + x, 30 + y));
-          // Longer to the north than to the other three sides.
-          expect(from(0, 0), MapColors.mark);
-          expect(from(0, -13), MapColors.mark);
-          for (final (x, y) in [(13.0, 0.0), (0.0, 13.0), (-14.0, 0.0)]) {
-            expect(from(x, y), isNot(MapColors.mark), reason: '$x, $y');
-          }
+      // On gray, and on water.
+      for (final col in [20.0, 240.0]) {
+        await fixAt(tester, col: col);
+        expectRose(tester);
+        expect(find.bySemanticsLabel('North is up'), findsOneWidget);
+        final pixel = await pixels(tester);
+        final at = tester.getRect(rose);
+        Color from(double x, double y) =>
+            pixel(at.topLeft + Offset(16 + x, 30 + y));
+        // Longer to the north than to the other three sides.
+        expect(from(0, 0), MapColors.mark);
+        expect(from(0, -13), MapColors.mark);
+        for (final (x, y) in [(13.0, 0.0), (0.0, 13.0), (-14.0, 0.0)]) {
+          expect(from(x, y), isNot(MapColors.mark), reason: '$x, $y');
         }
       }
     });
@@ -972,34 +1032,26 @@ void main() {
     double mps(double mph) => mph / mphPerMps;
     String? speed(WidgetTester tester) => marksOf(tester).speed;
 
-    for (final page in [false, true]) {
-      testWidgets(
-        'is there above 2 mph, on the ${page ? 'page' : 'main '
-                  'screen'}',
-        (tester) async {
-          await show(tester);
-          if (page) await openPage(tester);
-          for (final (mph, text) in [
-            (0.0, null),
-            (1.9, null),
-            (2.1, '2 mph'),
-            // Holds, as the heading does, rather than come and go at 2 mph.
-            (1.6, '2 mph'),
-            (1.4, null),
-            (1.9, null),
-            (24.6, '25 mph'),
-          ]) {
-            await fixAt(tester, speedMps: mps(mph));
-            expect(speed(tester), text, reason: '$mph');
-          }
-          expect(find.textContaining('mph'), findsNothing);
-        },
-      );
-    }
+    testWidgets('is there above 2 mph', (tester) async {
+      await show(tester);
+      for (final (mph, text) in [
+        (0.0, null),
+        (1.9, null),
+        (2.1, '2 mph'),
+        // Holds, as the heading does, rather than come and go at 2 mph.
+        (1.6, '2 mph'),
+        (1.4, null),
+        (1.9, null),
+        (24.6, '25 mph'),
+      ]) {
+        await fixAt(tester, speedMps: mps(mph));
+        expect(speed(tester), text, reason: '$mph');
+      }
+      expect(find.textContaining('mph'), findsNothing);
+    });
 
     testWidgets('is there only over water', (tester) async {
       await show(tester);
-      await openPage(tester);
       for (final (col, text) in [
         (150.0, '10 mph'),
         // Under 1 ft, then dry, and then not surveyed.
@@ -1030,7 +1082,6 @@ void main() {
 
     testWidgets('is upright below the boat for any heading', (tester) async {
       await show(tester);
-      await openPage(tester);
       // The accuracy's circle is outside of the text.
       await fixAt(tester, speedMps: mps(1.9), accuracyM: 90);
       final boat = tester.getTopLeft(cells) + marksOf(tester).boat!;
@@ -1078,11 +1129,6 @@ void main() {
       await speedOverGround(tester);
       expect(cells, findsNothing);
       expect(find.byType(MapLegend), findsNothing);
-      // In place of the depth, and in place of the map.
-      expect(find.text(strings.levelTooLow), findsNWidgets(2));
-
-      await openPage(tester);
-      expect(cells, findsNothing);
       expect(find.text(strings.levelTooLow), findsOneWidget);
       await tester.tapAt(tester.getCenter(find.byType(DepthMap)));
       await tester.pump();
@@ -1096,7 +1142,6 @@ void main() {
 
     testWidgets('a drag that the message cut short is over', (tester) async {
       await show(tester);
-      await openPage(tester);
       await fixAt(tester);
       final finger = await tester.startGesture(tester.getCenter(cells));
       await finger.moveBy(const Offset(-60, 0));
@@ -1132,10 +1177,7 @@ void main() {
       // Where the boat last was for sure.
       expect(cellsOf(tester).view.center, center);
 
-      await openPage(tester);
-      expectNoBoat();
       // What the shades and a tap say does not come from the position.
-      expect(cellsOf(tester).view.zoom, MapView.minZoom);
       expect(cellsOf(tester).picture, isNotNull);
       await tester.tapAt(onScreen(tester, 220, 175));
       await tester.pump();
@@ -1157,7 +1199,6 @@ void main() {
         await settle(tester);
         expect(marksOf(tester).boat, isNull);
         expect(cellsOf(tester).view.center, center);
-        await openPage(tester);
         expect(marksOf(tester).boat, isNull);
         expect(cellsOf(tester).picture, isNotNull);
       });
@@ -1165,7 +1206,6 @@ void main() {
 
     testWidgets('off the survey, the boat is on the gray', (tester) async {
       await show(tester, theme: darkTheme);
-      await openPage(tester);
       await fixAt(tester, col: 290);
       expect(find.text(strings.noReading), findsOneWidget);
       expect(marksOf(tester).boat, isNotNull);
@@ -1272,7 +1312,7 @@ void main() {
       Fix(time: now, lat: latOf(200), lon: lonOf(150), accuracyM: accuracyM),
     );
 
-    testWidgets('the main screen never shows the whole lake', (tester) async {
+    testWidgets('the map never shows the whole lake', (tester) async {
       await agree(tester);
       expect(await levelsSeen(tester, [waiting, fix()]), {MapView.defaultZoom});
       expect(cellsOf(tester).picture, isNotNull);
@@ -1283,12 +1323,6 @@ void main() {
       expect(await levelsSeen(tester, [waiting, fix(accuracyM: 400), fix()]), {
         MapView.defaultZoom,
       });
-    });
-
-    testWidgets('the page never shows the whole lake', (tester) async {
-      await show(tester);
-      await openPage(tester);
-      expect(await levelsSeen(tester, [waiting, fix()]), {MapView.defaultZoom});
     });
 
     testWidgets('the whole lake comes once that takes too long', (
@@ -1343,19 +1377,6 @@ void main() {
       location.add(const NoFix(NoFixReason.waiting));
       await tester.pump();
       await tester.pump(firstFixWait);
-      await expectNoLakeUnderBoat(tester);
-    });
-
-    testWidgets('a position just as the page opens', (tester) async {
-      await show(tester);
-      location.add(const NoFix(NoFixReason.locationOff));
-      await settle(tester);
-      await tester.tap(find.byTooltip('Open navigation menu'));
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
-      await tester.tap(find.widgetWithText(ListTile, 'Map'));
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
       await expectNoLakeUnderBoat(tester);
     });
 
@@ -1459,39 +1480,39 @@ void main() {
         }
 
         await show(tester, size: Size(width, 740), scale: scale);
-        check('main, no boat');
-        final title = tester.getRect(find.text(strings.mainTitle));
-        expect(title.right, lessThanOrEqualTo(width));
+        check('no boat');
+        final title = tester.getRect(find.text(strings.appName));
+        expect(
+          title.right,
+          lessThanOrEqualTo(
+            tester.getRect(find.byTooltip(strings.openPanel)).left,
+          ),
+        );
         await fixAt(tester);
-        check('main');
-        await tester.ensureVisible(find.byType(DepthMap, skipOffstage: false));
-        await settle(tester);
-        check('main, at the map');
+        check('a depth');
         expectRose(tester);
         expect(tester.getSize(cells).height, greaterThan(100));
-
-        for (var second = 0; second <= 5; second++) {
-          now = noon.add(Duration(seconds: second));
-          await fixAt(tester, col: 80, speedMps: 10);
-        }
-        check('main, level too low');
-        final room = tester.getRect(find.byType(DepthMap));
-        final message = tester.getRect(find.text(strings.levelTooLow).last);
-        expect(room.expandToInclude(message), room);
-        await fixAt(tester);
-
-        await openPage(tester);
-        check('page');
-        expectRose(tester);
-        await fixAt(tester, accuracyM: 60);
-        check('page, poor accuracy');
-        expectRose(tester);
-        await fixAt(tester);
         final readout = tester.getRect(
           find.ancestor(of: find.text('5 ft'), matching: find.byType(MapPlate)),
         );
         expect(readout.right, lessThanOrEqualTo(width));
         expect(readout.contains(tester.getCenter(cells)), isFalse);
+        await fixAt(tester, accuracyM: 60);
+        check('poor accuracy');
+        expectRose(tester);
+
+        for (var second = 0; second <= 5; second++) {
+          now = noon.add(Duration(seconds: second));
+          await fixAt(tester, col: 80, speedMps: 10);
+        }
+        check('level too low');
+        final room = tester.getRect(find.byType(DepthMap));
+        final message = tester.getRect(find.text(strings.levelTooLow));
+        expect(room.expandToInclude(message), room);
+        await openPanel(tester);
+        check('panel, level too low');
+        await fixAt(tester, accuracyM: 60);
+        check('panel, poor accuracy');
       });
     }
   }

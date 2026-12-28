@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lakes/about_page.dart';
 import 'package:lakes/depth_map.dart';
 import 'package:lakes/depth_screen.dart';
+import 'package:lakes/drop_panel.dart';
 import 'package:lakes/heading.dart';
 import 'package:lakes/help_page.dart';
 import 'package:lakes/info_button.dart';
@@ -47,6 +48,13 @@ void main() {
     lookups = [];
   });
 
+  Future<void> openPanel(WidgetTester tester) async {
+    await tester.tap(find.byIcon(Icons.anchor));
+    await tester.pump();
+    await tester.pump();
+  }
+
+  /// With the panel out, which has all of the readings.
   Future<void> show(
     WidgetTester tester, {
     SavedLevel? savedLevel,
@@ -56,6 +64,10 @@ void main() {
     tester.view.physicalSize = const Size(360, 740);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    // An alarm that goes on and on would never settle.
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await tester.pumpWidget(
       MaterialApp(
         theme: theme,
@@ -75,6 +87,7 @@ void main() {
         ),
       ),
     );
+    await openPanel(tester);
   }
 
   Future<void> fixAt(
@@ -106,6 +119,10 @@ void main() {
     await tester.tap(find.widgetWithText(ListTile, title));
     await tester.pumpAndSettle();
   }
+
+  /// In the panel, and not the same words on the map.
+  Finder inPanel(Finder finder) =>
+      find.descendant(of: find.byType(DropPanel), matching: finder);
 
   /// The large reading, not the same number in a row.
   Finder depth(String text) =>
@@ -140,7 +157,7 @@ void main() {
   testWidgets('always shows the name and a caution', (tester) async {
     await show(tester);
 
-    expect(find.text('Lake Pueblo Depth Map'), findsOneWidget);
+    expect(find.text('Lake Pueblo'), findsOneWidget);
     expect(
       find.text('Estimate only. Not for navigation.').hitTestable(),
       findsOneWidget,
@@ -199,7 +216,7 @@ void main() {
 
     await fixAt(tester, 0, accuracyM: 60);
     expect(find.textContaining('within a 98\u00a0ft radius'), findsOneWidget);
-    expect(find.text(warning), findsOneWidget);
+    expect(inPanel(find.text(warning)), findsOneWidget);
   });
 
   testWidgets('the heading is the compass when still', (tester) async {
@@ -429,7 +446,7 @@ void main() {
 
   testWidgets('says why there is no fix', (tester) async {
     await show(tester, savedLevel: typed);
-    expect(find.text('Waiting for GPS.'), findsOneWidget);
+    expect(inPanel(find.text('Waiting for GPS.')), findsOneWidget);
 
     for (final (reason, text) in [
       (NoFixReason.locationOff, strings.locationOff),
@@ -439,7 +456,7 @@ void main() {
       location.add(NoFix(reason));
       await tester.pump();
       await tester.pump();
-      expect(find.text(text), findsOneWidget);
+      expect(inPanel(find.text(text)), findsOneWidget);
     }
   });
 
@@ -453,16 +470,18 @@ void main() {
 
     expect(depth('21 ft'), findsNothing);
     expect(
-      find.text(
-        'No recent GPS position, so there is no depth. The last one was 16 '
-        'seconds ago.',
+      inPanel(
+        find.text(
+          'No recent GPS position, so there is no depth. The last one was 16 '
+          'seconds ago.',
+        ),
       ),
       findsOneWidget,
     );
 
     now = now.add(const Duration(minutes: 2));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.textContaining('was 2 minutes ago.'), findsOneWidget);
+    expect(inPanel(find.textContaining('was 2 minutes ago.')), findsOneWidget);
   });
 
   testWidgets('drops an old depth after the clock is set back', (tester) async {
@@ -472,7 +491,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     now = noon.subtract(const Duration(hours: 1));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.textContaining('was 0 seconds ago.'), findsOneWidget);
+    expect(inPanel(find.textContaining('was 0 seconds ago.')), findsOneWidget);
 
     // Set back while the depth is still up.
     await fixAt(tester, 0, speedMps: 8.94);
@@ -482,7 +501,7 @@ void main() {
 
     expect(depth('21 ft'), findsNothing);
     expect(find.byType(LabeledRow), findsOneWidget);
-    expect(find.textContaining('was 0 seconds ago.'), findsOneWidget);
+    expect(inPanel(find.textContaining('was 0 seconds ago.')), findsOneWidget);
   });
 
   testWidgets('ignores a position older than the one held', (tester) async {
@@ -512,7 +531,7 @@ void main() {
     // The ignored one did not count as hearing from the GPS.
     now = noon.add(const Duration(seconds: 30));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.textContaining('was 16 seconds ago.'), findsOneWidget);
+    expect(inPanel(find.textContaining('was 16 seconds ago.')), findsOneWidget);
 
     // With nothing held, an earlier stamp is all there is.
     await stamped(1, 1);
@@ -546,8 +565,10 @@ void main() {
     await fixAt(tester, 4);
 
     expect(
-      find.text(
-        'The survey does not cover this spot, so there is no depth here.',
+      inPanel(
+        find.text(
+          'The survey does not cover this spot, so there is no depth here.',
+        ),
       ),
       findsOneWidget,
     );
@@ -558,9 +579,11 @@ void main() {
     await fixAt(tester, 0, accuracyM: 500);
 
     expect(
-      find.text(
-        'GPS is too rough here to give a depth. The phone puts its error at '
-        '1641 ft.',
+      inPanel(
+        find.text(
+          'GPS is too rough here to give a depth. The phone puts its error at '
+          '1641 ft.',
+        ),
       ),
       findsOneWidget,
     );
@@ -679,7 +702,7 @@ void main() {
     testWidgets('uses it at once when the field is left', (tester) async {
       await show(tester);
       await tester.enterText(levelField, '4870');
-      await tester.tap(find.text('Lake Pueblo Depth Map'));
+      await tester.tap(find.text('Lake Pueblo'));
       await tester.pump();
 
       expect(find.text('Entered just now'), findsOneWidget);
@@ -693,7 +716,7 @@ void main() {
       ('4861', 4861.0, '4861.0'),
     ]) {
       Future<void> leave(WidgetTester tester) async {
-        await tester.tap(find.text('Lake Pueblo Depth Map'));
+        await tester.tap(find.text('Lake Pueblo'));
         await tester.pump();
       }
 
@@ -743,7 +766,7 @@ void main() {
     testWidgets('leaves a bad one as it was typed', (tester) async {
       await show(tester);
       await tester.enterText(levelField, '9,999.99');
-      await tester.tap(find.text('Lake Pueblo Depth Map'));
+      await tester.tap(find.text('Lake Pueblo'));
       await tester.pump();
 
       expect(find.widgetWithText(TextField, '9,999.99'), findsOneWidget);
@@ -759,7 +782,7 @@ void main() {
       await tester.tap(levelField);
       await tester.pump();
       await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.tap(find.text('Lake Pueblo Depth Map'));
+      await tester.tap(find.text('Lake Pueblo'));
       // The next tick shows the new age.
       await tester.pump(const Duration(seconds: 1));
 
@@ -794,10 +817,7 @@ void main() {
         (WidgetTester tester) =>
             tester.testTextInput.receiveAction(TextInputAction.done),
       ),
-      (
-        'left',
-        (WidgetTester tester) => tester.tap(find.text('Lake Pueblo Depth Map')),
-      ),
+      ('left', (WidgetTester tester) => tester.tap(find.text('Lake Pueblo'))),
     ]) {
       for (final paused in [false, true]) {
         testWidgets('puts the saved level back over a bad one when $name, '
@@ -891,11 +911,7 @@ void main() {
           (WidgetTester tester) =>
               tester.testTextInput.receiveAction(TextInputAction.done),
         ),
-        (
-          'left',
-          (WidgetTester tester) =>
-              tester.tap(find.text('Lake Pueblo Depth Map')),
-        ),
+        ('left', (WidgetTester tester) => tester.tap(find.text('Lake Pueblo'))),
       ]) {
         testWidgets('puts the saved level back when the text is $way, '
             'then $name', (tester) async {
@@ -1150,7 +1166,7 @@ void main() {
       expectRow('Water level', line);
     }
 
-    testWidgets('leaves one row over the map', (tester) async {
+    testWidgets('leaves one row', (tester) async {
       await show(tester);
       await fixAt(tester, 0);
       expectAnEmptyRow(tester);
@@ -1163,12 +1179,6 @@ void main() {
       expect(depth('21 ft'), findsOneWidget);
       expect(storedGauge, [read]);
       expect(stored, isEmpty);
-
-      final gauge = tester.getRect(row('Water level'));
-      expect(
-        gauge.bottom,
-        lessThanOrEqualTo(tester.getRect(find.byType(DepthMap)).top),
-      );
     });
 
     testWidgets('shows a saved level at once, and holds still', (tester) async {
@@ -1456,7 +1466,7 @@ void main() {
 
   // With a gauge level 10 ft over the floor, and with none.
   for (final (name, gauge, after) in [
-    ('the gauge takes over', 4870.0, find.text('10 ft')),
+    ('the gauge takes over', 4870.0, depth('10 ft')),
     ('there is none', null, asksForLevel),
   ]) {
     testWidgets('drops the too low warning when its level ends and $name', (
@@ -1520,7 +1530,7 @@ void main() {
   }
 
   group('the keyboard stays away', () {
-    final title = find.text('Lake Pueblo Depth Map');
+    final title = find.text('Lake Pueblo');
     final shallow = find.byTooltip('Explain ${strings.shallowestLabel}');
 
     bool fieldFocused(WidgetTester tester) => tester
@@ -1599,6 +1609,7 @@ void main() {
         await openFromMenu(tester, page);
         await tester.pageBack();
         await tester.pumpAndSettle();
+        await openPanel(tester);
 
         expectNoKeyboard(tester);
       });
@@ -1613,6 +1624,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(Drawer), findsNothing);
+      await openPanel(tester);
       expectNoKeyboard(tester);
     });
   });

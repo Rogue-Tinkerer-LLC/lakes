@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'about_page.dart';
 import 'depth_map.dart';
+import 'drop_panel.dart';
 import 'format.dart';
 import 'heading.dart';
 import 'info_button.dart';
@@ -12,9 +13,9 @@ import 'lake.dart';
 import 'level.dart';
 import 'location.dart';
 import 'main_layout.dart';
-import 'map_page.dart';
 import 'map_readout.dart';
 import 'menu_drawer.dart';
+import 'panel_button.dart';
 import 'strings.dart' as strings;
 
 // Provisional.
@@ -103,8 +104,8 @@ class _DepthScreenState extends State<DepthScreen> {
   /// Apart from the rest of the screen, since it changes many times a second.
   final _heading = ValueNotifier<double?>(null);
 
-  /// Counts the changes to this screen, for the map's page to follow.
-  final _changes = ValueNotifier(0);
+  /// Whether the depth and the water level are out over the map.
+  bool _panelOpen = false;
 
   @override
   void initState() {
@@ -131,12 +132,6 @@ class _DepthScreenState extends State<DepthScreen> {
   }
 
   @override
-  void setState(VoidCallback fn) {
-    super.setState(fn);
-    _changes.value++;
-  }
-
-  @override
   void dispose() {
     _lifecycle.dispose();
     _tick.cancel();
@@ -145,7 +140,6 @@ class _DepthScreenState extends State<DepthScreen> {
     _compass?.cancel();
     _location.cancel();
     _heading.dispose();
-    _changes.dispose();
     _field.dispose();
     _fieldFocus.dispose();
     super.dispose();
@@ -373,7 +367,7 @@ class _DepthScreenState extends State<DepthScreen> {
   /// Shows no depth that [_read] would not. A level that is not good enough for
   /// the depth here is not good enough for any other place. A position that is
   /// not is only the boat's.
-  DepthMap _depthMap({bool withReadout = false, VoidCallback? onOpen}) {
+  DepthMap _depthMap() {
     final fix = _fix;
     final tooLow = _levelTooLow;
     final noLevel = tooLow ? strings.levelTooLow : strings.enterLevel;
@@ -387,21 +381,76 @@ class _DepthScreenState extends State<DepthScreen> {
       moving: _moving,
       awaitsBoat: _awaitsBoat,
       // Without a usable level, the map says so itself.
-      readout: withReadout && reading.text != noLevel
-          ? MapReadout(reading)
-          : null,
-      onOpen: onOpen,
+      readout: reading.text == noLevel ? null : MapReadout(reading),
     );
   }
 
-  /// The page is not under this screen, so it does not rebuild with it.
-  Widget _mapPage(BuildContext _) => ListenableBuilder(
-    listenable: _changes,
-    builder: (_, _) => MapPage(map: _depthMap(withReadout: true)),
-  );
+  void _togglePanel() =>
+      _panelOpen ? _closePanel() : setState(() => _panelOpen = true);
+
+  void _closePanel() {
+    // Uses what was typed, as leaving the field always does.
+    _fieldFocus.unfocus();
+    setState(() => _panelOpen = false);
+  }
 
   @override
   Widget build(BuildContext context) {
+    // Not inside the Scaffold, which hides these.
+    final keyboard = max(
+      0.0,
+      MediaQuery.viewInsetsOf(context).bottom -
+          MediaQuery.viewPaddingOf(context).bottom,
+    );
+    return PopScope(
+      canPop: !_panelOpen,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _closePanel();
+      },
+      child: Scaffold(
+        // The layout makes room for the keyboard.
+        resizeToAvoidBottomInset: false,
+        appBar: AppBar(
+          title: const Text(strings.appName),
+          // Or it would change color as the panel scrolls.
+          scrolledUnderElevation: 0,
+          actions: [PanelButton(open: _panelOpen, onPressed: _togglePanel)],
+        ),
+        drawer: MenuDrawer(about: (_) => AboutPage(lake: widget.lake)),
+        // Back would else close the panel, under an open menu.
+        onDrawerChanged: (isOpen) {
+          if (isOpen && _panelOpen) _closePanel();
+        },
+        body: SafeArea(
+          // Or the map would grow as the keyboard comes.
+          maintainBottomViewPadding: true,
+          child: MainLayout(
+            keyboard: keyboard,
+            map: _depthMap(),
+            panel: DropPanel(
+              open: _panelOpen,
+              onClose: _closePanel,
+              child: LayoutBuilder(
+                builder: (context, constraints) =>
+                    _panelRows(context, constraints.maxWidth),
+              ),
+            ),
+            caution: const Padding(
+              padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Text(
+                strings.caution,
+                style: _smallStyle,
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The depth here, and the water level with its field.
+  Widget _panelRows(BuildContext context, double width) {
     final level = _level;
     final gauge = _freshGauge;
     final saved = _freshSaved;
@@ -409,159 +458,107 @@ class _DepthScreenState extends State<DepthScreen> {
     final hasText = _field.text.isNotEmpty;
     // An entered level in use shows in an emptied field, not the gauge's.
     final hinted = hasText ? gauge : saved ?? gauge;
-
-    // Not inside the Scaffold, which hides these.
-    final keyboard = max(
-      0.0,
-      MediaQuery.viewInsetsOf(context).bottom -
-          MediaQuery.viewPaddingOf(context).bottom,
-    );
-
-    return Scaffold(
-      appBar: AppBar(
-        // Smaller on a narrow phone, rather than cut short.
-        title: const FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(strings.mainTitle),
-        ),
-      ),
-      drawer: MenuDrawer(
-        map: _mapPage,
-        about: (_) => AboutPage(lake: widget.lake),
-      ),
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final labelWidth = _labelWidth(context, constraints.maxWidth - 32);
-            final rows = Column(
+    final labelWidth = _labelWidth(context, width - 32);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              // A minimum, so that what is below stays put as this
+              // changes. It holds a depth and its Shallow row. The
+              // rare accuracy warning moves the rest, rather than
+              // leave a gap for it always.
+              minHeight:
+                  MediaQuery.textScalerOf(context).scale(_bigSize) *
+                      _bigHeight +
+                  stackedRowHeight(
+                    context,
+                    label: strings.shallowestLabel,
+                    value: _keepUnits(_widestShallowest),
+                    valueStyle: _valueStyle,
+                    width: width - 32,
+                  ),
+            ),
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      // A minimum, so that what is below stays put as this
-                      // changes. It holds a depth and its Shallow row. The
-                      // rare accuracy warning moves the rest, rather than
-                      // leave a gap for it always.
-                      minHeight:
-                          MediaQuery.textScalerOf(context).scale(_bigSize) *
-                              _bigHeight +
-                          stackedRowHeight(
-                            context,
-                            label: strings.shallowestLabel,
-                            value: _keepUnits(_widestShallowest),
-                            valueStyle: _valueStyle,
-                            width: constraints.maxWidth - 32,
-                          ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: _depthLines(_read()),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: _sides,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      LabeledRow(
-                        label: strings.levelLabel,
-                        info: strings.levelInfo,
-                        labelWidth: labelWidth,
-                        note: level == null || (onGauge && !hasText)
-                            ? null
-                            : Text(
-                                _describeLevel(level),
-                                style: _smallStyle,
-                                textAlign: TextAlign.right,
-                              ),
-                        child: Semantics(
-                          container: true,
-                          label: strings.levelLabel,
-                          child: TextField(
-                            controller: _field,
-                            focusNode: _fieldFocus,
-                            style: _valueStyle,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            onChanged: _onTyped,
-                            onSubmitted: (_) => _finishTyping(),
-                            // The iPhone's number pad has no key that closes
-                            // it. Not the scope's unfocus, which remembers
-                            // the field and hands it back when a dialog or
-                            // page closes.
-                            onTapOutside: (_) => _fieldFocus.unfocus(),
-                            decoration: InputDecoration(
-                              border: const OutlineInputBorder(),
-                              isDense: true,
-                              hintText: hinted == null
-                                  ? null
-                                  : _feetText(hinted),
-                              // Not suffixText, which hides itself and moves.
-                              suffixIcon: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    strings.ft,
-                                    style: _valueStyle.copyWith(
-                                      color: Theme.of(context)
-                                          .inputDecorationTheme
-                                          .hintStyle
-                                          ?.color,
-                                    ),
-                                  ),
-                                  SizedBox.square(
-                                    dimension: kMinInteractiveDimension,
-                                    child: hasText
-                                        ? IconButton(
-                                            icon: const Icon(
-                                              Icons.cancel_outlined,
-                                            ),
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .error,
-                                            tooltip: strings.clearLevel,
-                                            onPressed: _clearText,
-                                          )
-                                        : null,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      if (_note case final note?) _Notice(note),
-                    ],
-                  ),
-                ),
-              ],
-            );
-            return MainLayout(
-              keyboard: keyboard,
-              // Fits some map over its key, which grows with the text.
-              minMapHeight: 120 + MediaQuery.textScalerOf(context).scale(70),
-              rows: rows,
-              caution: const Padding(
-                padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
-                child: Text(
-                  strings.caution,
-                  style: _smallStyle,
-                  textAlign: TextAlign.center,
-                ),
-              ),
-              map: _depthMap(
-                onOpen: () =>
-                    Navigator.of(context)
-                        .push(MaterialPageRoute<void>(builder: _mapPage)),
-              ),
-            );
-          },
+              children: _depthLines(_read()),
+            ),
+          ),
         ),
-      ),
+        Padding(
+          padding: _sides,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              LabeledRow(
+                label: strings.levelLabel,
+                info: strings.levelInfo,
+                labelWidth: labelWidth,
+                note: level == null || (onGauge && !hasText)
+                    ? null
+                    : Text(
+                        _describeLevel(level),
+                        style: _smallStyle,
+                        textAlign: TextAlign.right,
+                      ),
+                child: Semantics(
+                  container: true,
+                  label: strings.levelLabel,
+                  child: TextField(
+                    controller: _field,
+                    focusNode: _fieldFocus,
+                    style: _valueStyle,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    onChanged: _onTyped,
+                    onSubmitted: (_) => _finishTyping(),
+                    // The iPhone's number pad has no key that closes
+                    // it. Not the scope's unfocus, which remembers
+                    // the field and hands it back when a dialog or
+                    // page closes.
+                    onTapOutside: (_) => _fieldFocus.unfocus(),
+                    decoration: InputDecoration(
+                      border: const OutlineInputBorder(),
+                      isDense: true,
+                      hintText: hinted == null ? null : _feetText(hinted),
+                      // Not suffixText, which hides itself and moves.
+                      suffixIcon: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            strings.ft,
+                            style: _valueStyle.copyWith(
+                              color: Theme.of(context)
+                                  .inputDecorationTheme
+                                  .hintStyle
+                                  ?.color,
+                            ),
+                          ),
+                          SizedBox.square(
+                            dimension: kMinInteractiveDimension,
+                            child: hasText
+                                ? IconButton(
+                                    icon: const Icon(Icons.cancel_outlined),
+                                    color: Theme.of(context).colorScheme.error,
+                                    tooltip: strings.clearLevel,
+                                    onPressed: _clearText,
+                                  )
+                                : null,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              if (_note case final note?) _Notice(note),
+            ],
+          ),
+        ),
+      ],
     );
   }
 

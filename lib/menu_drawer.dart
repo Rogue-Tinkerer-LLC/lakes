@@ -5,9 +5,8 @@ import 'strings.dart' as strings;
 
 /// The menu that slides out from the top left corner.
 class MenuDrawer extends StatelessWidget {
-  const MenuDrawer({super.key, required this.map, required this.about});
+  const MenuDrawer({super.key, required this.about});
 
-  final WidgetBuilder map;
   final WidgetBuilder about;
 
   /// Closes the drawer first, so the way back does not lead to an open one.
@@ -22,11 +21,6 @@ class MenuDrawer extends StatelessWidget {
     child: SafeArea(
       child: ListView(
         children: [
-          ListTile(
-            leading: const Icon(Icons.map_outlined),
-            title: const Text(strings.mapTitle),
-            onTap: () => _open(context, map),
-          ),
           ListTile(
             leading: const Icon(Icons.help_outline),
             title: const Text(strings.helpTitle),

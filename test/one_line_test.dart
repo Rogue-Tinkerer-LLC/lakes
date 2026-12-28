@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lakes/depth_screen.dart';
+import 'package:lakes/drop_panel.dart';
 import 'package:lakes/info_button.dart';
 import 'package:lakes/level.dart';
 import 'package:lakes/location.dart';
@@ -37,6 +38,10 @@ void main() {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    // An alarm that goes on and on would never settle.
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await tester.pumpWidget(
       MaterialApp(
         theme: theme ?? lightTheme,
@@ -53,6 +58,9 @@ void main() {
         ),
       ),
     );
+    await tester.tap(find.byIcon(Icons.anchor));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
   }
 
   Future<void> fix(WidgetTester tester, {double? speedMps}) {
@@ -70,6 +78,10 @@ void main() {
     );
     return tester.pump().then((_) => tester.pump());
   }
+
+  /// And not the same words on the map.
+  Finder inPanel(Finder finder) =>
+      find.descendant(of: find.byType(DropPanel), matching: finder);
 
   /// Every text of the body below the depth, which has rows and short lines.
   void expectOneLineEach(WidgetTester tester) {
@@ -91,7 +103,7 @@ void main() {
       );
       rows++;
     }
-    expect(rows, greaterThan(2));
+    expect(rows, greaterThan(1));
   }
 
   /// The right edge of the words themselves, not of the box that holds them.
@@ -275,7 +287,10 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.textContaining('GPS accuracy is poor'), findsOneWidget);
+    expect(
+      inPanel(find.textContaining('GPS accuracy is poor')),
+      findsOneWidget,
+    );
     expect(tester.getTopLeft(level).dy, greaterThan(before));
     expect(tester.takeException(), isNull);
   });
@@ -316,7 +331,7 @@ void main() {
 
     final title = tester.renderObject<RenderParagraph>(
       find.descendant(
-        of: find.text('Lake Pueblo Depth Map'),
+        of: find.text('Lake Pueblo'),
         matching: find.byType(RichText),
       ),
     );
@@ -446,7 +461,7 @@ void main() {
       await fix(tester, speedMps: 0);
 
       expect(stackedRows(tester), {'Shallow': true, 'Water level': false});
-      final value = tester.getRect(find.textContaining('within'));
+      final value = tester.getRect(inPanel(find.textContaining('within')));
       expect(value.left, 16);
       expect(value.right, width - 16);
     });
@@ -468,7 +483,7 @@ void main() {
       await fix(tester, speedMps: 0);
       tops.add(tester.getTopLeft(find.text('Water level')).dy);
       expect(
-        tester.getRect(find.textContaining('within')).bottom,
+        tester.getRect(inPanel(find.textContaining('within'))).bottom,
         lessThanOrEqualTo(tops.last),
       );
     }

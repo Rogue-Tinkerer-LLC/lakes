@@ -1,0 +1,140 @@
+import 'package:flutter/gestures.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Whether the phone is set to leave out motion. Android and iPhones each have
+/// their own word for it.
+bool isStill(BuildContext context) =>
+    MediaQuery.disableAnimationsOf(context) ||
+    MediaQuery.reduceMotionOf(context);
+
+/// Slides its [child] down from the top of its place, as tall as it needs, and
+/// scrolls it when there is less room. A tap beside it or a swipe up asks to
+/// close it.
+class DropPanel extends StatefulWidget {
+  const DropPanel({
+    super.key,
+    required this.open,
+    required this.onClose,
+    required this.child,
+  });
+
+  final bool open;
+  final VoidCallback onClose;
+  final Widget child;
+
+  @override
+  State<DropPanel> createState() => _DropPanelState();
+}
+
+class _DropPanelState extends State<DropPanel>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _slide = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 250),
+    value: widget.open ? 1 : 0,
+  );
+  final _panel = GlobalKey();
+
+  @override
+  void didUpdateWidget(DropPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.open != widget.open) _settle();
+  }
+
+  @override
+  void dispose() {
+    _slide.dispose();
+    super.dispose();
+  }
+
+  void _settle() {
+    final end = widget.open ? 1.0 : 0.0;
+    if (isStill(context)) {
+      _slide.value = end;
+    } else {
+      _slide.animateTo(end, curve: Curves.easeOut);
+    }
+  }
+
+  void _onDrag(DragUpdateDetails details) => _slide.value +=
+      details.primaryDelta! / _panel.currentContext!.size!.height;
+
+  void _onDragEnd(DragEndDetails details) {
+    final speed = details.primaryVelocity!;
+    if (speed < -kMinFlingVelocity ||
+        (speed < kMinFlingVelocity && _slide.value < 0.6)) {
+      widget.onClose();
+    } else {
+      _settle();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _slide,
+    builder: (context, panel) => _slide.value == 0 && !widget.open
+        ? const SizedBox.shrink()
+        : ClipRect(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  excludeFromSemantics: true,
+                  onTap: widget.onClose,
+                ),
+                Align(
+                  alignment: Alignment.topCenter,
+                  child: FractionalTranslation(
+                    translation: Offset(0, _slide.value - 1),
+                    child: panel,
+                  ),
+                ),
+              ],
+            ),
+          ),
+    child: GestureDetector(
+      key: _panel,
+      // What fits does not scroll, which leaves the swipe to this.
+      onVerticalDragUpdate: _onDrag,
+      onVerticalDragEnd: _onDragEnd,
+      excludeFromSemantics: true,
+      child: Material(
+        color: Theme.of(context).colorScheme.surface,
+        shape: Border(
+          bottom: BorderSide(color: Theme.of(context).colorScheme.onSurface),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flexible(child: SingleChildScrollView(child: widget.child)),
+            const _Handle(),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Shows that the panel can be swiped away, and takes the swipe when the rest
+/// of it scrolls.
+class _Handle extends StatelessWidget {
+  const _Handle();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    // For touches beside the bar.
+    color: Colors.transparent,
+    height: 24,
+    alignment: Alignment.center,
+    child: Container(
+      width: 40,
+      height: 4,
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.onSurface,
+        borderRadius: BorderRadius.circular(2),
+      ),
+    ),
+  );
+}
