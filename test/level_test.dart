@@ -21,7 +21,6 @@ void main() {
       expect(level.feet, 4861.7);
       expect(level.source, LevelSource.typed);
       expect(level.age, const Duration(days: 2));
-      expect(level.spreadFt, isNull);
     });
 
     test('uses a saved level at exactly 7 days', () {
@@ -37,7 +36,6 @@ void main() {
       expect(level.feet, 4863.0);
       expect(level.source, LevelSource.gps);
       expect(level.age, isNull);
-      expect(level.spreadFt, 4.0);
     });
 
     test('is null with neither', () {

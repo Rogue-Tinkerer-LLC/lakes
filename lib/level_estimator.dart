@@ -18,7 +18,7 @@ class LevelEstimator {
   static const minFixesPerMinute = 10;
   static const worstHeightAccuracyM = 30.0;
 
-  /// The least uncertainty to claim. Minutes that agree with each other can
+  /// The steadiest to claim. Minutes that agree with each other can
   /// still share the same GPS error, which the spread between them cannot see.
   static const minSpreadFt = 4.0;
 

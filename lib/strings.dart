@@ -46,8 +46,11 @@ String detectedLevel(String feet, String age) =>
     "Level $feet ft, set at the water's edge $age";
 String setGpsLevel(String feet, String age) =>
     'Level $feet ft, rough, set from GPS $age';
-String gpsLevel(int feet, int spread) =>
-    'Level about $feet ft from GPS, rough, plus or minus $spread ft';
+String gpsLevel(int feet, int spread, int minutes) =>
+    'Level about $feet ft from GPS. ${_rough(spread, minutes)}';
+String _rough(int spread, int minutes) =>
+    'Rough: GPS height can be off by tens of feet. Readings steady to '
+    '$spread ft over $minutes min.';
 const noLevel =
     "Type today's water level, or use one of the two Set buttons. After a few "
     'minutes on the lake, GPS will give a rough one.';
@@ -96,3 +99,16 @@ String compassHeading(String heading) =>
 String gpsAccuracy(int feet) => 'GPS accuracy: $feet ft';
 String position(String lat, String lon) => 'Position: $lat, $lon';
 String floorHere(String feet) => 'Lake floor here: $feet ft elevation';
+
+// For comparing GPS against the published gauge.
+const gpsCheckHeading = 'GPS height check';
+String gpsEstimate(int feet, int spread, int minutes) =>
+    'GPS level about $feet ft. ${_rough(spread, minutes)}';
+const noGpsEstimate = 'GPS level: not enough data yet';
+String rawEllipsoidal(String metres, String accuracy) =>
+    'Raw GPS height: $metres m, ellipsoidal, $accuracy';
+String rawMeanSeaLevel(String metres, String accuracy) =>
+    'Raw GPS height: $metres m, above mean sea level, $accuracy';
+String verticalAccuracy(String metres) => 'vertical accuracy $metres m';
+const noVerticalAccuracy = 'vertical accuracy not reported';
+const noRawHeight = 'Raw GPS height: none right now';

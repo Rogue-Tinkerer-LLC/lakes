@@ -57,6 +57,7 @@ void main() {
     double? speedMps,
     double? courseDeg,
     Height? height,
+    double? heightAccuracyM,
   }) async {
     location.add(
       GotFix(
@@ -68,6 +69,7 @@ void main() {
           speedMps: speedMps,
           courseDeg: courseDeg,
           height: height,
+          heightAccuracyM: heightAccuracyM,
         ),
       ),
     );
@@ -261,10 +263,55 @@ void main() {
     await sitOnTheLake(tester);
 
     expect(
-      find.text('Level about 4862 ft from GPS, rough, plus or minus 4 ft'),
+      find.text(
+        'Level about 4862 ft from GPS. Rough: GPS height can be off by tens '
+        'of feet. Readings steady to 4 ft over 2 min.',
+      ),
       findsOneWidget,
     );
     expect(find.text('21 ft'), findsOneWidget);
+  });
+
+  testWidgets('shows the GPS level beside a set one', (tester) async {
+    await show(tester, savedLevel: typed);
+    expect(find.text('GPS level: not enough data yet'), findsOneWidget);
+
+    await sitOnTheLake(tester);
+    expect(find.text('Level 4861.7 ft, typed 2 minutes ago'), findsOneWidget);
+    expect(
+      find.text(
+        'GPS level about 4862 ft. Rough: GPS height can be off by tens of '
+        'feet. Readings steady to 4 ft over 2 min.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('shows the raw GPS height and its kind', (tester) async {
+    await show(tester, savedLevel: typed);
+    expect(find.text('Raw GPS height: none right now'), findsOneWidget);
+
+    await fixAt(
+      tester,
+      0,
+      height: const Height.ellipsoidal(1463.27),
+      heightAccuracyM: 4.5,
+    );
+    expect(
+      find.text(
+        'Raw GPS height: 1463.3 m, ellipsoidal, vertical accuracy 4.5 m',
+      ),
+      findsOneWidget,
+    );
+
+    await fixAt(tester, 0, height: const Height.meanSeaLevel(1482.9));
+    expect(
+      find.text(
+        'Raw GPS height: 1482.9 m, above mean sea level, vertical accuracy '
+        'not reported',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('uses and stores a typed level', (tester) async {

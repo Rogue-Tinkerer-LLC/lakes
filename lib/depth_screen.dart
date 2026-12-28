@@ -221,7 +221,7 @@ class _DepthScreenState extends State<DepthScreen> {
               ..._depthLines(fix, floorFt, level),
               const SizedBox(height: 16),
               const Text(strings.levelHeading, style: _headingStyle),
-              _Line(_describeLevel(level)),
+              _Line(_describeLevel(level, estimate)),
               const SizedBox(height: 8),
               TextField(
                 controller: _field,
@@ -292,6 +292,18 @@ class _DepthScreenState extends State<DepthScreen> {
                 ),
               if (floorFt != null)
                 _Line(strings.floorHere(floorFt.toStringAsFixed(1))),
+              const SizedBox(height: 16),
+              const Text(strings.gpsCheckHeading, style: _headingStyle),
+              _Line(
+                estimate == null
+                    ? strings.noGpsEstimate
+                    : strings.gpsEstimate(
+                        estimate.feet.round(),
+                        estimate.spreadFt.ceil(),
+                        estimate.minutes,
+                      ),
+              ),
+              _Line(_describeRawHeight(fix)),
             ],
           ),
         ),
@@ -358,7 +370,7 @@ class _DepthScreenState extends State<DepthScreen> {
     ];
   }
 
-  String _describeLevel(LevelInUse? level) {
+  String _describeLevel(LevelInUse? level, LevelEstimate? estimate) {
     if (level == null) {
       final saved = _saved;
       if (saved == null) return strings.noLevel;
@@ -374,14 +386,30 @@ class _DepthScreenState extends State<DepthScreen> {
       LevelSource.detected => strings.detectedLevel(feet, age),
       LevelSource.gps when level.age != null => strings.setGpsLevel(feet, age),
       LevelSource.gps => strings.gpsLevel(
-        level.feet.round(),
-        level.spreadFt!.ceil(),
+        estimate!.feet.round(),
+        estimate.spreadFt.ceil(),
+        estimate.minutes,
       ),
     };
   }
 }
 
 bool _isPoor(Fix fix) => (fix.accuracyM ?? 0) > worstAccuracyM;
+
+String _describeRawHeight(Fix? fix) {
+  final height = fix?.height;
+  if (height == null) return strings.noRawHeight;
+  final accuracyM = fix?.heightAccuracyM;
+  return switch (height.kind) {
+    HeightKind.ellipsoidal => strings.rawEllipsoidal,
+    HeightKind.meanSeaLevel => strings.rawMeanSeaLevel,
+  }(
+    height.metres.toStringAsFixed(1),
+    accuracyM == null
+        ? strings.noVerticalAccuracy
+        : strings.verticalAccuracy(accuracyM.toStringAsFixed(1)),
+  );
+}
 
 String _describeDepth(Depth depth) => switch (depth) {
   NoReading() => strings.noReading,
