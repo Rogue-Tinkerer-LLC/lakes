@@ -1,4 +1,13 @@
 import 'level.dart';
+import 'strings.dart' as strings;
+
+String describeDepth(Depth depth, {String dry = strings.dryOrVeryShallow}) =>
+    switch (depth) {
+      NoReading() => strings.noReading,
+      DryOrVeryShallow() => dry,
+      DepthFeet(feet: 0) => strings.underOneFoot,
+      DepthFeet(:final feet) => strings.feet(feet),
+    };
 
 const _compassPoints = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 

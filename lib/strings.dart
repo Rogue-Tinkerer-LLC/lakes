@@ -62,6 +62,7 @@ const stateDisclaimer =
 const stateLicense = '$stateCredit\n\n$stateDisclaimer';
 
 // The menu.
+const mapTitle = 'Map';
 const helpTitle = 'Help';
 const aboutTitle = 'About';
 
@@ -117,6 +118,11 @@ const shallowestInfo =
 String wideAccuracy(int accuracy, int radius) =>
     'GPS accuracy is poor: $accuracy ft. The boat could be outside the '
     '$radius ft searched for the shallowest spot.';
+
+// The map.
+String dangerous(int feet) => 'Under $feet ft';
+const recenter = 'Center on the boat';
+const openMap = 'Open the map';
 
 // Setting the level.
 const levelLabel = 'Water level';
