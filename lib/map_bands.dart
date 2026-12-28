@@ -8,8 +8,9 @@ const hatchedFt = _scheme == 'fib' ? 0 : 3;
 
 /// Other bands, only to compare: `--dart-define=MAP_BANDS=fib`, or `fibshallow`
 /// to keep the shallow ones, or `fibdither` to also stipple the wide ones.
+/// `hybriddither` stipples the wide ones of the usual bands.
 const _scheme = String.fromEnvironment('MAP_BANDS');
-const stippled = _scheme == 'fibdither';
+const stippled = _scheme == 'fibdither' || _scheme == 'hybriddither';
 
 /// Where the steps within a band start. One that is less than 4 ft wide has
 /// only one step.
