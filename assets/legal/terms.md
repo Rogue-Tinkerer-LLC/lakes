@@ -221,9 +221,10 @@ These terms cover your use of the App as we publish it. If someone else publishe
 - **We collect nothing.** There are no accounts, no ads, no analytics, and no tracking.
 - **The App makes no network requests.** The Android version does not ask for the network permission at all. iPhone has no such permission to show you, but the App makes no requests there either.
 - **Your location is used on the phone only.** The App uses it to look up the lake floor, work out the water level, and show your speed and heading. It does not save your position.
-- **The App saves two things on your phone, and sends neither of them anywhere:**
+- **The App saves three things on your phone, and sends none of them anywhere:**
   - **The last water level you typed or set**, with how you set it and when. The App uses it to work out the depth and to show its age. Press "Clear" to remove it.
   - **The phone height you entered.** The App uses it to work out the water level from GPS altitude.
+  - **Your agreement to these terms**, as the date of the terms and the time you agreed.
 - **GPS altitude readings stay in memory.** They are gone when the App closes.
 - **Deleting the App removes what it saved.** Your phone's own backup may still hold a copy. That backup is between you and Google or Apple. We never see it.
 - **Your phone and its app store have their own rules.** Google and Apple run the location service, the store, and any crash reporting you turned on. They may show us store totals or crash reports under their own terms. The App itself sends us nothing.
@@ -244,7 +245,7 @@ These terms are between you and us. They are not with Apple or Google. Neither c
 
 ## 11. Changes to these terms
 
-We may update these terms. The date at the top will change when we do. The App makes no network requests, so new terms arrive with an App update. We will point out important changes in the App. If you keep using the App after that, you accept the new terms.
+We may update these terms. The date at the top will change when we do. The App makes no network requests, so new terms arrive with an App update. When they change in substance, the App asks you to agree to the new terms before you can use it.
 
 ## 12. Governing law
 

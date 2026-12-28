@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'agreement.dart';
 import 'depth_screen.dart';
 import 'lake.dart';
 import 'level_store.dart';
@@ -18,28 +19,34 @@ const _lakeFolder = 'assets/lakes/pueblo';
 Future<void> main() async {
   registerLicenses();
   WidgetsFlutterBinding.ensureInitialized();
-  final (lake, savedLevel, phoneHeightFt) = await (
+  final (lake, savedLevel, phoneHeightFt, agreement) = await (
     loadLake(rootBundle, _lakeFolder),
     loadLevel(),
     loadPhoneHeight(),
+    loadAgreement(),
   ).wait;
   runApp(
     MaterialApp(
       title: strings.appName,
       theme: ThemeData(colorScheme: _blackOnWhite),
       darkTheme: ThemeData(colorScheme: _whiteOnBlack),
-      home: DepthScreen(
-        lake: lake,
-        location: locationUpdates(),
-        compass: compassUpdates(),
-        savedLevel: savedLevel,
-        onLevelChanged: saveLevel,
-        phoneHeightFt: phoneHeightFt,
-        onPhoneHeightChanged: savePhoneHeight,
+      home: TermsGate(
+        agreement: agreement,
+        start: () {
+          unawaited(WakelockPlus.enable());
+          return DepthScreen(
+            lake: lake,
+            location: locationUpdates(),
+            compass: compassUpdates(),
+            savedLevel: savedLevel,
+            onLevelChanged: saveLevel,
+            phoneHeightFt: phoneHeightFt,
+            onPhoneHeightChanged: savePhoneHeight,
+          );
+        },
       ),
     ),
   );
-  unawaited(WakelockPlus.enable());
 }
 
 /// Unpacking the grid takes long enough to stall the UI, so it runs apart.
@@ -64,4 +71,9 @@ const _whiteOnBlack = ColorScheme.dark(
   onSurface: Colors.white,
   onSurfaceVariant: Colors.white,
   outline: Colors.white,
+  // A menu or dialog must stand out from the black behind it.
+  surfaceContainerLow: _nearBlack,
+  surfaceContainerHigh: _nearBlack,
 );
+
+const _nearBlack = Color(0xFF262626);

@@ -1,0 +1,138 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+import 'package:sonar/agreement.dart';
+import 'package:sonar/depth_screen.dart';
+import 'package:sonar/legal_page.dart';
+import 'package:sonar/main.dart' as app;
+
+import 'fixtures.dart';
+
+void main() {
+  late List<String> channels;
+
+  setUp(() {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    channels = [];
+  });
+
+  final compass = RegExp('rotation_sensor|orientation');
+
+  /// Runs the real app and records every platform channel it talks to.
+  Future<void> launch(WidgetTester tester) async {
+    addTearDown(LicenseRegistry.reset);
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.allMessagesHandler = (channel, handler, message) {
+      channels.add(channel);
+      const codec = StandardMethodCodec();
+      return switch (channel) {
+        // Location is switched off.
+        _ when channel.contains('geolocator') => Future.value(
+          codec.encodeSuccessEnvelope(false),
+        ),
+        _ when channel.contains(compass) => Future.value(
+          codec.encodeSuccessEnvelope(null),
+        ),
+        _ when channel.contains('wakelock') => Future.value(
+          const StandardMessageCodec().encodeMessage([null]),
+        ),
+        _ => handler?.call(message),
+      };
+    };
+    addTearDown(() => messenger.allMessagesHandler = null);
+    await tester.runAsync(app.main);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  /// Closes the app and lets its retry timer run out.
+  Future<void> quit(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  }
+
+  final usesLocation = contains(contains('geolocator'));
+  final readsCompass = contains(matches(compass));
+  final keepsScreenOn = contains(contains('wakelock'));
+
+  testWidgets('asks first, and starts nothing before that', (tester) async {
+    await launch(tester);
+
+    expect(find.byType(LegalText), findsOneWidget);
+    expect(find.byType(DepthScreen), findsNothing);
+    expect(find.byTooltip('Open navigation menu'), findsNothing);
+    expect(
+      find.text('You must agree to these terms to use the app.'),
+      findsOneWidget,
+    );
+    expect(find.text('I agree').hitTestable(), findsOneWidget);
+    expect(channels, isNot(usesLocation));
+    expect(channels, isNot(readsCompass));
+    expect(channels, isNot(keepsScreenOn));
+
+    await tester.tap(find.text('I agree'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.byType(DepthScreen), findsOneWidget);
+    expect(find.byType(LegalText), findsNothing);
+    expect(channels, usesLocation);
+    expect(channels, readsCompass);
+    expect(channels, keepsScreenOn);
+    final saved = await loadAgreement();
+    expect(saved!.version, termsVersion);
+    expect(
+      DateTime.now().difference(saved.agreedAt),
+      lessThan(const Duration(minutes: 1)),
+    );
+    await quit(tester);
+  });
+
+  testWidgets('goes straight to the depth once agreed', (tester) async {
+    await saveAgreement(Agreement(termsVersion, noon));
+    await launch(tester);
+
+    expect(find.byType(DepthScreen), findsOneWidget);
+    expect((await loadAgreement())!.agreedAt, noon);
+    await quit(tester);
+  });
+
+  testWidgets('asks again when the terms have a new date', (tester) async {
+    await saveAgreement(Agreement('2026-01-01', noon));
+    await launch(tester);
+
+    expect(find.byType(DepthScreen), findsNothing);
+    expect(
+      find.text(
+        'The terms have changed. You must agree to the new ones to use the '
+        'app.',
+      ),
+      findsOneWidget,
+    );
+    expect(channels, isNot(usesLocation));
+  });
+
+  testWidgets('fits a narrow phone with large text', (tester) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await launch(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('I agree').hitTestable(), findsOneWidget);
+  });
+
+  test('the terms show the date that identifies them', () {
+    final lines = File(termsAsset).readAsLinesSync();
+
+    expect(lines[2], termsVersion);
+  });
+}

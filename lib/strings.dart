@@ -42,6 +42,12 @@ const issuesUrl = 'https://github.com/Rogue-Tinkerer-LLC/pueblo/issues';
 const issuesLabel = 'Ask a question or report a problem';
 const noBrowser = 'No browser opened. The address is shown on the page.';
 
+// Agreeing to the terms before first use.
+const mustAgree = 'You must agree to these terms to use the app.';
+const mustAgreeAgain =
+    'The terms have changed. You must agree to the new ones to use the app.';
+const agree = 'I agree';
+
 // The circled i beside a label.
 String explain(String label) => 'Explain $label';
 const close = 'Close';

@@ -12,10 +12,11 @@ The app asks for your precise location. It uses it on the phone, while the app i
 
 ## What stays on your phone
 
-The app saves two things in its private storage on your phone:
+The app saves three things in its private storage on your phone:
 
 - **The water level you typed or set**, with how you set it and when. Press "Clear" to remove it.
 - **The phone height you entered** in Settings.
+- **Your agreement to the terms of service**, as the date of the terms and the time you agreed.
 
 GPS readings are kept only in memory. They are gone when the app closes.
 
