@@ -49,24 +49,27 @@ void main() {
   });
 
   group('fixFromApple', () {
-    Position position({required bool reported, double heading = 274}) =>
-        Position(
-          timestamp: noon,
-          latitude: 38.27,
-          longitude: -104.78,
-          accuracy: 4,
-          altitude: 1482,
-          altitudeAccuracy: 6,
-          heading: heading,
-          headingAccuracy: 5,
-          speed: 9,
-          speedAccuracy: 1,
-          hasAccuracy: reported,
-          hasAltitude: reported,
-          hasAltitudeAccuracy: reported,
-          hasHeading: reported,
-          hasSpeed: reported,
-        );
+    Position position({
+      required bool reported,
+      double heading = 274,
+      double headingAccuracy = 5,
+    }) => Position(
+      timestamp: noon,
+      latitude: 38.27,
+      longitude: -104.78,
+      accuracy: 4,
+      altitude: 1482,
+      altitudeAccuracy: 6,
+      heading: heading,
+      headingAccuracy: headingAccuracy,
+      speed: 9,
+      speedAccuracy: 1,
+      hasAccuracy: reported,
+      hasAltitude: reported,
+      hasAltitudeAccuracy: reported,
+      hasHeading: reported,
+      hasSpeed: reported,
+    );
 
     test('reads every field', () {
       final fix = fixFromApple(position(reported: true));
@@ -90,6 +93,23 @@ void main() {
 
       expect(fix.courseDeg, isNull);
     });
+
+    test('treats a course with a negative accuracy as unknown', () {
+      final fix = fixFromApple(position(reported: true, headingAccuracy: -1));
+
+      expect(fix.courseDeg, isNull);
+    });
+
+    // Zero stands for an accuracy the phone did not report.
+    for (final accuracy in [0.0, 5.0]) {
+      test('keeps a course with an accuracy of $accuracy', () {
+        final fix = fixFromApple(
+          position(reported: true, headingAccuracy: accuracy),
+        );
+
+        expect(fix.courseDeg, 274);
+      });
+    }
   });
 
   group('fixesFromApple', () {

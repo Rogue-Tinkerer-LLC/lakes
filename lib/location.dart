@@ -123,8 +123,11 @@ Fix fixFromApple(Position position) => Fix(
   lon: position.longitude,
   accuracyM: position.hasAccuracy ? position.accuracy : null,
   speedMps: position.hasSpeed ? position.speed : null,
-  // iOS marks an unknown course with a negative number.
-  courseDeg: position.hasHeading && position.heading >= 0
+  // iOS marks an unknown course with a negative course or a negative accuracy.
+  courseDeg:
+      position.hasHeading &&
+          position.heading >= 0 &&
+          position.headingAccuracy >= 0
       ? position.heading
       : null,
 );
