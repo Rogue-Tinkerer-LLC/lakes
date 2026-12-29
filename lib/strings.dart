@@ -148,7 +148,9 @@ const levelNeeded = 'Water level needed';
 const levelLabel = 'Water level';
 const levelInfo =
     'The app looks up the lake gauge and shows its level in fainter text. A '
-    'level you enter replaces it for 7 days. Without a level there is no depth.';
+    'level you enter replaces it for 7 days. The line under the field says '
+    'where the level came from and how old it is. Without a level there is no '
+    'depth.';
 const ft = 'ft';
 const clearLevel = 'Clear the field';
 String levelOutOfRange(String min, String max) => 'Enter $min to $max ft.';
@@ -171,12 +173,13 @@ const helpGauge =
     'The app looks up the level when you open it or return to it. It asks the '
     'U.S. Geological Survey, with the State of Colorado as backup, and uses the '
     'middle of several recent readings. Tap the anchor to see the level. When '
-    'the field is empty, the fainter text in it is the level in use.';
+    'the field is empty, the fainter text in it is the level in use. The line '
+    'under it says where the level came from and how old it is.';
 const helpLookupTitle = 'If the lookup fails';
 const helpLookup =
-    'The app uses the last gauge level for up to 7 days and shows its age. It '
-    'does not use new readings that look wrong. It also cannot use them if the '
-    "phone's clock is far off.";
+    'The app uses the last gauge level for up to 7 days. It does not use new '
+    'readings that look wrong. It also cannot use them if the phone\'s clock is '
+    'far off.';
 const helpTypeTitle = 'Your own level';
 const helpType =
     'A level you enter replaces the gauge level. It is used for 7 days, or until '

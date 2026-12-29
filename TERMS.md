@@ -21,7 +21,7 @@ If you are under 18, please use the App only with a parent or guardian who accep
 The App is a depth map of Pueblo Reservoir, Colorado, also called Lake Pueblo. It is for reference only. It subtracts the lake floor, from a 2023 Bureau of Reclamation survey, from the water level. The water level is one of these:
 
 - **A level you type.** The App uses it for up to 7 days, even when the gauge is newer.
-- **The lake gauge.** The App uses this when you have not entered a level. It is an estimate too: the middle of several recent readings, which can lag behind the lake. The App uses it for up to 7 days from the newest of them, and does not always show its age.
+- **The lake gauge.** The App uses this when you have not entered a level. It is an estimate too: the middle of several recent readings, which can lag behind the lake. The App uses it for up to 7 days from the newest of them, and shows its source and age under the water level field.
 
 The lookup can fail or end at any time. Without a level, the App shows no depth.
 
