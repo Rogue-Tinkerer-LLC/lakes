@@ -131,6 +131,29 @@ void main() {
     await quit(tester);
   });
 
+  testWidgets('opens the privacy policy before anyone agrees', (tester) async {
+    await launch(tester);
+
+    await tester.tap(find.widgetWithText(ListTile, 'Privacy policy'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<LegalPage>(find.byType(LegalPage)).asset,
+      privacyAsset,
+    );
+    expect(
+      find.text('Lake Pueblo Depth Map: Privacy Policy').hitTestable(),
+      findsOneWidget,
+    );
+    expect(channels, isNot(usesLocation));
+    expect(network.clients, 0);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(DepthScreen), findsNothing);
+    expect(find.text('I agree').hitTestable(), findsOneWidget);
+    expect(await loadAgreement(), isNull);
+  });
+
   testWidgets('goes straight to the depth once agreed', (tester) async {
     await saveAgreement(Agreement(termsVersion, noon));
     await launch(tester);
@@ -219,6 +242,18 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(tester.getSize(find.byType(LegalText)).height, greaterThan(100));
+        final policy = find.widgetWithText(ListTile, 'Privacy policy');
+        await tester.scrollUntilVisible(
+          policy,
+          100,
+          scrollable: find
+              .descendant(
+                of: find.byType(LegalText),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        expect(tester.getSize(policy).height, greaterThanOrEqualTo(48));
         // The title, from the file itself, so that new wording needs no new
         // test.
         final title = File(termsAsset).readAsLinesSync().first.substring(2);

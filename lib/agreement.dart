@@ -93,11 +93,30 @@ class _TermsGateState extends State<TermsGate> {
           onLoaded: () => setState(() => _termsLoaded = true),
           header: Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              widget.agreement == null
-                  ? strings.mustAgree
-                  : strings.mustAgreeAgain,
-              style: const TextStyle(fontSize: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  widget.agreement == null
+                      ? strings.mustAgree
+                      : strings.mustAgreeAgain,
+                  style: const TextStyle(fontSize: 16),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.lock_outline),
+                  title: const Text(strings.privacyTitle),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const LegalPage(
+                        title: strings.privacyTitle,
+                        asset: privacyAsset,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
