@@ -494,10 +494,10 @@ class _DepthScreenState extends State<DepthScreen> {
               ),
             ),
             caution: Padding(
-              padding: EdgeInsets.fromLTRB(16, 2, 16, max(2, inset)),
+              padding: EdgeInsets.fromLTRB(16, 0, 16, max(2, inset)),
               child: const Text(
                 strings.caution,
-                style: _smallStyle,
+                style: TextStyle(fontSize: 16, height: 1.1),
                 textAlign: TextAlign.center,
               ),
             ),

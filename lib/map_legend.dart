@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'map_bands.dart';
 import 'map_colors.dart';
 
-const _style = TextStyle(fontSize: 13);
+const _style = TextStyle(fontSize: 13, height: 1);
 
 /// Says which depths the map's shades stand for right now. Without [bands], or
 /// with less than a foot of water, it only keeps its room, so that the map does
@@ -26,9 +26,9 @@ class MapLegend extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         LegendPainter.margin,
-        6,
-        LegendPainter.margin,
         2,
+        LegendPainter.margin,
+        0,
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {

@@ -316,7 +316,7 @@ void main() {
             expect(at.left, greaterThanOrEqualTo(0));
             expect(at.right, lessThanOrEqualTo(size.width));
             final bar = tester.getRect(plate);
-            expect(bar, Rect.fromLTRB(0, at.top - 2, size.width, size.height));
+            expect(bar, Rect.fromLTRB(0, at.top, size.width, size.height));
             final key = tester.getRect(find.byType(MapLegend));
             expect(key.bottom, moreOrLessEquals(bar.top));
             expect(
@@ -381,6 +381,16 @@ void main() {
           },
         );
       }
+    }
+
+    for (final (inset, height) in [(0.0, 51), (24.0, 73), (34.0, 83)]) {
+      testWidgets('is $height px high with the key at inset $inset', (
+        tester,
+      ) async {
+        await show(tester, inset: inset);
+        await fixAt(tester);
+        expect(800 - tester.getRect(find.byType(MapLegend)).top, height);
+      });
     }
 
     testWidgets('takes no tap or drag for the map, nor does the key', (
@@ -460,7 +470,7 @@ void main() {
           await tester.pump(const Duration(seconds: 1));
           final at = expectCaution(tester, size.height - 300);
           final typing = tester.getRect(find.byType(EditableText));
-          expect(typing.bottom, lessThanOrEqualTo(at.top - 2));
+          expect(typing.bottom, lessThanOrEqualTo(at.top));
           expect(
             typing.top,
             greaterThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom),
