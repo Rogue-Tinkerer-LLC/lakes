@@ -103,7 +103,8 @@ const levelTooLow =
     'No depth: the level in use looks too low. Check the water level.';
 const enterLevel = 'Enter the water level.';
 const noReading =
-    'The survey does not cover this spot, so there is no depth here.';
+    'The survey does not cover this location, so there is no depth reading '
+    'available.';
 const dryOrVeryShallow = 'Dry or very shallow';
 const underOneFoot = 'Under 1 ft';
 String feet(int feet) => '$feet ft';

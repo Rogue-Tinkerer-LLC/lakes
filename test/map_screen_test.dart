@@ -1777,6 +1777,40 @@ void main() {
       final pixel = await pixels(tester);
       expect(pixel(onScreen(tester, 220, 290)), MapColors.dark.ground);
     });
+
+    for (final width in [320.0, 360.0]) {
+      for (final scale in [1.0, 2.0]) {
+        testWidgets(
+          'off the survey, the readout fits at width $width and scale '
+          '$scale',
+          (tester) async {
+            await show(tester, size: Size(width, 640), scale: scale);
+            await fixAt(tester, col: 290);
+
+            final text = tester.renderObject<RenderParagraph>(
+              find.descendant(
+                of: find.text(strings.noReading),
+                matching: find.byType(RichText),
+              ),
+            );
+            expect(text.didExceedMaxLines, isFalse);
+            expect(
+              text.getMinIntrinsicWidth(double.infinity),
+              lessThanOrEqualTo(text.size.width),
+            );
+            final map = tester.getRect(cells);
+            final readout = tester.getRect(find.byType(MapReadout));
+            expect(map.expandToInclude(readout), map);
+            final boat = map.topLeft + marksOf(tester).boat!;
+            expect(
+              Rect.fromCircle(center: boat, radius: 20).overlaps(readout),
+              isFalse,
+            );
+            expect(tester.takeException(), isNull);
+          },
+        );
+      }
+    }
   });
 
   testWidgets('no new picture for a tick or a turn', (tester) async {
