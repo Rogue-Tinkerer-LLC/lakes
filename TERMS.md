@@ -7,7 +7,7 @@
 - **The depth is an estimate.** Nothing in the app measures the water under your boat.
 - **It can be badly wrong.** The error can be more than the whole depth. The real depth can be less than any number shown.
 - **It is a depth map, for reference only.** It is not a depth sounder and not for navigation. You are the operator. Watch the water, and carry a real depth sounder where depth matters.
-- **We collect nothing.** The app looks up the lake level from the U.S. Geological Survey, with the State of Colorado as the backup. That is its only use of the network. It does not send your position to anyone.
+- **The app collects nothing.** It looks up the lake level from the U.S. Geological Survey, with the State of Colorado as the backup. That is its only use of the network. It does not send your position to anyone.
 - **The app is free and open source.** It comes with no warranty, and section 6 limits what we are liable for.
 
 ## 1. Agreement
@@ -86,7 +86,7 @@ These terms cover your use of the App as we publish it. If someone else publishe
 
 ## 8. Privacy
 
-**We collect nothing.** There are no accounts, no ads, no analytics, and no tracking. The App uses your location on the phone only, and does not send it anywhere or save it. When it looks up the lake level, the server it asks, at the U.S. Geological Survey or the state, can see your phone's IP address, as with any web request. The App saves the last level you typed, the last gauge level, and your agreement to these terms, all on your phone.
+**The App collects nothing.** There are no accounts, no ads, no analytics, and no tracking. The App uses your location on the phone only, and does not send it anywhere or save it. When it looks up the lake level, the server it asks, at the U.S. Geological Survey or the state, can see your phone's IP address, as with any web request. The App saves the last level you typed, the last gauge level, and your agreement to these terms, all on your phone.
 
 The Privacy Policy in the App's menu has the details. When it changes in substance, the date of these terms changes too, so the App asks you to agree again.
 

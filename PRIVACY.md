@@ -4,7 +4,7 @@
 
 ## The short version
 
-We collect nothing. There are no accounts, no ads, no analytics, and no tracking. The app makes one kind of network request, to look up the lake level from the U.S. Geological Survey, with the State of Colorado as the backup. The server it asks can see your phone's IP address. We have no server, so nothing you do in the app reaches us.
+The app collects nothing. There are no accounts, no ads, no analytics, and no tracking. The app makes one kind of network request, to look up the lake level from the U.S. Geological Survey, with the State of Colorado as the backup. The server it asks can see your phone's IP address. We have no server, so nothing you do in the app reaches us.
 
 ## Your location
 
