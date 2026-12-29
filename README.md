@@ -1,6 +1,6 @@
 # Lake Pueblo Depth Map
 
-[![License: Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+[![License: MPL 2.0](https://img.shields.io/badge/license-MPL--2.0-blue)](LICENSE)
 [![Dart ^3.14.4](https://img.shields.io/badge/Dart-%5E3.14.4-blue?logo=dart)](https://dart.dev)
 
 Lake Pueblo is a depth map of Pueblo Reservoir, Colorado, for Android and iPhone. It is for reference
@@ -71,4 +71,7 @@ Please ask questions, report problems, and suggest changes on the
 
 Copyright 2026 Rogue Tinkerer, LLC
 
-Licensed under the [Apache License, Version 2.0](LICENSE).
+Licensed under the [Mozilla Public License 2.0](LICENSE).
+
+This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the
+MPL was not distributed with this file, You can obtain one at <https://mozilla.org/MPL/2.0/>.

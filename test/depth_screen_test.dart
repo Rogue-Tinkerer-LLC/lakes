@@ -1834,7 +1834,7 @@ void main() {
         );
       }
       await tester.scrollUntilVisible(
-        find.textContaining('Version 2.0, January 2004'),
+        find.textContaining('Mozilla Public License Version 2.0'),
         200,
         scrollable: find.byType(Scrollable).last,
       );
