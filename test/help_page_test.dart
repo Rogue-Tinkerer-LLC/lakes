@@ -146,35 +146,36 @@ void main() {
     );
   });
 
-  test('the terms name the speed where the course takes over', () {
+  // Help names it. A second copy could fall behind.
+  test('the terms leave the speed where the course takes over to Help', () {
     expect(
       File('assets/legal/terms.md').readAsStringSync(),
-      contains(
-        'Above ${courseMinMph.round()} mph, the arrow follows the GPS course',
-      ),
+      isNot(contains('mph')),
     );
   });
 
-  test('Help and the terms say up to where the shades never change', () {
-    List<int> startsNear(int feet) => DepthBands.covering(
-      near: (from: feet, to: feet + 1),
-      view: (from: 0, to: feet + 1),
-      deepest: 147,
-    ).starts;
-    final flat = startsNear(57);
-    final deep = startsNear(103);
-    var same = 0;
-    while (flat[same] == deep[same]) {
-      same++;
-    }
-    final fixedFt = flat[same - 1];
+  test(
+    'Help says up to where the shades never change, and the terms do not',
+    () {
+      List<int> startsNear(int feet) => DepthBands.covering(
+        near: (from: feet, to: feet + 1),
+        view: (from: 0, to: feet + 1),
+        deepest: 147,
+      ).starts;
+      final flat = startsNear(57);
+      final deep = startsNear(103);
+      var same = 0;
+      while (flat[same] == deep[same]) {
+        same++;
+      }
+      final fixedFt = flat[same - 1];
 
-    expect(strings.helpMapShades, contains('Up to $fixedFt ft'));
-    expect(
-      File('assets/legal/terms.md').readAsStringSync(),
-      contains('Past $fixedFt ft, the shades change'),
-    );
-  });
+      expect(strings.helpMapShades, contains('Up to $fixedFt ft'));
+      final terms = File('assets/legal/terms.md').readAsStringSync();
+      expect(terms, contains('the shades change with the view'));
+      expect(terms, isNot(contains('$fixedFt ft')));
+    },
+  );
 
   testWidgets('fits a narrow phone with large text', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;

@@ -1,127 +1,104 @@
 # Lake Pueblo Depth Map: Terms of Service
 
-2026-12-30
+2026-12-31
 
 ## The short version
 
 - **The depth is an estimate.** Nothing in the app measures the water under your boat.
 - **It can be badly wrong.** The error can be more than the whole depth. The real depth can be less than any number shown.
 - **It is a depth map, for reference only.** It is not a depth sounder and not for navigation. You are the operator. Watch the water, and carry a real depth sounder where depth matters.
-- **We collect nothing.** The app looks up the lake level from the U.S. Geological Survey, with the State of Colorado as the backup. That is its only use of the network. Your position never leaves the phone.
-- **The app is free and open source.** It comes with no warranty.
+- **We collect nothing.** The app looks up the lake level from the U.S. Geological Survey, with the State of Colorado as the backup. That is its only use of the network. It does not send your position to anyone.
+- **The app is free and open source.** It comes with no warranty, and section 6 limits what we are liable for.
 
 ## 1. Agreement
 
-These terms are between you and Rogue Tinkerer, LLC, a Colorado limited liability company ("we", "us"). They cover the Lake Pueblo app for Android and iPhone (the "App"). By using the App you accept these terms. If you do not accept them, please do not use the App.
+These terms are between you and Rogue Tinkerer, LLC, a Colorado limited liability company ("we", "us"). They cover the Lake Pueblo app (the "App"). By tapping "I agree", you accept them. If you do not accept them, please do not use the App.
 
 If you are under 18, please use the App only with a parent or guardian who accepts these terms.
 
 ## 2. What the App is, and what it is not
 
-The App is a depth map of Pueblo Reservoir, Colorado, for reference only. It shows estimated depths, including at your phone's position. The lake is also called Lake Pueblo.
+The App is a depth map of Pueblo Reservoir, Colorado, also called Lake Pueblo. It is for reference only. It subtracts the lake floor, from a 2023 Bureau of Reclamation survey, from the water level. The water level is one of these:
 
-The App does one subtraction:
+- **A level you type.** The App uses it for up to 7 days, even when the gauge is newer.
+- **The lake gauge.** The App uses this when you have not entered a level. It is an estimate too: the middle of several recent readings, which can lag behind the lake. The App uses it for up to 7 days from the newest of them, and does not always show its age.
 
-> depth = water level - lake floor elevation at your GPS position
+The lookup can fail or end at any time. Without a level, the App shows no depth.
 
-The lake floor comes from a 2023 Bureau of Reclamation survey that is stored in the App. The position comes from your phone. The water level comes from one of these:
+The App is **not** a depth sounder or any other instrument, a nautical chart, an aid to navigation, a warning system for shallow water or anything else, or a source of emergency help.
 
-- **A level you type.** This is usually a published gauge reading. A level you enter replaces the gauge level below, even when the gauge is newer.
-- **The lake gauge.** The App looks this up from the U.S. Geological Survey (USGS), which runs the gauge. If that gives no usable level, it asks the Colorado Division of Water Resources, which passes on the same gauge. It uses neither if your phone's clock is far behind. The App uses the gauge level when you have not entered one.
-
-A level you type is used for up to 7 days. A gauge level is used for up to 7 days from the time of the reading. The App goes by your phone's clock. The lookup can fail, and either agency can change or end it at any time. The App then uses the last gauge level it saved and shows its age. If it has none, you can enter a level. Without a level, the App shows no depth.
-
-The App is **not**:
-
-- a depth sounder, a sonar, or any other instrument that senses the bottom
-- a nautical chart, or an aid to navigation
-- a warning system for rocks, shoals, shallow water, or anything else
-- a source of rescue or emergency help
-
-If the App and your eyes disagree, go by your eyes. If the App and a working depth sounder disagree, go by the depth sounder.
+If your eyes or a working depth sounder disagree with the App, do not go by the App. What is under the surface can be impossible to see.
 
 ## 3. How wrong the depth can be
 
-**We make no claim about how accurate any depth is.** A depth can be wrong by more than the whole depth of the water, and the App can show water where there is none. The real depth can be less than any depth the App shows.
+**We make no claim about how accurate any depth is, and we know of no limit to the error.** A depth can be wrong by more than the whole depth of the water, and the App can show water where there is none. The real depth can be less than any depth the App shows. A whole number of feet does not mean the depth is right to the foot.
 
 ### 3.1 What can make it wrong
 
 Any of these can, and they add up:
 
-- **The survey.** It has errors of its own, larger at cliffs and undercut banks. Parts of the floor were filled in where soundings were few or missing. Some flat ground may be the water's surface on the day of the survey.
+- **The survey.** It has errors, larger at cliffs and undercut banks. Parts of the floor were filled in where soundings were few or missing.
 - **Changes since 2023.** Silt builds up, and a flood or wildfire can bring a lot at once. The App cannot see rocks, trees, stumps, wrecks, debris, docks, cables, or anything else that was missed, moved, or built.
-- **Your position.** It depends on the phone, its case, the satellites, the weather, and nearby cliffs. Over a steep floor, a small error changes the depth a lot. The distance in the "Shallow" line is the phone's own guess at its error, up to 98 ft, and the boat can be farther off. The App still shows a depth until that guess passes 328 ft. It keeps the last position for up to 15 seconds after the GPS goes quiet.
-- **The water level.** An error here moves every depth on the lake, and a level that is too high makes them all read too deep. A level gets old. The gauge or a published reading can be wrong for days, and the App's checks can miss it. You can mistype a level. A wrong phone clock makes its age wrong. Waves, wakes, and wind move the water. The "level looks too low" message misses some low levels and every high one.
-- **The arrow and the speed.** Metal, motors, and speakers throw off the phone's compass, which turns the arrow on the map. Above 2 mph, the arrow follows the GPS course until you slow down. That is where the boat is going, not where the bow points. The correction from magnetic to true north is fixed, and the real one drifts. The speed comes from GPS and can be wrong too. Please do not steer by the arrow or the speed.
-- **The phone and the App.** GPS can be jammed, faulty, or faked. Heat, cold, water, glare, or a dead battery can stop or freeze the App. The App, the phone's software, and our copy of the survey can have bugs. Nobody has checked the App against a depth sounder on the lake.
+- **Your position.** GPS can be wrong, old, jammed, or faked. Over a steep floor, a small error changes the depth a lot. The App shows a depth even when the phone's guess at its error is large or missing, and the boat can be farther off than that.
+- **The water level.** An error here moves every depth on the lake, and a level that is too high makes them all read too deep. The level can be old, mistyped, or wrong at the gauge for days. The App's checks and its "level looks too low" message can miss that, and nothing warns of a level that is too high. A wrong phone clock can make an old level look new.
+- **The arrow and the speed.** Both can be wrong or late. Please do not steer by them.
+- **The phone and the App.** Either one can fail, freeze, or have bugs, and so can our copy of the survey. Nobody has checked the App against a depth sounder on the lake.
 
 ### 3.2 The map
 
-All of that applies to every spot on the map. It is not a nautical chart, and it shows no routes, hazards, buoys, or markers.
+All of that applies to every spot on the map. **Nothing on the map marks safe water.** It shows no routes, hazards, buoys, or markers.
 
-- **Only the key under the map says what a shade of blue means.** Past 10 ft, the shades change as the boat or the view moves. Dots inside a shade are steps within it, and they are estimates too.
-- **Nothing on the map marks safe water.** The shoreline and the slanted lines, which mark water under 3 ft, are estimates too.
-- **Gray is dry land or a place the survey did not cover.** They look the same.
-- **Zoomed out, the map is coarser.** Each point, and each depth you tap, is the shallowest spot in a wider area. Small features run together.
-- **The boat can be in the wrong place or point the wrong way.** The circle around it is the phone's own guess at its error, and the boat can be outside it.
+- **The shades, the dots, the shoreline, and the slanted lines, which mark water under 3 ft, are estimates.** Only the key says what a shade means, and the shades change with the view.
+- **Gray is dry land or a place the App has no data for.** They look the same.
+- **Zoomed out, the map is coarser.** Small features run together.
+- **The boat can be in the wrong place,** even outside the circle around it.
 
 ## 4. Your responsibility as the operator
 
 You are in charge of your boat and the people on it. The App does not change that. You agree to:
 
 - keep a proper lookout, and never let the App take your eyes off the water
+- check the water level yourself, and use a working depth sounder, or another direct method, wherever the depth matters
 - slow down, or stay away, wherever shallow water would be a problem
-- use a working depth sounder, or another direct method, wherever the depth matters
-- check the water level yourself
-- obey buoys, signs, closures, speed limits, and the law, whatever the App shows
-- carry the safety gear the law requires, and a way to call for help that is not this phone
+- obey buoys, signs, closures, and the law, and carry the gear it requires and a way to call for help that is not this phone
 
-Please do not use the App to decide where it is safe to swim, dive, jump, wade, anchor, run at speed, or walk on ice.
+Please do not use the App to navigate, choose a route, judge clearance, or avoid hazards. Please do not use it to decide where it is safe to swim, dive, jump, wade, anchor, run at speed, or walk on ice.
 
-Boating is dangerous. People are injured and killed doing it. You accept that risk when you go out, with or without the App.
+Boating is dangerous. The App adds risks of its own. A wrong depth or position, an old level, something the map does not show, or time spent looking at the screen can lead to a grounding, a collision, an injury, or a death. YOU UNDERSTAND THESE RISKS, AND YOU CHOOSE TO ACCEPT THEM.
 
 ## 5. No warranty
 
-THE APP AND ITS DATA ARE PROVIDED "AS IS", WITHOUT WARRANTIES OF ANY KIND, EXPRESS OR IMPLIED. THAT INCLUDES ANY WARRANTY OF TITLE, NON-INFRINGEMENT, MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, OR ACCURACY.
+TO THE FULLEST EXTENT THE LAW ALLOWS, THE APP AND ITS DATA ARE PROVIDED "AS IS" AND "AS AVAILABLE", WITHOUT WARRANTIES OF ANY KIND, EXPRESS, IMPLIED, OR STATUTORY. THAT INCLUDES ANY WARRANTY OF TITLE, NON-INFRINGEMENT, MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, ACCURACY, COMPLETENESS, TIMELINESS, OR UNINTERRUPTED OPERATION.
 
-In plain words, we do not promise that the App is right, that it will work, or that it suits what you want to do with it. Some places do not allow this kind of exclusion, so parts of it may not apply to you.
+In plain words, we do not promise that the App is right, that it will work, or that it suits what you want to do with it. You keep any warranty or right that the law does not let us exclude.
 
 ## 6. Limit of liability
 
-TO THE FULLEST EXTENT THE LAW ALLOWS, WE ARE NOT LIABLE FOR ANY DAMAGES THAT COME FROM USING THE APP OR BEING UNABLE TO USE IT. THAT INCLUDES INJURY, DEATH, DAMAGE TO A BOAT OR OTHER PROPERTY, RESCUE AND TOWING COSTS, AND ANY DIRECT, INDIRECT, SPECIAL, INCIDENTAL, OR CONSEQUENTIAL DAMAGES.
+TO THE FULLEST EXTENT THE LAW ALLOWS, ROGUE TINKERER, LLC, ITS MEMBERS, MANAGERS, AND EMPLOYEES, AND THE CONTRIBUTORS TO THE APP ARE NOT LIABLE FOR ANY LOSS OR DAMAGE THAT COMES FROM THE APP, ITS DATA, ITS FAILURE, YOUR USE OF IT, YOUR RELIANCE ON IT, OR YOUR BEING UNABLE TO USE IT. THIS APPLIES TO CLAIMS BASED ON CONTRACT, WARRANTY, TORT, **OUR OWN NEGLIGENCE**, OR ANYTHING ELSE. IT INCLUDES INJURY, DEATH, DAMAGE TO A BOAT OR OTHER PROPERTY, RESCUE AND TOWING COSTS, AND ANY DIRECT, INDIRECT, SPECIAL, INCIDENTAL, OR CONSEQUENTIAL DAMAGES.
 
-In plain words, the App is free, and you use it at your own risk. Nothing in these terms limits liability that the law does not allow us to limit.
+In plain words, the App is free, and you use it at your own risk, even if we made a mistake in it. Nothing in these terms limits liability that the law does not allow us to limit.
 
 ## 7. The source code
 
-The App's code is open source under the Mozilla Public License, version 2.0. That license covers copying, changing, and sharing the code. Anyone who shares a changed version must also share their changes to our files under the same license. It has its own warranty disclaimer (section 6) and its own limit of liability (section 7). It does not cover the survey data, which section 9 describes. Nothing in these terms takes away a right that license gives you.
+The App's code is open source under the Mozilla Public License, version 2.0. Anyone who shares the App or a changed version must make the source of our files, with any changes to them, available under that license. It has its own warranty disclaimer (section 6) and its own limit of liability (section 7). It does not cover the survey data, which section 9 describes. Nothing in these terms takes away a right that license gives you.
 
 These terms cover your use of the App as we publish it. If someone else publishes a changed version, that version is theirs and not ours.
 
 ## 8. Privacy
 
-- **We collect nothing.** There are no accounts, no ads, no analytics, and no tracking.
-- **The App makes one kind of network request.** It asks the U.S. Geological Survey, or USGS (api.waterdata.usgs.gov), for the lake level. Only if that gives no usable level does it ask the Colorado Division of Water Resources (dwr.state.co.us). Both connections are encrypted. It asks each time you open the App and when you return to it, at most once every 5 minutes while it runs. It never asks before you agree to these terms.
-- **Each server the App asks sees a request.** It can see your phone's IP address, the time, and the standard details any web request carries. The request asks for the same gauge for everyone. It holds no position, no identifier, and nothing you typed. Each agency's own privacy policy covers what it does with this. Nothing goes to us.
-- **Your location is used on the phone only.** The App uses it to look up the lake floor and show your place on the map, your heading, and your speed. It does not save your position.
-- **The App saves three things on your phone, and sends none of them anywhere:**
-  - **The last water level you typed**, and when. The App uses it to work out the depth and to show its age. The App removes it after 7 days. A new level you type replaces it.
-  - **The last gauge level**, with its source and the time of the reading. The App uses it for up to 7 days and then ignores it. A newer reading replaces it.
-  - **Your agreement to these terms**, as the date of the terms and the time you agreed.
-- **Deleting the App removes what it saved.** Your phone's own backup may still hold a copy. That backup is between you and Google or Apple. We never see it.
-- **Your phone and its app store have their own rules.** Google and Apple run the location service, the store, and any crash reporting you turned on. They may show us store totals or crash reports under their own terms. The App itself sends us nothing.
+**We collect nothing.** There are no accounts, no ads, no analytics, and no tracking. The App uses your location on the phone only, and does not send it anywhere or save it. When it looks up the lake level, the server it asks, at the U.S. Geological Survey or the state, can see your phone's IP address, as with any web request. The App saves the last level you typed, the last gauge level, and your agreement to these terms, all on your phone.
 
-If a later version changes any of this, we will say so before it takes effect.
+The Privacy Policy in the App's menu has the details. When it changes in substance, the date of these terms changes too, so the App asks you to agree again.
 
 ## 9. The data, and who we are not
 
-The lake floor comes from the Bureau of Reclamation's "Pueblo Reservoir (Colorado) Sedimentation Survey Geospatial Data 2023". The file that comes with the data marks it CC0 1.0, a public domain dedication. We kept the survey's own cells. We rounded each floor elevation to 0.1 ft, left out ground above 4900 ft, and stored the result in a smaller file.
+The lake floor comes from the Bureau of Reclamation's "Pueblo Reservoir (Colorado) Sedimentation Survey Geospatial Data 2023". The file that comes with the data marks it CC0 1.0, a public domain dedication. We kept the survey's own cells, rounded each floor elevation to 0.1 ft, and left out ground above 4900 ft.
 
-Reclamation provides its data "as is" and gives no warranty that it is complete, accurate, useful, or up to date. Reclamation accepts no responsibility for errors in the data. Any mistake we made while preparing it is ours and not theirs.
+Reclamation provides its data "as is" and gives no warranty that it is complete, accurate, useful, or up to date. Reclamation accepts no responsibility for errors in the data, and is not responsible for how we prepared it.
 
-Water level data: gauge 07099350. Credit: U.S. Geological Survey. USGS runs the gauge, and its data is in the public domain. Recent USGS readings are provisional. They have not received final approval and may be revised. You use them at your own risk.
+Water level data: gauge 07099350. Credit: U.S. Geological Survey (USGS). The data is in the public domain. Recent readings are provisional. They have not received final approval and may be revised. USGS releases them on the condition that neither USGS nor the U.S. Government is liable for damages from their use.
 
-The state is the backup. Water level data: Colorado Division of Water Resources, station PUERESCO, from U.S. Geological Survey gauge 07099350. The state may change or end access at any time. It asks us to include this:
+Backup water level data: Colorado Division of Water Resources, station PUERESCO, from U.S. Geological Survey gauge 07099350. The state may limit or end its use at any time. Its terms require this notice:
 
 > The data presented here may have been modified, processed, or incorporated into other data, products, or analyses, and may differ from the original source data obtained from the State of Colorado. The State of Colorado has not verified the appropriateness or accuracy of the data's use for this purpose. THE STATE OF COLORADO MAKES NO REPRESENTATIONS OR WARRANTY AS TO THE COMPLETENESS, ACCURACY, TIMELINESS, OR CONTENT OF ANY DATA MADE AVAILABLE UNDER THESE TERMS OF SERVICE. THE STATE OF COLORADO EXPRESSLY DISCLAIMS ALL WARRANTIES, WHETHER EXPRESS OR IMPLIED, INCLUDING ANY IMPLIED WARRANTIES OF MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE. The source data is subject to change as corrections, modifications, and updates are made. Use of the data is at one's own risk.
 
@@ -129,18 +106,18 @@ The App is not affiliated with, endorsed by, or approved by the Bureau of Reclam
 
 ## 10. App stores
 
-These terms are between you and us. They are not with Apple or Google. Neither company has to support the App or answer claims about it. Apple and its subsidiaries may enforce these terms for the iPhone version.
+These terms are between you and us. They are not with Apple or Google. Neither company has to support the App or answer claims about it. We license the iPhone version to you under Apple's standard license agreement for apps. The Android version is also subject to Google Play's terms. These terms add to those, and cover how the App works and its limits. Nothing here takes away a right those terms give you.
 
 ## 11. Changes to these terms
 
-We may update these terms. The date at the top will change when we do. New terms arrive with an App update. When they change in substance, the App asks you to agree to the new terms before you can use it.
+New terms arrive with an App update, with a new date at the top. The App asks you to agree to them before you can go on using it. They apply from then on, and not to anything that happened before. The App may also ask again if it cannot read your saved agreement.
 
 ## 12. Governing law
 
-These terms are governed by the laws of the State of Colorado, United States. If one part of these terms turns out to be invalid, the rest still applies.
+Colorado law governs these terms, as far as the law where you live allows. A dispute may be brought in the state or federal courts in Colorado. You keep any right to bring one elsewhere that the law does not let us take away. If a part of these terms cannot be enforced, it is limited or removed only as far as needed, and the rest still applies.
 
 ## 13. Contact
 
-The App is published by Rogue Tinkerer, LLC. Please ask questions about these terms on the project's issues page:
+Please ask questions about these terms on the project's issues page:
 
 https://github.com/Rogue-Tinkerer-LLC/lakes/issues
