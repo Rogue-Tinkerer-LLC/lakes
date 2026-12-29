@@ -1,6 +1,6 @@
 # Lake Pueblo Depth Map: Terms of Service
 
-2026-12-29
+2026-12-30
 
 ## The short version
 
@@ -94,7 +94,7 @@ In plain words, the App is free, and you use it at your own risk. Nothing in the
 
 ## 7. The source code
 
-The App's code is open source under the Apache License, Version 2.0. That license covers copying, changing, and sharing the code. It has its own warranty disclaimer (section 7) and its own limit of liability (section 8). Nothing in these terms takes away a right that license gives you.
+The App's code is open source under the Mozilla Public License, version 2.0. That license covers copying, changing, and sharing the code. Anyone who shares a changed version must also share their changes to our files under the same license. It has its own warranty disclaimer (section 6) and its own limit of liability (section 7). It does not cover the survey data, which section 9 describes. Nothing in these terms takes away a right that license gives you.
 
 These terms cover your use of the App as we publish it. If someone else publishes a changed version, that version is theirs and not ours.
 
