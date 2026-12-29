@@ -318,4 +318,17 @@ void main() {
 
     expect(lines[2], termsVersion);
   });
+
+  test('a new privacy policy asks everyone to agree again', () {
+    final policyDate = File(privacyAsset).readAsLinesSync()[2];
+
+    expect(
+      DateTime.parse(termsVersion).isBefore(DateTime.parse(policyDate)),
+      isFalse,
+      reason:
+          'The privacy policy is dated $policyDate, after the terms of '
+          '$termsVersion. The terms promise to ask again when it changes: move '
+          'the date of the terms and termsVersion to $policyDate or later.',
+    );
+  });
 }
