@@ -1161,14 +1161,6 @@ void main() {
       return column.children;
     }
 
-    void expectOnlyTheRow(WidgetTester tester, String level) {
-      expect(levelRows(tester), [tester.widget(row('Water level'))]);
-      expect(hint(tester), level);
-      expect(find.text(level), findsOneWidget);
-      expect(tester.widget<TextField>(levelField).controller!.text, isEmpty);
-      expect(find.textContaining(' gauge, '), findsNothing);
-    }
-
     /// No hint and no line, but still the unit.
     void expectAnEmptyRow(WidgetTester tester) {
       expect(levelRows(tester), [tester.widget(row('Water level'))]);
@@ -1186,7 +1178,16 @@ void main() {
       expectRow('Water level', line);
     }
 
-    testWidgets('leaves one row', (tester) async {
+    /// The gauge's level in the empty field, and where it came from.
+    void expectTheGauge(WidgetTester tester, String level, String line) {
+      expectTheRowAndLine(tester, line);
+      expect(hint(tester), level);
+      expect(find.text(level), findsOneWidget);
+      expect(tester.widget<TextField>(levelField).controller!.text, isEmpty);
+      expect(find.textContaining(' gauge, '), findsOneWidget);
+    }
+
+    testWidgets('shows its level, with its source and age', (tester) async {
       await show(tester);
       await fixAt(tester, 0);
       expectAnEmptyRow(tester);
@@ -1194,38 +1195,53 @@ void main() {
 
       await answer(tester, read);
 
-      expectOnlyTheRow(tester, '4861.7');
+      expectTheGauge(tester, '4861.7', 'USGS gauge, just now');
       expect(asksForLevel, findsNothing);
       expect(readout('21 ft'), findsOneWidget);
       expect(storedGauge, [read]);
       expect(stored, isEmpty);
     });
 
-    testWidgets('shows a saved level at once, and holds still', (tester) async {
-      now = noon.add(const Duration(days: 2));
+    testWidgets('shows a saved level as its own until the lookup ends', (
+      tester,
+    ) async {
+      now = noon.add(const Duration(days: 6));
       await show(tester, savedGaugeLevel: read);
       await fixAt(tester, 0);
-      expectOnlyTheRow(tester, '4861.7');
+      expectTheGauge(tester, '4861.7', 'USGS gauge, 6 days ago');
       expect(readout('21 ft'), findsOneWidget);
       final before = tester.getRect(row('Water level'));
 
-      final newer = SavedLevel(4862.7, LevelSource.usgs, now);
+      final newer = SavedLevel(4862.7, LevelSource.state, now);
       await answer(tester, newer);
 
-      expectOnlyTheRow(tester, '4862.7');
+      expectTheGauge(tester, '4862.7', 'State gauge, just now');
       expect(readout('22 ft'), findsOneWidget);
       expect(storedGauge, [newer]);
       expect(tester.getRect(row('Water level')), before);
     });
 
-    testWidgets('a failure moves the rows by its line alone', (tester) async {
+    testWidgets('stays in the line until what is typed is used', (
+      tester,
+    ) async {
+      await show(tester, savedGaugeLevel: read);
+      await tester.enterText(levelField, '4870');
+      await tester.pump();
+      expect(find.text('USGS gauge, just now'), findsOneWidget);
+
+      await tester.pump(typingPause);
+      expect(find.text('USGS gauge, just now'), findsNothing);
+      expect(find.text('Entered just now'), findsOneWidget);
+    });
+
+    testWidgets('a failure moves nothing', (tester) async {
       await show(tester, savedGaugeLevel: read);
       await fixAt(tester, 0);
-      final before = tester.getSize(row('Water level')).height;
+      final before = tester.getRect(row('Water level'));
       await answer(tester, null);
 
-      final line = tester.getSize(find.text('USGS gauge, just now')).height;
-      expect(tester.getSize(row('Water level')).height, before + line);
+      expectTheGauge(tester, '4861.7', 'USGS gauge, just now');
+      expect(tester.getRect(row('Water level')), before);
     });
 
     for (final (age, line) in [
@@ -1285,7 +1301,7 @@ void main() {
       await answer(tester, read);
       now = noon.add(const Duration(days: 7));
       await tester.pump(const Duration(seconds: 1));
-      expectOnlyTheRow(tester, '4861.7');
+      expectTheGauge(tester, '4861.7', 'USGS gauge, 7 days ago');
 
       now = now.add(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));
@@ -1363,7 +1379,7 @@ void main() {
       expect(lookups, hasLength(2));
       expectAnEmptyRow(tester);
       await answer(tester, read);
-      expectOnlyTheRow(tester, '4861.7');
+      expectTheGauge(tester, '4861.7', 'USGS gauge, 5 minutes ago');
 
       now = noon.add(const Duration(minutes: 9));
       await comeBack(tester);
@@ -1384,7 +1400,7 @@ void main() {
         await comeBack(tester);
         expect(lookups, hasLength(2));
         await answer(tester, newer);
-        expectOnlyTheRow(tester, '4861.7');
+        expectTheGauge(tester, '4861.7', 'USGS gauge, 1 minute ago');
         return lookups.first;
       }
 
@@ -1394,7 +1410,7 @@ void main() {
         await tester.pump();
         await tester.pump();
 
-        expectOnlyTheRow(tester, '4861.7');
+        expectTheGauge(tester, '4861.7', 'USGS gauge, 1 minute ago');
       });
 
       testWidgets('cannot replace its level', (tester) async {
@@ -1403,7 +1419,7 @@ void main() {
         await tester.pump();
         await tester.pump();
 
-        expectOnlyTheRow(tester, '4861.7');
+        expectTheGauge(tester, '4861.7', 'USGS gauge, 1 minute ago');
         expect(storedGauge, [newer]);
       });
     });
@@ -1446,7 +1462,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
 
       expect(asked, ['api.waterdata.usgs.gov', 'dwr.state.co.us']);
-      expectOnlyTheRow(tester, '4861.8');
+      expectTheGauge(tester, '4861.8', 'USGS gauge, 6 minutes ago');
       expect(readout('21 ft'), findsOneWidget);
       expect(storedGauge, isEmpty);
       expect(find.byIcon(Icons.priority_high), findsNothing);
@@ -1520,7 +1536,7 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
 
         expect(asked, both);
-        expectOnlyTheRow(tester, '4861.7');
+        expectTheGauge(tester, '4861.7', 'State gauge, 20 minutes ago');
         expect(readout('21 ft'), findsOneWidget);
         expect(storedGauge.single.source, LevelSource.state);
       });
@@ -1583,7 +1599,7 @@ void main() {
       );
       await answer(tester, read);
 
-      expectOnlyTheRow(tester, '4861.7');
+      expectTheGauge(tester, '4861.7', 'USGS gauge, just now');
       expect(storedGauge, [read]);
     });
 
@@ -1611,12 +1627,13 @@ void main() {
       expect(lookups, hasLength(1));
     });
 
-    testWidgets('shows the age when a later lookup fails', (tester) async {
+    testWidgets('keeps the age when a later lookup fails', (tester) async {
       await show(tester);
       await answer(tester, read);
       now = noon.add(const Duration(hours: 3));
       await comeBack(tester);
-      expectOnlyTheRow(tester, '4861.7');
+      await tester.pump(const Duration(seconds: 1));
+      expectTheGauge(tester, '4861.7', 'USGS gauge, 3 hours ago');
 
       await answer(tester, null);
       expectTheRowAndLine(tester, 'USGS gauge, 3 hours ago');

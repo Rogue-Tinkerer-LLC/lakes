@@ -80,9 +80,6 @@ class _DepthScreenState extends State<DepthScreen> {
   late SavedLevel? _gauge = widget.savedGaugeLevel;
   DateTime? _gaugeAsked;
 
-  /// Whether the last lookup failed. One still running has not.
-  bool _gaugeFailed = false;
-
   /// Whether any lookup has ended. A later one that runs takes nothing back.
   bool _lookedUp = false;
   String? _note;
@@ -172,7 +169,6 @@ class _DepthScreenState extends State<DepthScreen> {
         level != null && (_freshGauge?.setAt.isAfter(level.setAt) ?? false);
     setState(() {
       _lookedUp = true;
-      _gaugeFailed = level == null;
       if (level != null && !older) _gauge = level;
       _askLevel();
     });
@@ -512,7 +508,6 @@ class _DepthScreenState extends State<DepthScreen> {
     final level = _level;
     final gauge = _freshGauge;
     final saved = _freshSaved;
-    final onGauge = saved == null && gauge != null && !_gaugeFailed;
     final hasText = _field.text.isNotEmpty;
     // An entered level in use shows in an emptied field, not the gauge's.
     final hinted = hasText ? gauge : saved ?? gauge;
@@ -526,7 +521,7 @@ class _DepthScreenState extends State<DepthScreen> {
             label: strings.levelLabel,
             info: strings.levelInfo,
             labelWidth: labelWidth,
-            note: level == null || (onGauge && !hasText)
+            note: level == null
                 ? null
                 : Text(
                     _describeLevel(level),
