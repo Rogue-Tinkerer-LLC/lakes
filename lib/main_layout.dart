@@ -2,7 +2,9 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
-/// The [map] down to the [caution] at the end of the screen, with the [panel]
+import 'map_colors.dart';
+
+/// The [map] down to the end of the screen, with the [panel] and the [caution]
 /// over it. The [caution] gets its height before the others, so it is always
 /// whole.
 class MainLayout extends StatelessWidget {
@@ -17,6 +19,9 @@ class MainLayout extends StatelessWidget {
   /// The height that the keyboard takes. The [caution] goes above it. The [map]
   /// keeps its size, as each step of the keyboard would paint it again.
   final double keyboard;
+
+  /// Gets all of the height as the most it can have, and what is above the
+  /// [caution] as the least, so that it knows how much of it is covered.
   final Widget map;
   final Widget panel;
   final Widget caution;
@@ -29,10 +34,7 @@ class MainLayout extends StatelessWidget {
       LayoutId(id: _Part.panel, child: panel),
       LayoutId(
         id: _Part.caution,
-        child: ColoredBox(
-          color: Theme.of(context).scaffoldBackgroundColor,
-          child: caution,
-        ),
+        child: ColoredBox(color: MapColors.of(context).plate, child: caution),
       ),
     ],
   );
@@ -57,7 +59,15 @@ class _Layout extends MultiChildLayoutDelegate {
     ).height;
     final room = size.height - caution;
     final top = max(0.0, room - keyboard);
-    layoutChild(_Part.map, BoxConstraints.tight(Size(size.width, room)));
+    layoutChild(
+      _Part.map,
+      BoxConstraints(
+        minWidth: size.width,
+        maxWidth: size.width,
+        minHeight: room,
+        maxHeight: size.height,
+      ),
+    );
     layoutChild(_Part.panel, BoxConstraints.tight(Size(size.width, top)));
     positionChild(_Part.map, Offset.zero);
     positionChild(_Part.panel, Offset.zero);

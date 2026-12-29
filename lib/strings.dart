@@ -196,7 +196,7 @@ const helpMapMove =
     'position. If none comes, it shows the whole lake.';
 const helpMapShadesTitle = 'Shades of blue';
 const helpMapShades =
-    'Darker is deeper. The key below the map says which depths each shade '
+    'Darker is deeper. The key at the bottom says which depths each shade '
     'means. Up to 10 ft, the shades are the same in every view. Past that, '
     'they change as the boat or the view moves, with the smallest steps between '
     'shades for the most common depths near the middle of the map. The last '

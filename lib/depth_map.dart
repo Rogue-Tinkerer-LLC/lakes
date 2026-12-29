@@ -32,7 +32,10 @@ const menuEdge = 20.0;
 enum _Part { view, edge, backdrop }
 
 /// The lake floor under the water level in use, with the boat on it and a
-/// legend below. It follows the boat until it is dragged.
+/// legend at the bottom. It follows the boat until it is dragged.
+///
+/// It takes the most height it can have. What that is over the least height is
+/// covered at the bottom: the map goes on there, but nothing else does.
 class DepthMap extends StatefulWidget {
   const DepthMap({
     super.key,
@@ -488,50 +491,64 @@ class _DepthMapState extends State<DepthMap>
   }
 
   @override
-  Widget build(BuildContext context) {
-    final levelFt = widget.levelFt;
-    if (levelFt == null) {
-      final message = Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          // Larger, it would not fit in the map's place.
-          child: MediaQuery.withClampedTextScaling(
-            maxScaleFactor: 2,
-            child: Text(
-              widget.noLevel,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 18),
-            ),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final height = constraints.maxHeight;
+      final below = height - constraints.minHeight;
+      final levelFt = widget.levelFt;
+      if (levelFt == null) {
+        return Padding(
+          padding: EdgeInsets.only(bottom: below),
+          child: LayoutBuilder(
+            builder: (context, constraints) =>
+                _message(context, constraints.biggest),
           ),
-        ),
-      );
-      return LayoutBuilder(
-        builder: (context, constraints) => Stack(
-          fit: StackFit.expand,
+        );
+      }
+      return ClipRect(
+        child: Column(
           children: [
-            Padding(
-              padding: EdgeInsets.only(
-                top: min(widget.covered, constraints.maxHeight),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) => _map(
+                  context,
+                  constraints.biggest,
+                  height - constraints.maxHeight,
+                  levelFt,
+                ),
               ),
-              child: message,
             ),
-            _labels(_placeReadout(context, constraints.biggest, null)),
+            ColoredBox(color: MapColors.of(context).plate, child: _legend),
+            SizedBox(height: below),
           ],
         ),
       );
-    }
-    return Column(
-      children: [
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, constraints) =>
-                _map(context, constraints.biggest, levelFt),
+    },
+  );
+
+  Widget _message(BuildContext context, Size size) => Stack(
+    fit: StackFit.expand,
+    children: [
+      Padding(
+        padding: EdgeInsets.only(top: min(widget.covered, size.height)),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            // Larger, it would not fit in the map's place.
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 2,
+              child: Text(
+                widget.noLevel,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 18),
+              ),
+            ),
           ),
         ),
-        _legend,
-      ],
-    );
-  }
+      ),
+      _labels(_placeReadout(context, size, null)),
+    ],
+  );
 
   /// Puts the readout below what is covered, with text as large as leaves room
   /// for the [boat] and its speed. Without that room it stays behind the panel,
@@ -573,13 +590,21 @@ class _DepthMapState extends State<DepthMap>
     return _defaultPlace;
   }
 
-  Widget _map(BuildContext context, Size size, double levelFt) {
+  /// The map in [size], where its middle and all of its marks are. The cells go
+  /// on for [below] past the bottom of that.
+  Widget _map(BuildContext context, Size size, double below, double levelFt) {
     if (size.isEmpty || (widget.awaitsBoat && _view == null)) {
       return _labels(_placeReadout(context, size, null));
     }
     final place = _placeReadout(context, size, _boat);
     final view = _viewIn(size);
-    _keepPainted(view, size, levelFt, MapColors.of(context));
+    _keepPainted(
+      view,
+      // On both sides, as the shades go by the middle of a picture.
+      Size(size.width, size.height + 2 * below),
+      levelFt,
+      MapColors.of(context),
+    );
 
     final boat = _boat;
     final fix = widget.fix;
@@ -603,125 +628,118 @@ class _DepthMapState extends State<DepthMap>
         ),
       ),
     );
-    return ClipRect(
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Semantics(
-            label: strings.mapLabel,
-            child: RawGestureDetector(
-              behavior: HitTestBehavior.opaque,
-              gestures: {
-                _MapGestures:
-                    GestureRecognizerFactoryWithHandlers<_MapGestures>(
-                      _MapGestures.new,
-                      (gestures) => gestures
-                        ..onStart = ((details) => _onScaleStart(details, size))
-                        ..onUpdate = ((details) =>
-                            _onScaleUpdate(details, size))
-                        ..onAllLifted = ((canceled) =>
-                            _onAllLifted(size, canceled: canceled)),
-                    ),
-              },
-              child: cells,
-            ),
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Semantics(
+          label: strings.mapLabel,
+          child: RawGestureDetector(
+            behavior: HitTestBehavior.opaque,
+            gestures: {
+              _MapGestures: GestureRecognizerFactoryWithHandlers<_MapGestures>(
+                _MapGestures.new,
+                (gestures) => gestures
+                  ..onStart = ((details) => _onScaleStart(details, size))
+                  ..onUpdate = ((details) => _onScaleUpdate(details, size))
+                  ..onAllLifted = ((canceled) =>
+                      _onAllLifted(size, canceled: canceled)),
+              ),
+            },
+            child: cells,
           ),
-          IgnorePointer(
-            child: RepaintBoundary(
-              child: CustomPaint(
-                painter: MarksPainter(
-                  boat: boat == null ? null : view.toScreen(boat, size),
-                  accuracyPx: switch (fix?.accuracyM) {
-                    null => null,
-                    final metres => metresToPx(metres, _floor, view),
-                  },
-                  heading: widget.heading,
-                  headingOffsetDeg: fix == null
-                      ? 0
-                      : headingOnGrid(widget.lake, fix.lat, fix.lon, 0),
-                  tapped: tappedDepth == null ? null : tappedAt,
-                  speed: switch (_mph(fix, levelFt)) {
-                    null => null,
-                    final mph => strings.speed(mph),
-                  },
-                  style: DefaultTextStyle.of(context).style.merge(_speedStyle),
-                  textScaler: MediaQuery.textScalerOf(context)
-                      .clamp(maxScaleFactor: 1.5),
-                ),
+        ),
+        IgnorePointer(
+          child: RepaintBoundary(
+            child: CustomPaint(
+              painter: MarksPainter(
+                boat: boat == null ? null : view.toScreen(boat, size),
+                accuracyPx: switch (fix?.accuracyM) {
+                  null => null,
+                  final metres => metresToPx(metres, _floor, view),
+                },
+                heading: widget.heading,
+                headingOffsetDeg: fix == null
+                    ? 0
+                    : headingOnGrid(widget.lake, fix.lat, fix.lon, 0),
+                tapped: tappedDepth == null ? null : tappedAt,
+                speed: switch (_mph(fix, levelFt)) {
+                  null => null,
+                  final mph => strings.speed(mph),
+                },
+                style: DefaultTextStyle.of(context).style.merge(_speedStyle),
+                textScaler: MediaQuery.textScalerOf(context)
+                    .clamp(maxScaleFactor: 1.5),
               ),
             ),
           ),
-          Positioned(
-            left: 8,
-            bottom: 8,
-            child: IgnorePointer(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 6,
-                children: [
-                  // The top of the map is for the depth here, which can take
-                  // all of its width.
-                  Semantics(
-                    label: strings.northUp,
-                    child: const CustomPaint(
-                      size: RosePainter.size,
-                      painter: RosePainter(),
-                    ),
+        ),
+        Positioned(
+          left: 8,
+          bottom: 8,
+          child: IgnorePointer(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 6,
+              children: [
+                // The top of the map is for the depth here, which can take
+                // all of its width.
+                Semantics(
+                  label: strings.northUp,
+                  child: const CustomPaint(
+                    size: RosePainter.size,
+                    painter: RosePainter(),
                   ),
-                  MapPlate(
-                    child: Column(
-                      children: [
-                        Text(
-                          strings.feet(bar.feet),
-                          style: const TextStyle(fontSize: 13),
-                        ),
-                        Container(
-                          key: const ValueKey('scale bar'),
-                          width: bar.px,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            border: Border(
-                              left: BorderSide(
-                                color: colors.onSurface,
-                                width: 2,
-                              ),
-                              right: BorderSide(
-                                color: colors.onSurface,
-                                width: 2,
-                              ),
-                              bottom: BorderSide(
-                                color: colors.onSurface,
-                                width: 2,
-                              ),
+                ),
+                MapPlate(
+                  child: Column(
+                    children: [
+                      Text(
+                        strings.feet(bar.feet),
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                      Container(
+                        key: const ValueKey('scale bar'),
+                        width: bar.px,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          border: Border(
+                            left: BorderSide(color: colors.onSurface, width: 2),
+                            right: BorderSide(
+                              color: colors.onSurface,
+                              width: 2,
+                            ),
+                            bottom: BorderSide(
+                              color: colors.onSurface,
+                              width: 2,
                             ),
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
-          if (!_following && boat != null)
-            Positioned(
-              right: 8,
-              bottom: 8,
-              child: IconButton(
-                icon: const Icon(Icons.my_location),
-                tooltip: strings.recenter,
-                style: IconButton.styleFrom(
-                  backgroundColor: colors.surface,
-                  foregroundColor: colors.onSurface,
-                  side: BorderSide(color: colors.onSurface),
-                  minimumSize: const Size.square(kMinInteractiveDimension),
-                ),
-                onPressed: _recenter,
+        ),
+        if (!_following && boat != null)
+          Positioned(
+            right: 8,
+            bottom: 8,
+            child: IconButton(
+              icon: const Icon(Icons.my_location),
+              tooltip: strings.recenter,
+              style: IconButton.styleFrom(
+                backgroundColor: colors.surface,
+                foregroundColor: colors.onSurface,
+                side: BorderSide(color: colors.onSurface),
+                minimumSize: const Size.square(kMinInteractiveDimension),
               ),
+              onPressed: _recenter,
             ),
-          _labels(place, tappedDepth: tappedDepth, tappedAt: tappedAt),
-        ],
-      ),
+          ),
+        _labels(place, tappedDepth: tappedDepth, tappedAt: tappedAt),
+      ],
     );
   }
 

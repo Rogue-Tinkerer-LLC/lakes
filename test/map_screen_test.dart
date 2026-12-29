@@ -79,11 +79,13 @@ void main() {
     Size size = const Size(360, 800),
     ThemeData? theme,
     double scale = 1,
+    double inset = 24,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
-    tester.view.padding = const FakeViewPadding(top: 32, bottom: 24);
-    tester.view.viewPadding = const FakeViewPadding(top: 32, bottom: 24);
+    final insets = FakeViewPadding(top: 32, bottom: inset);
+    tester.view.padding = insets;
+    tester.view.viewPadding = insets;
     addTearDown(tester.view.reset);
     tester.platformDispatcher.textScaleFactorTestValue = scale;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -235,7 +237,7 @@ void main() {
         rect.top,
         greaterThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom),
       );
-      expect(rect.bottom + 8, bottom);
+      expect(rect.bottom, bottom);
       final paragraph = tester.renderObject<RenderParagraph>(
         find.descendant(of: caution, matching: find.byType(RichText)),
       );
@@ -254,7 +256,7 @@ void main() {
       Size(412, 915),
     ]) {
       for (final scale in [1.0, 1.3, 1.5, 1.6, 2.0]) {
-        testWidgets('is whole under the map at $size and scale $scale', (
+        testWidgets('is whole over the map at $size and scale $scale', (
           tester,
         ) async {
           await show(tester, size: size, scale: scale);
@@ -266,7 +268,7 @@ void main() {
           expect(expectCaution(tester, bottom), at);
           expect(
             tester.getRect(find.byType(DepthMap)),
-            Rect.fromLTRB(0, 88, size.width, at.top - 8),
+            Rect.fromLTRB(0, 88, size.width, size.height),
           );
 
           await openPanel(tester);
@@ -289,6 +291,129 @@ void main() {
         });
       }
     }
+
+    final plate = find
+        .ancestor(
+          of: find.text(strings.caution),
+          matching: find.byType(ColoredBox),
+        )
+        .first;
+
+    for (final size in const [
+      Size(320, 640),
+      Size(360, 800),
+      Size(402, 874),
+      Size(440, 956),
+    ]) {
+      // Without a bar for gestures, on Android, and on an iPhone.
+      for (final inset in [0.0, 24.0, 34.0]) {
+        testWidgets('has all of the map\'s marks above it at $size and inset '
+            '$inset', (tester) async {
+          for (final scale in [1.0, 2.0]) {
+            await show(tester, size: size, scale: scale, inset: inset);
+            await fixAt(tester, speedMps: 5, accuracyM: 6);
+            final at = expectCaution(tester, size.height - max(2, inset));
+            expect(at.left, greaterThanOrEqualTo(0));
+            expect(at.right, lessThanOrEqualTo(size.width));
+            final bar = tester.getRect(plate);
+            expect(bar, Rect.fromLTRB(0, at.top - 2, size.width, size.height));
+            final key = tester.getRect(find.byType(MapLegend));
+            expect(key.bottom, moreOrLessEquals(bar.top));
+            expect(
+              tester.getRect(find.byKey(const ValueKey('scale bar'))).bottom,
+              lessThan(key.top),
+            );
+            final boat = tester.getTopLeft(cells) + marksOf(tester).boat!;
+            // With its speed.
+            expect(boat.dy + 50, lessThan(key.top));
+
+            await tester.drag(cells, const Offset(60, 0));
+            await settle(tester);
+            expect(
+              tester.getRect(find.byTooltip(strings.recenter)).bottom,
+              lessThan(key.top),
+            );
+            await tester.pumpWidget(const SizedBox());
+            location = StreamController();
+          }
+        });
+      }
+    }
+
+    for (final (name, theme, colors) in [
+      ('light', lightTheme, MapColors.light),
+      ('dark', darkTheme, MapColors.dark),
+    ]) {
+      // With large text, more is covered than a picture holds around the map.
+      for (final scale in [1.0, 2.0]) {
+        testWidgets(
+          'has the map behind it in the $name theme at scale $scale',
+          (tester) async {
+            await show(tester, theme: theme, scale: scale, inset: 34);
+            // Far enough north that the lake goes on to the end of the screen.
+            await fixAt(tester, row: 150);
+            // Not only the coarse picture that is under it.
+            final CellsPainter(:view, :picture) = cellsOf(tester);
+            final down = 800 - tester.getCenter(cells).dy;
+            expect(
+              picture!.frame.top + picture.frame.height,
+              greaterThan(view.center.row * view.pxPerCell + down),
+            );
+            final pixel = await pixels(tester);
+            final bar = tester.getRect(plate);
+            final ground = Color.alphaBlend(colors.plate, colors.ground);
+            final empty = Color.alphaBlend(
+              colors.plate,
+              theme.colorScheme.surface,
+            );
+            // Beside the key, beside the words, and under the bar for gestures.
+            for (final y in [bar.top - 10, bar.top + 10, 780.0, 799.0]) {
+              final land = pixel(Offset(4, y));
+              expect(land.r, closeTo(ground.r, 0.01), reason: '$y');
+              expect(land.g, closeTo(ground.g, 0.01), reason: '$y');
+              expect(land.b, closeTo(ground.b, 0.01), reason: '$y');
+              final water = pixel(Offset(356, y));
+              expect(water, isNot(land));
+              expect(water, isNot(empty));
+              // Blue, as only water is.
+              expect(water.b, greaterThan(water.r));
+            }
+          },
+        );
+      }
+    }
+
+    testWidgets('takes no tap or drag for the map, nor does the key', (
+      tester,
+    ) async {
+      await show(tester);
+      await fixAt(tester);
+      final center = cellsOf(tester).view.center;
+      for (final bar in [plate, find.byType(MapLegend)]) {
+        await tester.tapAt(tester.getCenter(bar));
+        await settle(tester);
+        expect(marksOf(tester).tapped, isNull);
+        await tester.dragFrom(tester.getCenter(bar), const Offset(-60, 0));
+        await settle(tester);
+        expect(cellsOf(tester).view.center, center);
+      }
+      await tester.tapAt(
+        tester.getRect(find.byType(MapLegend)).topCenter - const Offset(0, 2),
+      );
+      await settle(tester);
+      expect(marksOf(tester).tapped, isNotNull);
+    });
+
+    testWidgets('leaves the left edge to the menu', (tester) async {
+      await show(tester);
+      await tester.timedDragFrom(
+        Offset(2, tester.getCenter(plate).dy),
+        const Offset(240, 0),
+        const Duration(milliseconds: 250),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(Drawer), findsOneWidget);
+    });
 
     testWidgets('is there without a map', (tester) async {
       await show(tester);
@@ -335,7 +460,7 @@ void main() {
           await tester.pump(const Duration(seconds: 1));
           final at = expectCaution(tester, size.height - 300);
           final typing = tester.getRect(find.byType(EditableText));
-          expect(typing.bottom, lessThanOrEqualTo(at.top - 8));
+          expect(typing.bottom, lessThanOrEqualTo(at.top - 2));
           expect(
             typing.top,
             greaterThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom),
@@ -1059,7 +1184,8 @@ void main() {
       await pinch(tester, 4);
       await settle(tester);
       expect(cellsOf(tester).view.zoom, MapView.maxZoom);
-      final size = tester.getSize(cells);
+      // With the part that is covered.
+      final size = tester.getSize(find.byType(DepthMap));
       final seen = shown(tester);
       final sizes = <int>[];
       // One width of the map, in swipes with little time between them.

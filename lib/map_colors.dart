@@ -6,7 +6,11 @@ import 'map_bands.dart';
 
 /// The map's own colors. All of them are told apart by brightness alone.
 class MapColors {
-  const MapColors({required this.ground, required this.shore});
+  const MapColors({
+    required this.ground,
+    required this.shore,
+    required this.plate,
+  });
 
   static MapColors of(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark ? dark : light;
@@ -14,8 +18,13 @@ class MapColors {
   static const light = MapColors(
     ground: Color(0xFFA6A6A6),
     shore: Colors.black,
+    plate: Color(0xAAFFFFFF),
   );
-  static const dark = MapColors(ground: Color(0xFF3D3D3D), shore: Colors.white);
+  static const dark = MapColors(
+    ground: Color(0xFF3D3D3D),
+    shore: Colors.white,
+    plate: Color(0xAA000000),
+  );
 
   /// Pale blue to navy.
   static const shallowest = Color(0xFFD6E4FF);
@@ -38,6 +47,10 @@ class MapColors {
 
   /// The line where the water ends.
   final Color shore;
+
+  /// Goes between the map and the text at the bottom of it. The map shows
+  /// through, but never so much that the text is hard to read.
+  final Color plate;
 
   /// The least contrast between two bands that meet.
   static const _step = 1.245;

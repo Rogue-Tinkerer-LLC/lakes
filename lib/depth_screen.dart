@@ -444,12 +444,9 @@ class _DepthScreenState extends State<DepthScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final inset = MediaQuery.viewPaddingOf(context).bottom;
     // Not inside the Scaffold, which hides these.
-    final keyboard = max(
-      0.0,
-      MediaQuery.viewInsetsOf(context).bottom -
-          MediaQuery.viewPaddingOf(context).bottom,
-    );
+    final keyboard = max(0.0, MediaQuery.viewInsetsOf(context).bottom - inset);
     return PopScope(
       // Back closes an open menu first.
       canPop: !_panelOpen || _menuOpen,
@@ -478,8 +475,8 @@ class _DepthScreenState extends State<DepthScreen> {
           if (isOpen && _panelOpen) _closePanel();
         },
         body: SafeArea(
-          // Or the map would grow as the keyboard comes.
-          maintainBottomViewPadding: true,
+          // The map goes on behind the system's bar.
+          bottom: false,
           child: MainLayout(
             keyboard: keyboard,
             map: _depthMap(),
@@ -496,9 +493,9 @@ class _DepthScreenState extends State<DepthScreen> {
                     _panelRows(context, constraints.maxWidth),
               ),
             ),
-            caution: const Padding(
-              padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: Text(
+            caution: Padding(
+              padding: EdgeInsets.fromLTRB(16, 2, 16, max(2, inset)),
+              child: const Text(
                 strings.caution,
                 style: _smallStyle,
                 textAlign: TextAlign.center,
