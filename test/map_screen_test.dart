@@ -1982,34 +1982,72 @@ void main() {
         [for (final (text, _) in legend(most, 1).labelsIn(380)) text],
         [
           for (final feet in [0, 3, ...most.starts.skip(1)]) '$feet',
-          '147 ft',
+          '147',
         ],
       );
     });
 
-    for (final width in [320.0, 360.0, 412.0]) {
-      for (final scale in [1.0, 1.3, 1.5]) {
-        test('has room for them at width $width and scale $scale', () {
-          final painter = legend(most, scale);
-          // What the margins leave.
-          final bar = width - 32;
-          final height = LegendPainter.heightFor(
-            bar,
-            painter.style,
-            painter.textScaler,
-          );
-          final rects = [for (final (_, rect) in painter.labelsIn(bar)) rect];
-          for (final (i, rect) in rects.indexed) {
-            expect(rect.left, greaterThanOrEqualTo(0));
-            expect(rect.right, lessThanOrEqualTo(bar + 0.01));
-            expect(rect.bottom, lessThanOrEqualTo(height + 0.01));
-            for (final other in rects.skip(i + 1)) {
-              final apart = max(
-                other.left - rect.right,
-                max(rect.left - other.right, 0),
-              );
-              expect(other.top == rect.top && apart < 1.9, isFalse);
+    for (final width in [320.0, 360.0, 402.0, 412.0, 440.0]) {
+      for (final scale in [1.0, 1.3, 1.5, 2.0]) {
+        testWidgets('has room for them at width $width and scale $scale', (
+          tester,
+        ) async {
+          tester.view.physicalSize = Size(width, 800);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          for (final bands in [
+            most,
+            // Few of three digits, as in most of the lake.
+            DepthBands.covering(
+              near: (from: 31, to: 55),
+              view: (from: 0, to: 110),
+              deepest: 110,
+            ),
+          ]) {
+            await tester.pumpWidget(
+              MaterialApp(
+                theme: darkTheme,
+                home: Scaffold(body: MapLegend(bands: bands)),
+              ),
+            );
+            final paint = find.descendant(
+              of: find.byType(MapLegend),
+              matching: find.byType(CustomPaint),
+            );
+            final bar = tester.getRect(paint);
+            final painter =
+                tester.widget<CustomPaint>(paint).painter! as LegendPainter;
+            final labels = painter.labelsIn(bar.width);
+            expect(
+              [for (final (text, _) in labels) text],
+              [
+                for (final feet in [0, 3, ...bands.starts.skip(1)]) '$feet',
+                '${bands.deepest}',
+              ],
+            );
+            final rects = [for (final (_, rect) in labels) rect];
+            for (final (i, rect) in rects.indexed) {
+              expect(bar.left + rect.left, greaterThanOrEqualTo(0));
+              expect(bar.left + rect.right, lessThanOrEqualTo(width + 0.01));
+              expect(rect.bottom, lessThanOrEqualTo(bar.height + 0.01));
+              for (final other in rects.skip(i + 1)) {
+                final apart = max(
+                  other.left - rect.right,
+                  max(rect.left - other.right, 0),
+                );
+                expect(other.top == rect.top && apart < 1.9, isFalse);
+              }
             }
+            if (scale == 1 && width >= 360) {
+              expect({for (final rect in rects) rect.top}, hasLength(1));
+              // And no room is kept for another.
+              expect(bar.height, rects.first.bottom);
+            }
+            expect(rects.first.center.dx, closeTo(0, 1));
+            expect(rects.last.center.dx, closeTo(bar.width, 1));
+            expect(width - bar.right, bar.left);
           }
         });
       }

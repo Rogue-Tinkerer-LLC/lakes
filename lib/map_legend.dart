@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'map_bands.dart';
 import 'map_colors.dart';
-import 'strings.dart' as strings;
 
 const _style = TextStyle(fontSize: 13);
 
@@ -25,7 +24,12 @@ class MapLegend extends StatelessWidget {
     final textScaler = MediaQuery.textScalerOf(context)
         .clamp(maxScaleFactor: 1.5);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
+      padding: const EdgeInsets.fromLTRB(
+        LegendPainter.margin,
+        6,
+        LegendPainter.margin,
+        2,
+      ),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final size = Size(
@@ -65,6 +69,9 @@ class LegendPainter extends CustomPainter {
   });
 
   static const barHeight = 14.0;
+
+  /// Beside the bar. The numbers at its ends go half their width into it.
+  static const margin = 16.0;
   static const _gap = 2.0;
 
   final DepthBands bands;
@@ -107,10 +114,7 @@ class LegendPainter extends CustomPainter {
     return [
       for (final (i, feet) in edges.indexed)
         if (TextPainter(
-              text: TextSpan(
-                text: i == edges.length - 1 ? strings.feet(feet) : '$feet',
-                style: style,
-              ),
+              text: TextSpan(text: '$feet', style: style),
               textDirection: TextDirection.ltr,
               textScaler: scaler,
             )..layout()
@@ -125,7 +129,10 @@ class LegendPainter extends CustomPainter {
     double width,
     List<double> ends,
   ) {
-    final x = (edgeX - text.width / 2).clamp(0.0, width - text.width);
+    final x = (edgeX - text.width / 2).clamp(
+      -margin,
+      width + margin - text.width,
+    );
     var row = ends.indexWhere((end) => end + _gap <= x);
     if (row < 0) {
       row = ends.length;
@@ -218,7 +225,7 @@ class LegendPainter extends CustomPainter {
     for (final (:x, :row, :edgeX, :text) in labels) {
       final top = _top(row, text.height);
       // Leads down to a number that is not right under its edge.
-      if (row > 0 && edgeX < size.width) {
+      if (row > 0) {
         canvas.drawLine(Offset(edgeX, barHeight), Offset(edgeX, top), line);
       }
       text.paint(canvas, Offset(x, top));

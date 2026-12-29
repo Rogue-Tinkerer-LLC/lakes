@@ -24,27 +24,19 @@ void main() {
   );
 
   for (final (deepest, labels) in [
-    (1, [(0, '0'), (300, '1 ft')]),
-    (2, [(0, '0'), (300, '2 ft')]),
+    (1, [(0, '0'), (300, '1')]),
+    (2, [(0, '0'), (300, '2')]),
     // Right of its number is the water of 3 ft, which is not hatched.
-    (3, [(0, '0'), (150, '3 ft')]),
-    (4, [(0, '0'), (150, '3'), (300, '4 ft')]),
-    (6, [(0, '0'), (150, '3'), (300, '6 ft')]),
-    (10, [(0, '0'), (100, '3'), (200, '6'), (300, '10 ft')]),
-    (11, [(0, '0'), (75, '3'), (150, '6'), (225, '10'), (300, '11 ft')]),
+    (3, [(0, '0'), (150, '3')]),
+    (4, [(0, '0'), (150, '3'), (300, '4')]),
+    (6, [(0, '0'), (150, '3'), (300, '6')]),
+    (10, [(0, '0'), (100, '3'), (200, '6'), (300, '10')]),
+    (11, [(0, '0'), (75, '3'), (150, '6'), (225, '10'), (300, '11')]),
   ]) {
     test('a lake $deepest ft deep has the numbers $labels', () {
       expect([
         for (final (text, rect) in painterOf(lakeOf(deepest)).labelsIn(300))
-          (
-            // At the ends they are moved in.
-            rect.left == 0
-                ? 0
-                : rect.right == 300
-                ? 300
-                : rect.center.dx.round(),
-            text,
-          ),
+          (rect.center.dx.round(), text),
       ], labels);
     });
   }
