@@ -108,6 +108,7 @@ const noReading =
 const dryOrVeryShallow = 'Dry or very shallow';
 const underOneFoot = 'Under 1 ft';
 String feet(int feet) => '$feet ft';
+String miles(int miles) => miles == 1 ? '1 mile' : '$miles miles';
 
 const shallowestLabel = 'Shallow';
 String shallowest(String depth, int radius) =>

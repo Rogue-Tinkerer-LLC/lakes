@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lakes/lake.dart';
 import 'package:lakes/map_view.dart';
+import 'package:lakes/strings.dart' as strings;
 
 import 'fixtures.dart';
 
@@ -109,20 +110,45 @@ void main() {
     });
   });
 
-  for (final (zoom, feet, px) in [
-    (3, 50, 80.0),
-    (1, 200, 80.0),
-    (-1, 1000, 100.0),
-    (-5, 10000, 62.5),
+  // A map at least 360 px wide allows the bar 120 px.
+  for (final (zoom, feet) in [
+    (3, 50),
+    (2, 100),
+    (1, 200),
+    (0, 500),
+    (-1, 1000),
+    (-2, 2000),
+    (-3, 2000),
+    (-4, 5280),
+    (-5, 10560),
   ]) {
     test('the scale bar is $feet ft at zoom $zoom', () {
-      final bar = scaleBar(
-        pueblo.floor,
-        MapView(center: boat, zoom: zoom),
-        120,
-      );
+      final view = MapView(center: boat, zoom: zoom);
+      final bar = scaleBar(pueblo.floor, view, 120);
       expect(bar.feet, feet);
-      expect(bar.px, closeTo(px, 1e-9));
+      expect(
+        bar.px / view.pxPerCell * pueblo.floor.cellFt,
+        closeTo(feet, 1e-6),
+      );
     });
   }
+
+  // Between two levels, as while the user pinches.
+  test('the scale bar goes from feet to whole miles', () {
+    double most(num zoom) =>
+        120 / MapView(center: boat, zoom: zoom).pxPerCell * pueblo.floor.cellFt;
+    final seen = <int>{};
+    for (var tenth = 30; tenth >= MapView.minZoom * 10; tenth--) {
+      final view = MapView(center: boat, zoom: tenth / 10);
+      final bar = scaleBar(pueblo.floor, view, 120);
+      expect(bar.feet, lessThanOrEqualTo(most(tenth / 10)));
+      seen.add(bar.feet);
+    }
+    expect(seen, [50, 100, 200, 500, 1000, 2000, 5280, 10560]);
+  });
+
+  test('a mile on the scale is one, and more are miles', () {
+    expect(strings.miles(1), '1 mile');
+    expect(strings.miles(2), '2 miles');
+  });
 }

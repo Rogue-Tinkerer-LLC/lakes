@@ -931,6 +931,57 @@ void main() {
     });
   });
 
+  for (final width in [320.0, 360.0, 412.0]) {
+    for (final scale in [1.0, 1.3]) {
+      testWidgets('the far scale is in miles at width $width and scale '
+          '$scale', (tester) async {
+        await show(tester, size: Size(width, 740), scale: scale);
+        await fixAt(tester);
+
+        Future<void> check(int zoom, String label, int feet) async {
+          final view = cellsOf(tester).view;
+          expect(view.zoom, zoom);
+          final bar = tester.getRect(find.byKey(const ValueKey('scale bar')));
+          expect(
+            bar.width / view.pxPerCell * lake.floor.cellFt,
+            closeTo(feet, 0.5),
+          );
+
+          final text = find.text(label);
+          final plate = tester.getRect(
+            find.ancestor(of: text, matching: find.byType(MapPlate)),
+          );
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.descendant(of: text, matching: find.byType(RichText)),
+          );
+          expect(paragraph.didExceedMaxLines, isFalse);
+          expect(
+            paragraph.getMinIntrinsicWidth(double.infinity),
+            lessThanOrEqualTo(paragraph.size.width + 0.5),
+          );
+          expect(plate.expandToInclude(tester.getRect(text)), plate);
+          expect(plate.expandToInclude(bar), plate);
+          final map = tester.getRect(cells);
+          expect(map.expandToInclude(plate), map);
+          expectRose(tester);
+          expect(
+            plate.bottom,
+            lessThan(tester.getRect(find.byType(MapLegend)).top),
+          );
+          expect(tester.takeException(), isNull);
+        }
+
+        // The cells of this lake are 16.4 ft, so it gets to a mile sooner
+        // than a survey of 5 ft cells.
+        await pinch(tester, 0.25);
+        await pinch(tester, 0.5);
+        await check(-2, '1 mile', 5280);
+        await pinch(tester, 0.5);
+        await check(-3, '2 miles', 10560);
+      });
+    }
+  }
+
   group('the map', () {
     testWidgets('has the depth, a legend, a scale bar, and the caution', (
       tester,

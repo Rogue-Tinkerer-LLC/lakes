@@ -103,15 +103,17 @@ double headingOnGrid(Lake lake, double lat, double lon, double magneticDeg) =>
 double metresToPx(double metres, FloorGrid floor, MapView view) =>
     metres * feetPerMetre / floor.cellFt * view.pxPerCell;
 
-/// The longest of 1, 2, or 5 times a power of ten that fits in [maxPx].
+/// The round lengths of the scale, in feet, with whole miles past 2,000. On the
+/// 5 ft cells of a survey, no zoom level has room for more than 2 miles.
+const _scaleFeet = [
+  ...[1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000],
+  ...[feetPerMile, 2 * feetPerMile],
+];
+
+/// The longest length of the scale that fits in [maxPx].
 ({int feet, double px}) scaleBar(FloorGrid floor, MapView view, double maxPx) {
   final pxPerFt = view.pxPerCell / floor.cellFt;
   final most = maxPx / pxPerFt;
-  var feet = 1;
-  for (final next in [
-    for (var ten = 1; ten <= most; ten *= 10) ...[ten, ten * 2, ten * 5],
-  ]) {
-    if (next <= most) feet = next;
-  }
+  final feet = _scaleFeet.lastWhere((feet) => feet <= most, orElse: () => 1);
   return (feet: feet, px: feet * pxPerFt);
 }

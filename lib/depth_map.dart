@@ -694,7 +694,9 @@ class _DepthMapState extends State<DepthMap>
                   child: Column(
                     children: [
                       Text(
-                        strings.feet(bar.feet),
+                        bar.feet < feetPerMile
+                            ? strings.feet(bar.feet)
+                            : strings.miles(bar.feet ~/ feetPerMile),
                         style: const TextStyle(fontSize: 13),
                       ),
                       Container(
