@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -1832,6 +1833,8 @@ void main() {
     ) async {
       registerLicenses();
       addTearDown(LicenseRegistry.reset);
+      // Or the next test would wait forever on the copy that this one cached.
+      addTearDown(rootBundle.clear);
       await show(tester);
       await openFromMenu(tester, 'Licenses');
 
@@ -1853,6 +1856,30 @@ void main() {
       }
       await tester.scrollUntilVisible(
         find.textContaining('Mozilla Public License Version 2.0'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+    });
+
+    testWidgets('has the license of the font', (tester) async {
+      registerLicenses();
+      addTearDown(LicenseRegistry.reset);
+      // Or the next test would wait forever on the copy that this one cached.
+      addTearDown(rootBundle.clear);
+      await show(tester);
+      await openFromMenu(tester, 'Licenses');
+
+      final font = find.widgetWithText(ListTile, 'Inter');
+      await tester.scrollUntilVisible(
+        font,
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(font);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('The Inter Project Authors'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.textContaining('SIL OPEN FONT LICENSE Version 1.1'),
         200,
         scrollable: find.byType(Scrollable).last,
       );

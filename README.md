@@ -73,5 +73,8 @@ Copyright 2026 Rogue Tinkerer, LLC
 
 Licensed under the [Mozilla Public License 2.0](LICENSE).
 
+The [Inter](https://github.com/rsms/inter) font keeps its own license, the
+[SIL Open Font License 1.1](assets/fonts/Inter-LICENSE.txt).
+
 This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the
 MPL was not distributed with this file, You can obtain one at <https://mozilla.org/MPL/2.0/>.
