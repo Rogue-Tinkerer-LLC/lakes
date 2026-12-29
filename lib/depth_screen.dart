@@ -512,6 +512,13 @@ class _DepthScreenState extends State<DepthScreen> {
     // An entered level in use shows in an emptied field, not the gauge's.
     final hinted = hasText ? gauge : saved ?? gauge;
     final labelWidth = _labelWidth(context, width - 32);
+    // Below its label the text is large, and needs all of the field's width.
+    final (style, padding) = labelWidth == null
+        ? (
+            _valueStyle.copyWith(letterSpacing: -0.5),
+            const EdgeInsets.fromLTRB(8, 16, 12, 8),
+          )
+        : (_valueStyle, null);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Column(
@@ -534,7 +541,7 @@ class _DepthScreenState extends State<DepthScreen> {
               child: TextField(
                 controller: _field,
                 focusNode: _fieldFocus,
-                style: _valueStyle,
+                style: style,
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
@@ -552,6 +559,7 @@ class _DepthScreenState extends State<DepthScreen> {
                 decoration: InputDecoration(
                   border: const OutlineInputBorder(),
                   isDense: true,
+                  contentPadding: padding,
                   hintText: hinted == null ? null : _feetText(hinted),
                   // Not suffixText, which hides itself and moves.
                   suffixIcon: Row(
@@ -559,7 +567,7 @@ class _DepthScreenState extends State<DepthScreen> {
                     children: [
                       Text(
                         strings.ft,
-                        style: _valueStyle.copyWith(
+                        style: style.copyWith(
                           color: Theme.of(context)
                               .inputDecorationTheme
                               .hintStyle
