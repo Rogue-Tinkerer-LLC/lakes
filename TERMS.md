@@ -80,7 +80,11 @@ In plain words, the App is free, and you use it at your own risk, even if we mad
 
 ## 7. The source code
 
-The App's code is open source under the Mozilla Public License, version 2.0. Anyone who shares the App or a changed version must make the source of our files, with any changes to them, available under that license. It has its own warranty disclaimer (section 6) and its own limit of liability (section 7). It does not cover the survey data, which section 9 describes. Nothing in these terms takes away a right that license gives you.
+The App is licensed to you under the Mozilla Public License, version 2.0. These terms add to that license. They do not take away any right it gives you. Where the two differ about the code, the license applies.
+
+In plain words, the App is free to use, and you may copy, change, and share its code under that license. Anyone who shares the App or a changed version must make the source of our files, with any changes to them, available under the same license.
+
+The license has its own warranty disclaimer (its section 6) and its own limit of liability (its section 7). It does not cover the survey data, which section 9 of these terms describes.
 
 These terms cover your use of the App as we publish it. If someone else publishes a changed version, that version is theirs and not ours.
 
