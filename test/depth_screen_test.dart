@@ -558,8 +558,8 @@ void main() {
 
     expect(
       readout(
-        'The survey does not cover this location, so there is no depth reading '
-        'available.',
+        'The app has no lake floor data for this location, so there is no depth '
+        'reading available.',
       ),
       findsOneWidget,
     );

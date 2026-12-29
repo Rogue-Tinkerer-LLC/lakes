@@ -74,9 +74,14 @@ const issuesLabel = 'Ask a question or report a problem';
 const noBrowser = 'No browser opened. The address is shown on the page.';
 
 // Agreeing to the terms before first use.
-const mustAgree = 'You must agree to these terms to use the app.';
+const mustAgree =
+    'You must agree to these terms to use the app. Please read sections 3 to 6. '
+    'They say how wrong the depth can be, what is up to you, and what we are not '
+    'liable for.';
 const mustAgreeAgain =
-    'The terms have changed. You must agree to the new ones to use the app.';
+    'The terms have changed. You must agree to the new ones to use the app. Please '
+    'read sections 3 to 6. They say how wrong the depth can be, what is up to '
+    'you, and what we are not liable for.';
 const agree = 'I agree';
 const pageNotLoaded = 'This page could not be loaded. Reinstall the app.';
 
@@ -91,11 +96,11 @@ String lostGps(String age) =>
 const locationOff =
     "Location is off. Turn it on in the phone's settings to see the depth.";
 const permissionDenied =
-    'This app needs your location to look up the depth. Allow it in the '
-    "phone's settings. Your position never leaves the phone.";
+    'To show the depth where you are, the app needs your location. Allow it in the '
+    "phone's settings. The app does not send it anywhere.";
 const approximateOnly =
-    'This app needs your precise location to look up the depth. Allow it in '
-    "the phone's settings.";
+    'To show the depth where you are, the app needs your precise location. Allow '
+    "it in the phone's settings.";
 String poorAccuracy(int feet) =>
     'GPS is too rough here to give a depth. The phone puts its error at '
     '$feet ft.';
@@ -103,8 +108,8 @@ const levelTooLow =
     'No depth: the level in use looks too low. Check the water level.';
 const enterLevel = 'Enter the water level.';
 const noReading =
-    'The survey does not cover this location, so there is no depth reading '
-    'available.';
+    'The app has no lake floor data for this location, so there is no depth '
+    'reading available.';
 const dryOrVeryShallow = 'Dry or very shallow';
 const underOneFoot = 'Under 1 ft';
 String feet(int feet) => '$feet ft';
@@ -116,8 +121,8 @@ String shallowest(String depth, int radius) =>
 const dry = 'Dry';
 const shallowestInfo =
     'The least depth the survey shows within the distance given. That distance '
-    'is how close the phone thinks its GPS position is, up to 98 ft. The boat '
-    'can be farther off than that.';
+    'is how close the phone thinks its GPS position is, up to 98 ft. It is also '
+    '98 ft when the phone does not say. The boat can be farther off than that.';
 String wideAccuracy(int accuracy, int radius) =>
     'GPS accuracy is poor: $accuracy ft. The boat could be outside the '
     '$radius ft searched for the shallowest spot.';
@@ -164,9 +169,9 @@ const helpAnchor =
 const helpGaugeTitle = 'Lake gauge';
 const helpGauge =
     'The app looks up the level when you open it or return to it. It asks the '
-    'U.S. Geological Survey, with the State of Colorado as backup. Tap the '
-    'anchor to see the level. It is the fainter text in the empty water level '
-    'field.';
+    'U.S. Geological Survey, with the State of Colorado as backup, and uses the '
+    'middle of several recent readings. Tap the anchor to see the level. When '
+    'the field is empty, the fainter text in it is the level in use.';
 const helpLookupTitle = 'If the lookup fails';
 const helpLookup =
     'The app uses the last gauge level for up to 7 days and shows its age. It '
@@ -175,8 +180,10 @@ const helpLookup =
 const helpTypeTitle = 'Your own level';
 const helpType =
     'A level you enter replaces the gauge level. It is used for 7 days, or until '
-    'you enter another. The X only clears the field so you can type. A typing '
-    'mistake or an old level makes every depth wrong.';
+    'you enter another. Enter the elevation of the lake surface in feet, as the '
+    'gauge pages give it. The X only clears the field so you can type. It does '
+    'not bring the gauge level back. A typing mistake or an old level makes '
+    'every depth wrong.';
 const helpNoLevelTitle = 'Enter the water level';
 const helpNoLevel =
     'This message means the app has no level, so it cannot show a depth or '
@@ -214,10 +221,10 @@ const helpMapMarks =
 const helpMapBoatTitle = 'The boat';
 const helpMapBoat =
     'The arrow shows where the phone points. Above 2 mph, it shows where the '
-    'boat is going. With no heading, the boat is a dot. Its speed is under it '
-    'while it moves over water. The circle around it is how close the phone '
-    'thinks its GPS position is. Without a good GPS position, the map shows no '
-    'boat. Do not steer by the map or the arrow.';
+    'boat is going, if GPS can tell. With no heading, the boat is a dot. Its '
+    'speed is under it while it moves over water. The circle around it is how '
+    'close the phone thinks its GPS position is. Without a good GPS position, '
+    'the map shows no boat. Do not steer by the map or the arrow.';
 const helpMapWrongTitle = 'How it can be wrong';
 const helpMapWrong =
     'The map uses the same survey and water level as the depth, so it is wrong '
@@ -235,7 +242,8 @@ const helpPosition =
     'lot.';
 const helpWrongLevelTitle = 'Whether the level is right';
 const helpWrongLevel =
-    'If you move fast where the app reads dry or under 2 ft, it says the level '
-    'looks too low and hides the depth and the map. It cannot tell when the '
-    'level is too high. That makes every depth read too deep.';
+    'If you go over 10 mph for 5 seconds where the app reads dry or under 2 ft, '
+    'it says the level looks too low and hides the depth and the map. It misses '
+    'some low levels. It cannot tell when the level is too high. That makes '
+    'every depth read too deep.';
 const helpSupportTitle = 'Questions and problems';

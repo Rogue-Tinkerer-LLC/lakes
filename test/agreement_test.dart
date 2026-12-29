@@ -98,7 +98,11 @@ void main() {
     expect(find.byType(DepthScreen), findsNothing);
     expect(find.byTooltip('Open navigation menu'), findsNothing);
     expect(
-      find.text('You must agree to these terms to use the app.'),
+      find.text(
+        'You must agree to these terms to use the app. Please read sections 3 '
+        'to 6. They say how wrong the depth can be, what is up to you, and '
+        'what we are not liable for.',
+      ),
       findsOneWidget,
     );
     expect(find.text('I agree').hitTestable(), findsOneWidget);
@@ -146,7 +150,8 @@ void main() {
     expect(
       find.text(
         'The terms have changed. You must agree to the new ones to use the '
-        'app.',
+        'app. Please read sections 3 to 6. They say how wrong the depth can '
+        'be, what is up to you, and what we are not liable for.',
       ),
       findsOneWidget,
     );
@@ -295,6 +300,17 @@ void main() {
 
     expect(find.byType(Placeholder), findsOneWidget);
     expect((await loadAgreement())!.version, termsVersion);
+  });
+
+  test('the sections that the notices name are the ones they mean', () {
+    final lines = File(termsAsset).readAsLinesSync();
+
+    expect(lines.where((line) => line.startsWith(RegExp('## [3-6]\\.'))), [
+      '## 3. How wrong the depth can be',
+      '## 4. Your responsibility as the operator',
+      '## 5. No warranty',
+      '## 6. Limit of liability',
+    ]);
   });
 
   test('the terms show the date that identifies them', () {

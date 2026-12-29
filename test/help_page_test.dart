@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lakes/depth_screen.dart';
 import 'package:lakes/heading.dart';
 import 'package:lakes/help_page.dart';
+import 'package:lakes/level.dart';
 import 'package:lakes/map_bands.dart';
 import 'package:lakes/strings.dart' as strings;
 import 'package:material_ui/material_ui.dart';
@@ -117,13 +118,28 @@ void main() {
       strings.shallowestInfo,
       contains('how close the phone thinks its GPS position is, up to 98 ft'),
     );
+    expect(
+      strings.shallowestInfo,
+      contains('It is also 98 ft when the phone does not say.'),
+    );
   });
 
   test('the boat text names the speed where the course takes over', () {
     expect(
       strings.helpMapBoat,
       contains(
-        'Above ${courseMinMph.round()} mph, it shows where the boat is going.',
+        'Above ${courseMinMph.round()} mph, it shows where the boat is going, '
+        'if GPS can tell.',
+      ),
+    );
+  });
+
+  test('the level text names the limits of the too low warning', () {
+    expect(
+      strings.helpWrongLevel,
+      contains(
+        'over ${afloatMph.round()} mph for ${afloatHold.inSeconds} seconds '
+        'where the app reads dry or under ${afloatMinDepthFt.round()} ft',
       ),
     );
   });
