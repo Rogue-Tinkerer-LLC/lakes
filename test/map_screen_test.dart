@@ -2082,6 +2082,38 @@ void main() {
       );
     });
 
+    test('keeps enough room for them at every width and scale', () {
+      final numbers = [
+        most,
+        // The widest numbers side by side, 140 and 144.
+        DepthBands.covering(
+          near: (from: 0, to: 50),
+          view: (from: 0, to: 144),
+          deepest: 144,
+        ),
+      ];
+      for (var width = 320.0; width <= 440; width++) {
+        for (final scale in [1.0, 1.1, 1.15, 1.2, 1.3, 1.4, 1.5]) {
+          for (final bands in numbers) {
+            final painter = legend(bands, scale);
+            final room = LegendPainter.heightFor(
+              width - 2 * LegendPainter.margin,
+              painter.style,
+              painter.textScaler,
+            );
+            final labels = painter.labelsIn(width - 2 * LegendPainter.margin);
+            for (final (text, rect) in labels) {
+              expect(
+                rect.bottom,
+                lessThanOrEqualTo(room + 0.01),
+                reason: '$text of ${bands.starts} at $width and $scale',
+              );
+            }
+          }
+        }
+      }
+    });
+
     for (final width in [320.0, 360.0, 402.0, 412.0, 440.0]) {
       for (final scale in [1.0, 1.3, 1.5, 2.0]) {
         testWidgets('has room for them at width $width and scale $scale', (

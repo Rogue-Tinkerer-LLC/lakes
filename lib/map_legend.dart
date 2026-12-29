@@ -83,13 +83,14 @@ class LegendPainter extends CustomPainter {
   final TextScaler textScaler;
 
   /// The most edges there can be, with the widest numbers: the shallow ones
-  /// never have three digits.
+  /// never have three digits, and the water is never 200 ft deep. The widest
+  /// digit is a 4.
   static final _widest = [
     0,
     hatchedFt,
     6,
     10,
-    ...List.filled(DepthBands.most - 2, 100),
+    ...List.filled(DepthBands.most - 2, 144),
   ];
 
   /// Room for any bands, so that the map above does not change size with them.
