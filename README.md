@@ -26,7 +26,7 @@ needs no signal once it has a level. A level is used for up to 7 days.
 
 ## Privacy
 
-There are no accounts, no ads, and no tracking, and your position never leaves your phone. The app's
+There are no accounts, no ads, and no tracking, and the app does not send your position anywhere. Its
 only use of the network is to look up the lake level. The full [privacy policy](PRIVACY.md)
 and [terms of service](TERMS.md) are in the app too.
 
