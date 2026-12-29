@@ -5,18 +5,16 @@ import 'dart:typed_data';
 import 'package:flutter/services.dart';
 import 'package:lakes/lake.dart';
 import 'package:lakes/level.dart';
+import 'package:lakes/theme.dart';
 
-/// The font on a phone, in place of the far wider one of the tests.
-Future<void> loadRoboto() async {
-  final fonts =
-      '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/'
-      'material_fonts';
-  final roboto = FontLoader('Roboto');
+/// The app's own font, in place of the far wider one of the tests.
+Future<void> loadInter() async {
+  final inter = FontLoader(fontFamily);
   for (final weight in ['Regular', 'Medium', 'Bold']) {
-    final bytes = File('$fonts/Roboto-$weight.ttf').readAsBytesSync();
-    roboto.addFont(Future.value(ByteData.sublistView(bytes)));
+    final bytes = File('assets/fonts/Inter-$weight.ttf').readAsBytesSync();
+    inter.addFont(Future.value(ByteData.sublistView(bytes)));
   }
-  await roboto.load();
+  await inter.load();
 }
 
 const north = 38.27;

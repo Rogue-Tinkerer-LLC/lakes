@@ -16,6 +16,7 @@ import 'main_layout.dart';
 import 'map_readout.dart';
 import 'menu_drawer.dart';
 import 'panel_button.dart';
+import 'selection_menu.dart';
 import 'strings.dart' as strings;
 
 // Provisional.
@@ -541,6 +542,7 @@ class _DepthScreenState extends State<DepthScreen> {
               child: TextField(
                 controller: _field,
                 focusNode: _fieldFocus,
+                contextMenuBuilder: fieldMenu,
                 style: style,
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,

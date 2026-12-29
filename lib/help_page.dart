@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'link_tile.dart';
+import 'selection_menu.dart';
 import 'strings.dart' as strings;
 
 class HelpPage extends StatelessWidget {
@@ -11,6 +12,7 @@ class HelpPage extends StatelessWidget {
     appBar: AppBar(title: const Text(strings.helpTitle)),
     body: SafeArea(
       child: SelectionArea(
+        contextMenuBuilder: pageMenu,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
           children: const [

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'link_tile.dart';
+import 'selection_menu.dart';
 import 'strings.dart' as strings;
 
 const termsAsset = 'assets/legal/terms.md';
@@ -55,6 +56,7 @@ class _LegalTextState extends State<LegalText> {
       final header = widget.header;
       final above = header == null ? 0 : 1;
       return SelectionArea(
+        contextMenuBuilder: pageMenu,
         child: ListView.builder(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           itemCount: above + blocks.length,

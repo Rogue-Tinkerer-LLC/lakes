@@ -28,7 +28,7 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 import 'fixtures.dart';
 
 void main() {
-  setUpAll(loadRoboto);
+  setUpAll(loadInter);
 
   // It gets 1 ft deeper every 10 columns, from dry ground west of column 100,
   // and has no readings east of column 280.
@@ -2060,7 +2060,7 @@ void main() {
     LegendPainter legend(DepthBands bands, double scale) => LegendPainter(
       bands: bands,
       ink: Colors.white,
-      style: const TextStyle(fontFamily: 'Roboto', fontSize: 13),
+      style: const TextStyle(fontFamily: fontFamily, fontSize: 13),
       textScaler: TextScaler.linear(scale),
     );
 

@@ -14,7 +14,7 @@ import 'fixtures.dart';
 
 void main() {
   // The usual test font is far wider than the one on a phone.
-  setUpAll(loadRoboto);
+  setUpAll(loadInter);
 
   // Floors of 4840 and 4861.5 ft.
   final lake = lakeOf([

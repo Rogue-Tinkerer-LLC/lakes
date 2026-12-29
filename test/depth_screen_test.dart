@@ -25,7 +25,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'fixtures.dart';
 
 void main() {
-  setUpAll(loadRoboto);
+  setUpAll(loadInter);
 
   // Floors of 4840, 4850, 4860, 4900 ft, then a hole.
   final lake = lakeOf([
@@ -77,7 +77,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await tester.pumpWidget(
       MaterialApp(
-        theme: theme,
+        theme: theme ?? darkTheme,
         home: DepthScreen(
           lake: lake,
           location: location.stream,

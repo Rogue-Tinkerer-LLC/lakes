@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app_version.dart';
 import 'lake.dart';
 import 'link_tile.dart';
+import 'selection_menu.dart';
 import 'strings.dart' as strings;
 
 class AboutPage extends StatefulWidget {
@@ -29,6 +30,7 @@ class _AboutPageState extends State<AboutPage> {
           appBar: AppBar(title: const Text(strings.aboutTitle)),
           body: SafeArea(
             child: SelectionArea(
+              contextMenuBuilder: pageMenu,
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
                 children: [

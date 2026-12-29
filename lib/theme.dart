@@ -1,6 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-final lightTheme = _theme(
+/// Bundled with the app. The theme gives it to all text, and what is painted
+/// takes its style from there.
+const fontFamily = 'Inter';
+
+ThemeData get lightTheme => _theme(
   const ColorScheme.light(
     primary: Colors.black,
     surface: Colors.white,
@@ -11,7 +15,7 @@ final lightTheme = _theme(
   hint: const Color(0xFF6E6E6E),
 );
 
-final darkTheme = _theme(
+ThemeData get darkTheme => _theme(
   const ColorScheme.dark(
     primary: Colors.white,
     surface: Colors.black,
@@ -30,6 +34,7 @@ const _nearBlack = Color(0xFF262626);
 /// The [hint] is a gray far enough in brightness from typed text to tell the
 /// two apart, and from the background to read.
 ThemeData _theme(ColorScheme colors, {required Color hint}) => ThemeData(
+  fontFamily: fontFamily,
   colorScheme: colors,
   inputDecorationTheme: InputDecorationThemeData(
     hintStyle: TextStyle(color: hint),
