@@ -851,6 +851,23 @@ void main() {
       expect(saved.feet, 4861);
     });
 
+    testWidgets("keep another lake's wait through a failure", (tester) async {
+      await start(tester);
+      // Fern is due at 12:15, and Moss at 13:00.
+      await answer(tester, {
+        'fern': fern,
+        'moss': gaugeError('UPSTREAM_UNAVAILABLE'),
+      });
+      now = noon.add(const Duration(minutes: 15));
+      await glance(tester);
+      expect(requests, hasLength(2));
+      await fail(tester);
+
+      now = noon.add(const Duration(minutes: 20));
+      await pick(tester, 'Moss Lake');
+      expect(requests, hasLength(2));
+    });
+
     group('with the app hidden', () {
       /// Hides the app before it has asked.
       Future<void> startHidden(WidgetTester tester) async {

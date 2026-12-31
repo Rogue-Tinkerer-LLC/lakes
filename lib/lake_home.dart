@@ -76,9 +76,12 @@ class _LakeHomeState extends State<LakeHome> {
   /// Whether the user has picked a map.
   bool _picked = false;
 
-  /// The server's last answer, by the lake's id, and when it came. Kept here
-  /// since it is about every lake. Null until it has been asked.
-  ({DateTime at, Map<String, GaugeAnswer> lakes})? _gauges;
+  /// The last level the server gave in this run, by the lake's id.
+  final _gaugeLevels = <String, SavedLevel>{};
+
+  /// How long the server need not be asked about a lake, and since when, by the
+  /// lake's id. A lake it has not been asked about has none.
+  final _gaugeWaits = <String, ({DateTime from, Duration wait})>{};
 
   /// The request that is under way, for whichever lakes open meanwhile.
   Future<void>? _asking;
@@ -137,28 +140,34 @@ class _LakeHomeState extends State<LakeHome> {
   /// The last level the server gave for a lake, once it has been asked if that
   /// is due.
   Future<SavedLevel?> _gaugeLevel(String id) async {
-    if (_gaugeIsDue(id)) _asking ??= _askGauges();
+    if (_gaugeIsDue(id, widget.now())) _asking ??= _askGauges();
     await _asking;
-    return _gauges?.lakes[id]?.level;
+    return _gaugeLevels[id];
   }
 
-  bool _gaugeIsDue(String id) {
-    final last = _gauges;
-    if (last == null) return true;
-    final wait = last.lakes[id]?.wait ?? gaugeInterval;
+  bool _gaugeIsDue(String id, DateTime now) => switch (_gaugeWaits[id]) {
+    null => true,
     // Either way, since the clock can be set back.
-    return widget.now().difference(last.at).abs() >= wait;
-  }
+    (:final from, :final wait) => now.difference(from).abs() >= wait,
+  };
 
   Future<void> _askGauges() async {
     // The state has no widget once the app has closed.
     final home = widget;
     if (await inView(closed: _closed.future)) {
-      final lakes = await home.fetchGaugeLevels(home.lakes);
-      _gauges = (at: home.now(), lakes: lakes);
-      // All of them, for when there is no signal at the next lake.
-      for (final MapEntry(key: id, value: (:level, wait: _)) in lakes.entries) {
-        if (level != null) unawaited(saveGaugeLevel(id, level));
+      final answers = await home.fetchGaugeLevels(home.lakes);
+      final now = home.now();
+      for (final LakeInfo(:id) in home.lakes) {
+        final wait = answers[id]?.wait;
+        // A failure takes back no wait that the server gave before.
+        if (wait != null || _gaugeIsDue(id, now)) {
+          _gaugeWaits[id] = (from: now, wait: wait ?? gaugeInterval);
+        }
+        // Every lake's, for when there is no signal at the next one.
+        if (answers[id]?.level case final level?) {
+          _gaugeLevels[id] = level;
+          unawaited(saveGaugeLevel(id, level));
+        }
       }
     }
     _asking = null;
