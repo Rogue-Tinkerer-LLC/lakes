@@ -86,13 +86,15 @@ Stream<LocationUpdate> locationUpdates({String fakeFix = _fakeFix}) async* {
   }
 }
 
+bool get _hidden => switch (WidgetsBinding.instance.lifecycleState) {
+  AppLifecycleState.hidden || AppLifecycleState.paused => true,
+  _ => false,
+};
+
 /// True at once with the app on screen, or else as soon as it is back. False if
 /// [closed] ends before that.
 Future<bool> inView({Future<void>? closed}) async {
-  final state = WidgetsBinding.instance.lifecycleState;
-  if (state != AppLifecycleState.hidden && state != AppLifecycleState.paused) {
-    return true;
-  }
+  if (!_hidden) return true;
   final shown = Completer<bool>();
   final lifecycle = AppLifecycleListener(onShow: () => shown.complete(true));
   final back = await Future.any([
@@ -147,13 +149,18 @@ Stream<Fix> _whilePrecise(Stream<Fix> fixes) {
     );
     // A timer, since an approximate stream can go minutes without a fix.
     final check = Timer.periodic(_retry, (_) async {
+      if (_hidden) return;
       final ask = !sharp;
       sharp = false;
-      if (ask &&
-          await Geolocator.getLocationAccuracy() ==
-              LocationAccuracyStatus.reduced) {
-        subscription.cancel();
-        checked.close();
+      try {
+        if (ask &&
+            await Geolocator.getLocationAccuracy() ==
+                LocationAccuracyStatus.reduced) {
+          subscription.cancel();
+          checked.close();
+        }
+      } on Exception catch (e) {
+        debugPrint('Accuracy unknown until the next look: $e');
       }
     });
     checked.onCancel = () {

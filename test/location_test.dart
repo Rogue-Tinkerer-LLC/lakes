@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_rotation_sensor/flutter_rotation_sensor.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
@@ -15,6 +16,7 @@ class FakeGeolocator extends GeolocatorPlatform {
   LocationAccuracyStatus accuracy = LocationAccuracyStatus.precise;
   int accuracyChecks = 0;
   Exception? permissionError;
+  Exception? accuracyError;
   final _positions = StreamController<Position>.broadcast();
 
   void send({required double accuracy}) => _positions.add(
@@ -40,6 +42,7 @@ class FakeGeolocator extends GeolocatorPlatform {
   @override
   Future<LocationAccuracyStatus> getLocationAccuracy() async {
     accuracyChecks++;
+    if (accuracyError case final error?) throw error;
     return accuracy;
   }
 
@@ -362,6 +365,57 @@ void main() {
       // Only the look before the stream is opened.
       expect(geolocator.accuracyChecks, 1);
       await stop(tester, subscription);
+    });
+
+    testWidgets('does not ask about accuracy while hidden', (tester) async {
+      final subscription = locationUpdates().listen((_) {});
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      expect(geolocator.accuracyChecks, 2);
+
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pump(const Duration(minutes: 1));
+      expect(geolocator.accuracyChecks, 2);
+
+      for (final state in [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pump(const Duration(seconds: 2));
+      expect(geolocator.accuracyChecks, 3);
+      await stop(tester, subscription);
+    });
+
+    testWidgets('asks about accuracy again after the check throws', (
+      tester,
+    ) async {
+      final updates = <LocationUpdate>[];
+      final subscription = locationUpdates().listen(updates.add);
+      await tester.pump();
+      geolocator.accuracyError = PlatformException(code: 'boom');
+      await tester.pump(const Duration(seconds: 2));
+      expect(geolocator.accuracyChecks, 2);
+      expect(tester.takeException(), isNull);
+
+      geolocator
+        ..accuracyError = null
+        ..accuracy = LocationAccuracyStatus.reduced;
+      await tester.pump(const Duration(seconds: 2));
+      // Ending a stream waits on a future the fake clock never runs.
+      await tester.runAsync(() async {});
+      await tester.pump(const Duration(seconds: 2));
+      expect(updates.last, noFix(NoFixReason.approximateOnly));
+      unawaited(subscription.cancel());
+      await tester.pump(const Duration(seconds: 2));
     });
   });
 
