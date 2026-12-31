@@ -1418,6 +1418,7 @@ describe('the endpoint', () => {
 	beforeEach(() => {
 		usgs = gives(usgsBody, () => feed([], 4862.13));
 		state = gives(stateBody, () => feed([], 8366.02));
+		usace = gives(usaceBody, () => feed([], 6076.61));
 	});
 
 	/** Matches an answer for every bundled lake, with these for the ones given. */
@@ -1499,7 +1500,7 @@ describe('the endpoint', () => {
 	test('lets nobody keep a level past its use_until', async () => {
 		await request();
 		vi.setSystemTime((noon + 7 * day - 10 * minute) * 1000);
-		usgs = state = down;
+		usgs = state = usace = down;
 
 		const response = await request();
 		expect(await response.json()).toMatchObject({
@@ -1620,7 +1621,7 @@ describe('the endpoint', () => {
 	test('sends and remembers a critical notice when the caller hangs up', async () => {
 		await request();
 		clock(noon + 2 * day);
-		usgs = state = down;
+		usgs = state = usace = down;
 		const ctx = createExecutionContext();
 		const waitUntil = vi.spyOn(ctx, 'waitUntil');
 		const extra = { NTFY_URL: 'https://ntfy.example', NTFY_TOPIC: 'made-up-topic' };
@@ -1667,7 +1668,7 @@ describe('the endpoint', () => {
 		test('sends the notices', async () => {
 			await tick();
 			clock(noon + 2 * day);
-			usgs = state = down;
+			usgs = state = usace = down;
 			await tick({ NTFY_URL: 'https://ntfy.example', NTFY_TOPIC: 'made-up-topic' });
 
 			expect(sent.filter(({ body }) => body.priority === 5)).toHaveLength(lakes.length);
