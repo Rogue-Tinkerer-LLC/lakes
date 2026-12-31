@@ -809,6 +809,37 @@ void main() {
       expect((await loadGaugeLevel('fern'))?.feet, 4861);
     });
 
+    for (final (name, closed) in [
+      ('late', false),
+      ('after the app closes', true),
+    ]) {
+      testWidgets('keeps a newer answer over one that comes $name', (
+        tester,
+      ) async {
+        await show(tester);
+        await pick(tester, 'Moss Lake');
+        now = noon.add(gaugeInterval);
+        await pick(tester, 'Fern Lake');
+        expect(asked(), ['fern', 'moss', 'fern']);
+
+        lookups.last.$2.complete(level(4862, LevelSource.usgs));
+        await settle(tester);
+        if (closed) await tester.pumpWidget(const SizedBox());
+        // The first screen of the lake has closed, and never saw that one.
+        lookups.first.$2.complete(
+          SavedLevel(
+            4861,
+            LevelSource.state,
+            noon.subtract(const Duration(hours: 1)),
+          ),
+        );
+        await settle(tester);
+
+        expect((await loadGaugeLevel('fern'))?.feet, 4862);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
     for (final feet in [4861.0, null]) {
       testWidgets('leaves the open lake alone when the old one gets '
           '${feet ?? 'nothing'}', (tester) async {

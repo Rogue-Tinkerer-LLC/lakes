@@ -79,6 +79,9 @@ class _LakeHomeState extends State<LakeHome> {
   /// since the limit on asking outlasts a lake's screen.
   final _gaugeAsks = <String, GaugeAsk>{};
 
+  /// The last level saved from each lake's gauge in this run, by the lake's id.
+  final _gaugeLevels = <String, SavedLevel>{};
+
   /// Ends when the open lake makes way for another, or for good.
   var _closed = Completer<void>();
 
@@ -231,7 +234,17 @@ class _LakeHomeState extends State<LakeHome> {
         _gaugeAsks[lake.id] = (at: widget.now(), answer: answer);
         return answer;
       },
-      onGaugeLevelChanged: (level) => saveGaugeLevel(lake.id, level),
+      onGaugeLevelChanged: (level) {
+        // A closed screen does not know what a later one of its lake got.
+        final saved = _gaugeLevels[lake.id];
+        if (saved != null &&
+            saved.isFresh(widget.now(), lake.maxLevelAge) &&
+            saved.setAt.isAfter(level.setAt)) {
+          return;
+        }
+        _gaugeLevels[lake.id] = level;
+        unawaited(saveGaugeLevel(lake.id, level));
+      },
       keepScreenOn: widget.keepScreenOn,
       now: widget.now,
     );
