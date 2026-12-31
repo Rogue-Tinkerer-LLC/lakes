@@ -23,10 +23,18 @@ const dlat = 0.000045;
 const dlon = 0.000057;
 const cellFt = 5 * feetPerMetre;
 
-String lakeJson({int rows = 1, int cols = 1, int format = 3}) => jsonEncode({
+String lakeJson({
+  int rows = 1,
+  int cols = 1,
+  int format = 3,
+  int maxLevelAgeHours = 168,
+}) => jsonEncode({
   'format': format,
+  'id': 'test-lake',
+  'name': 'Test Lake',
   'source': {
     'publisher': 'Bureau of Reclamation',
+    'title': 'Test Lake Survey',
     'survey_year': 2023,
     'license': 'CC0-1.0',
     'url': 'https://example.com/survey',
@@ -49,6 +57,15 @@ String lakeJson({int rows = 1, int cols = 1, int format = 3}) => jsonEncode({
     },
   },
   'level_ft': {'min': 4751.7, 'max': 4898.7},
+  'level_max_age_hours': maxLevelAgeHours,
+  'gauge': {
+    'min_readings': 192,
+    'max_jump_ft': 3.0,
+    'sources': [
+      {'kind': 'usgs', 'station': 'USGS-07099350', 'parameter': '62614'},
+      {'kind': 'state', 'station': 'PUERESCO'},
+    ],
+  },
   'magnetic_declination_deg': 7.24,
 });
 
@@ -79,10 +96,24 @@ List<int> gzipGrid(List<List<int?>> rows) {
 
 /// A lake whose grid holds these raw values, tenths of a foot above 4700, where
 /// null is no data.
-Lake lakeOf(List<List<int?>> rows) => Lake.decode(
-  lakeJson(rows: rows.length, cols: rows.first.length),
+Lake lakeOf(List<List<int?>> rows, {int maxLevelAgeHours = 168}) => Lake.decode(
+  lakeJson(
+    rows: rows.length,
+    cols: rows.first.length,
+    maxLevelAgeHours: maxLevelAgeHours,
+  ),
   gzipGrid(rows),
 );
+
+/// A lake the app ships with.
+Lake bundledLake(String id) {
+  final folder = 'assets/lakes/$id';
+  final json = File('$folder/lake.json').readAsStringSync();
+  return Lake.decode(
+    json,
+    File('$folder/${Lake.gridFile(json)}').readAsBytesSync(),
+  );
+}
 
 /// Latitude of a (possibly fractional) row, and longitude of a column.
 double latOf(num row) => north - row * dlat;

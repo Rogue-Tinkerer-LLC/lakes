@@ -20,6 +20,85 @@ void main() {
       expect(lake.maxLevelFt, 4898.7);
     });
 
+    test('reads what the lake and its survey are called', () {
+      final lake = lakeOf([
+        [0],
+      ]);
+
+      expect(lake.id, 'test-lake');
+      expect(lake.name, 'Test Lake');
+      expect(lake.surveyTitle, 'Test Lake Survey');
+      expect(lake.sourceUrl, 'https://example.com/survey');
+    });
+
+    test('reads how long a level lasts', () {
+      const floor = [
+        [0],
+      ];
+
+      expect(lakeOf(floor).maxLevelAge, const Duration(days: 7));
+      expect(
+        lakeOf(floor, maxLevelAgeHours: 24).maxLevelAge,
+        const Duration(hours: 24),
+      );
+    });
+
+    /// `lake.json` after [change].
+    String changed(void Function(Map<String, Object?> lake) change) {
+      final lake = jsonDecode(lakeJson()) as Map<String, Object?>;
+      change(lake);
+      return jsonEncode(lake);
+    }
+
+    // Another lake's rules in their place would give wrong depths.
+    for (final (parent, key) in [
+      (null, 'id'),
+      (null, 'name'),
+      (null, 'level_max_age_hours'),
+      (null, 'gauge'),
+      ('source', 'title'),
+      ('gauge', 'sources'),
+      ('gauge', 'min_readings'),
+      ('gauge', 'max_jump_ft'),
+    ]) {
+      test('fails without ${parent == null ? '' : '$parent.'}$key', () {
+        final json = changed((lake) {
+          final fields = parent == null
+              ? lake
+              : lake[parent] as Map<String, Object?>;
+          expect(fields.remove(key), isNotNull);
+        });
+
+        expect(
+          () => Lake.decode(
+            json,
+            gzipGrid([
+              [0],
+            ]),
+          ),
+          throwsA(isA<TypeError>()),
+        );
+      });
+    }
+
+    test('rejects a kind of gauge it does not know', () {
+      final json = changed((lake) {
+        (lake['gauge'] as Map<String, Object?>)['sources'] = [
+          {'kind': 'sonar', 'station': 'X'},
+        ];
+      });
+
+      expect(
+        () => Lake.decode(
+          json,
+          gzipGrid([
+            [0],
+          ]),
+        ),
+        throwsFormatException,
+      );
+    });
+
     test('reads how far east magnetic north is', () {
       final lake = lakeOf([
         [0],
@@ -187,19 +266,44 @@ void main() {
     });
   });
 
+  group('the bundled lakes ask', () {
+    List<String> sources(Lake lake) => [
+      for (final source in lake.gaugeSources)
+        switch (source) {
+          UsgsGauge(:final station, :final parameter) =>
+            'usgs $station $parameter',
+          StateGauge(:final station) => 'state $station',
+        },
+    ];
+
+    for (final (id, name, asked, minReadings, maxJumpFt) in [
+      (
+        'pueblo',
+        'Pueblo Reservoir',
+        ['usgs USGS-07099350 62614', 'state PUERESCO'],
+        192,
+        3.0,
+      ),
+      ('shadow-mountain', 'Shadow Mountain Lake', ['state SHARESCO'], 192, 2.5),
+    ]) {
+      test('$asked for $id', () {
+        final lake = bundledLake(id);
+
+        expect(lake.id, id);
+        expect(lake.name, name);
+        expect(sources(lake), asked);
+        expect(lake.minReadings, minReadings);
+        expect(lake.maxJumpFt, maxJumpFt);
+        expect(lake.maxLevelAge, const Duration(days: 7));
+      });
+    }
+  });
+
   for (final id in ['pueblo', 'shadow-mountain']) {
     group('the bundled $id', () {
-      final folder = 'assets/lakes/$id';
-      late String json;
       late Lake lake;
 
-      setUpAll(() {
-        json = File('$folder/lake.json').readAsStringSync();
-        lake = Lake.decode(
-          json,
-          File('$folder/${Lake.gridFile(json)}').readAsBytesSync(),
-        );
-      });
+      setUpAll(() => lake = bundledLake(id));
 
       test('grid matches the converter at every check point', () {
         final vectors = jsonDecode(
@@ -220,32 +324,6 @@ void main() {
             floor,
             expected == null ? isNull : closeTo(expected, 0.01),
             reason: '$vector',
-          );
-        }
-      });
-
-      test('lake.json says how to look up the level', () {
-        final header = jsonDecode(json) as Map<String, Object?>;
-        final gauge = header['gauge'] as Map<String, Object?>;
-        final sources = gauge['sources'] as List<Object?>;
-
-        expect(header['id'], id);
-        expect(header['name'], isA<String>());
-        expect(header['level_max_age_hours'], isA<int>());
-        expect(gauge['min_readings'], isA<int>());
-        expect(gauge['max_jump_ft'], isA<double>());
-        expect(sources, isNotEmpty);
-        for (final source in sources) {
-          expect(
-            source,
-            anyOf(
-              {
-                'kind': 'usgs',
-                'station': isA<String>(),
-                'parameter': isA<String>(),
-              },
-              {'kind': 'state', 'station': isA<String>()},
-            ),
           );
         }
       });

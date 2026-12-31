@@ -8,12 +8,19 @@ import 'level.dart';
 /// Everything known about one lake, from its bundled `lake.json` and grid.
 class Lake {
   const Lake({
+    required this.id,
+    required this.name,
     required this.publisher,
+    required this.surveyTitle,
     required this.surveyYear,
     required this.license,
     required this.sourceUrl,
     required this.minLevelFt,
     required this.maxLevelFt,
+    required this.maxLevelAge,
+    required this.gaugeSources,
+    required this.minReadings,
+    required this.maxJumpFt,
     required this.declinationDeg,
     required this.floor,
   });
@@ -28,13 +35,24 @@ class Lake {
     }
     final source = lake['source'] as Map<String, Object?>;
     final level = lake['level_ft'] as Map<String, Object?>;
+    final gauge = lake['gauge'] as Map<String, Object?>;
     return Lake(
+      id: lake['id'] as String,
+      name: lake['name'] as String,
       publisher: source['publisher'] as String,
+      surveyTitle: source['title'] as String,
       surveyYear: source['survey_year'] as int,
       license: source['license'] as String,
       sourceUrl: source['url'] as String,
       minLevelFt: (level['min'] as num).toDouble(),
       maxLevelFt: (level['max'] as num).toDouble(),
+      maxLevelAge: Duration(hours: lake['level_max_age_hours'] as int),
+      gaugeSources: [
+        for (final source in gauge['sources'] as List<Object?>)
+          GaugeSource.decode(source as Map<String, Object?>),
+      ],
+      minReadings: gauge['min_readings'] as int,
+      maxJumpFt: (gauge['max_jump_ft'] as num).toDouble(),
       declinationDeg: (lake['magnetic_declination_deg'] as num).toDouble(),
       floor: FloorGrid.decode(
         lake['grid'] as Map<String, Object?>,
@@ -49,8 +67,16 @@ class Lake {
     return (lake['grid'] as Map<String, Object?>)['file'] as String;
   }
 
+  /// The name of the lake's folder. Saved levels are filed under it, so it
+  /// cannot change.
+  final String id;
+  final String name;
+
   final String publisher;
+  final String surveyTitle;
   final int surveyYear;
+
+  /// The publisher's license, or that none is stated.
   final String license;
 
   /// The publisher's page for the survey.
@@ -58,9 +84,51 @@ class Lake {
   final double minLevelFt;
   final double maxLevelFt;
 
+  /// How long a level is good for, however it was set.
+  final Duration maxLevelAge;
+
+  /// Where to look up the level, first choice first.
+  final List<GaugeSource> gaugeSources;
+
+  /// The fewest readings in the lookup's history to take a level from. Two
+  /// days' worth, so that a day of fault is not most of them in a gappy feed.
+  final int minReadings;
+
+  /// The most the lake moves in the lookup's history.
+  final double maxJumpFt;
+
   /// How far magnetic north is east of true north.
   final double declinationDeg;
   final FloorGrid floor;
+}
+
+/// One service's record of a lake's level.
+sealed class GaugeSource {
+  const GaugeSource(this.station);
+
+  factory GaugeSource.decode(Map<String, Object?> source) {
+    final station = source['station'] as String;
+    return switch (source['kind']) {
+      'usgs' => UsgsGauge(station, source['parameter'] as String),
+      'state' => StateGauge(station),
+      final kind => throw FormatException('Unknown kind of gauge: $kind'),
+    };
+  }
+
+  final String station;
+}
+
+/// From the U.S. Geological Survey.
+class UsgsGauge extends GaugeSource {
+  const UsgsGauge(super.station, this.parameter);
+
+  /// The code for the lake's elevation in the survey's own datum.
+  final String parameter;
+}
+
+/// From the State of Colorado.
+class StateGauge extends GaugeSource {
+  const StateGauge(super.station);
 }
 
 /// Rows south and columns east of a grid's northwest corner.
