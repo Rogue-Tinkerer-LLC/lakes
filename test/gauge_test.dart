@@ -347,7 +347,8 @@ void main() {
     final result = fetch(() => Completer<http.Response>().future)
         .whenComplete(() => done = true);
 
-    await tester.pump(gaugeTimeout - const Duration(milliseconds: 1));
+    // Not gaugeTimeout, which would then agree with itself.
+    await tester.pump(const Duration(seconds: 20, milliseconds: -1));
     expect(done, isFalse);
     await tester.pump(const Duration(milliseconds: 1));
     expect(done, isTrue);
