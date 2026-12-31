@@ -79,7 +79,7 @@ export async function levels(env: Env, lakes: Lake[]) {
 		const broken = !row || failed.has(lake.id) || row.next_at <= start;
 		return { id: lake.id, ...describe(lake, row, broken, now) };
 	});
-	const next = Math.min(...answers.map(({ next }) => next));
+	const keepUntil = Math.min(...answers.map(({ keepUntil }) => keepUntil));
 	return {
 		body: {
 			now: iso(now),
@@ -87,7 +87,7 @@ export async function levels(env: Env, lakes: Lake[]) {
 		},
 		maxAge: answers.some(({ level }) => level.error === 'INTERNAL_ERROR')
 			? null
-			: Math.max(minute, next - now),
+			: Math.max(minute, keepUntil - now),
 	};
 }
 
@@ -236,7 +236,7 @@ function describe(
 	row: Row | undefined,
 	broken: boolean,
 	now: number,
-): { level: LakeLevel; next: number } {
+): { level: LakeLevel; keepUntil: number } {
 	const unsettled = row?.settled_at === null;
 	const underWay = !broken && unsettled && now < row.tried_at + minute;
 	const trusted = row && usable(lake, row, now);
@@ -248,7 +248,7 @@ function describe(
 		next = Math.max(next, now + minute);
 	}
 	return {
-		next,
+		keepUntil: trusted ? Math.min(next, useUntil(lake, row)) : next,
 		level: {
 			...(trusted && {
 				level_ft: row.level_ft!,

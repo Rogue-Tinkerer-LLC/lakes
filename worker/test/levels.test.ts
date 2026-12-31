@@ -825,6 +825,18 @@ describe('the endpoint', () => {
 		expect(headers.get('Cache-Control')).toBe(`public, max-age=${maxAge}`);
 	});
 
+	test('lets nobody keep a level past its use_until', async () => {
+		await request();
+		vi.setSystemTime((noon + 7 * day - 10 * minute) * 1000);
+		usgs = state = down;
+
+		const response = await request();
+		expect(await response.json()).toMatchObject({
+			lakes: { pueblo: { use_until: '2027-06-08T12:00:00Z' } },
+		});
+		expect(response.headers.get('Cache-Control')).toBe('public, max-age=600');
+	});
+
 	test('never shows a key', async () => {
 		usgs = down;
 		const keys = { USGS_API_KEY: 'usgs-secret', DWR_API_KEY: 'dwr-secret' };
