@@ -10,6 +10,7 @@ import 'package:lakes/level.dart';
 import 'package:lakes/level_store.dart';
 import 'package:lakes/main.dart' as app;
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
@@ -73,10 +74,13 @@ void main() {
     }) async {
       final now = DateTime.now();
       if (entered != null) {
-        await saveLevel(SavedLevel(entered, LevelSource.typed, now));
+        await saveLevel('pueblo', SavedLevel(entered, LevelSource.typed, now));
       }
       if (gauge != null) {
-        await saveGaugeLevel(SavedLevel(gauge, LevelSource.usgs, now));
+        await saveGaugeLevel(
+          'pueblo',
+          SavedLevel(gauge, LevelSource.usgs, now),
+        );
       }
       addTearDown(LicenseRegistry.reset);
       final messenger = tester.binding.defaultBinaryMessenger;
@@ -105,6 +109,34 @@ void main() {
       return screen;
     }
 
+    testWidgets('from an earlier version of the app is used', (tester) async {
+      final at = DateTime.now().toUtc().toIso8601String();
+      final preferences = SharedPreferencesAsync();
+      await preferences.setString(
+        'level',
+        '{"feet":4861.7,"source":"typed","set_at":"$at"}',
+      );
+      await preferences.setString(
+        'gauge_level',
+        '{"feet":4860.2,"source":"usgs","set_at":"$at"}',
+      );
+      final screen = await launch(tester);
+
+      expect(screen.savedLevel?.feet, 4861.7);
+      expect(screen.savedGaugeLevel?.feet, 4860.2);
+    });
+
+    testWidgets('that changes is stored for the lake shown', (tester) async {
+      final screen = await launch(tester);
+      final now = DateTime.now();
+      screen.onLevelChanged(SavedLevel(4870, LevelSource.typed, now));
+      screen.onGaugeLevelChanged(SavedLevel(4871, LevelSource.usgs, now));
+      await tester.pump();
+
+      expect((await loadLevel(screen.lake.id))?.feet, 4870);
+      expect((await loadGaugeLevel(screen.lake.id))?.feet, 4871);
+    });
+
     testWidgets('entered outside the lake gives way to the gauge', (
       tester,
     ) async {
@@ -132,13 +164,13 @@ void main() {
     ) async {
       await launch(tester, entered: 9999);
 
-      expect(await loadLevel(), isNull);
+      expect(await loadLevel('pueblo'), isNull);
     });
 
     testWidgets('entered inside the lake stays in storage', (tester) async {
       await launch(tester, entered: 4860);
 
-      expect((await loadLevel())?.feet, 4860);
+      expect((await loadLevel('pueblo'))?.feet, 4860);
     });
 
     testWidgets('from the gauge outside the lake is left in storage', (
@@ -147,7 +179,7 @@ void main() {
       final screen = await launch(tester, gauge: 9999);
 
       expect(screen.savedGaugeLevel, isNull);
-      expect((await loadGaugeLevel())?.feet, 9999);
+      expect((await loadGaugeLevel('pueblo'))?.feet, 9999);
     });
 
     testWidgets('at either end of the range is kept', (tester) async {

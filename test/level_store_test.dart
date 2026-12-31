@@ -14,12 +14,12 @@ void main() {
   });
 
   test('has no level at first', () async {
-    expect(await loadLevel(), isNull);
+    expect(await loadLevel('pueblo'), isNull);
   });
 
   test('keeps a level with its source and time', () async {
-    await saveLevel(SavedLevel(4861.7, LevelSource.typed, noon));
-    final loaded = (await loadLevel())!;
+    await saveLevel('pueblo', SavedLevel(4861.7, LevelSource.typed, noon));
+    final loaded = (await loadLevel('pueblo'))!;
 
     expect(loaded.feet, 4861.7);
     expect(loaded.source, LevelSource.typed);
@@ -27,42 +27,101 @@ void main() {
   });
 
   test('forgets a cleared level', () async {
-    await saveLevel(SavedLevel(4861.7, LevelSource.typed, noon));
-    await saveLevel(null);
+    await saveLevel('pueblo', SavedLevel(4861.7, LevelSource.typed, noon));
+    await saveLevel('pueblo', null);
 
-    expect(await loadLevel(), isNull);
+    expect(await loadLevel('pueblo'), isNull);
   });
 
   test('keeps a gauge level apart from the one the user set', () async {
-    await saveGaugeLevel(SavedLevel(4861.7, LevelSource.usgs, noon));
-    expect(await loadLevel(), isNull);
+    await saveGaugeLevel('pueblo', SavedLevel(4861.7, LevelSource.usgs, noon));
+    expect(await loadLevel('pueblo'), isNull);
 
-    await saveLevel(SavedLevel(4850, LevelSource.typed, noon));
-    final loaded = (await loadGaugeLevel())!;
+    await saveLevel('pueblo', SavedLevel(4850, LevelSource.typed, noon));
+    final loaded = (await loadGaugeLevel('pueblo'))!;
 
     expect(loaded.feet, 4861.7);
     expect(loaded.source, LevelSource.usgs);
     expect(loaded.setAt, noon);
 
-    await saveLevel(null);
-    expect(await loadGaugeLevel(), isNotNull);
+    await saveLevel('pueblo', null);
+    expect(await loadGaugeLevel('pueblo'), isNotNull);
   });
 
   test('keeps which source gave the gauge level', () async {
     for (final source in [LevelSource.usgs, LevelSource.state]) {
-      await saveGaugeLevel(SavedLevel(4861.7, source, noon));
-      expect((await loadGaugeLevel())!.source, source);
+      await saveGaugeLevel('pueblo', SavedLevel(4861.7, source, noon));
+      expect((await loadGaugeLevel('pueblo'))!.source, source);
     }
   });
 
   test('replaces an older gauge level', () async {
-    expect(await loadGaugeLevel(), isNull);
-    await saveGaugeLevel(SavedLevel(4861.7, LevelSource.usgs, noon));
+    expect(await loadGaugeLevel('pueblo'), isNull);
+    await saveGaugeLevel('pueblo', SavedLevel(4861.7, LevelSource.usgs, noon));
     final later = noon.add(const Duration(days: 1));
-    await saveGaugeLevel(SavedLevel(4862.1, LevelSource.usgs, later));
+    await saveGaugeLevel('pueblo', SavedLevel(4862.1, LevelSource.usgs, later));
 
-    expect((await loadGaugeLevel())!.feet, 4862.1);
-    expect((await loadGaugeLevel())!.setAt, later);
+    expect((await loadGaugeLevel('pueblo'))!.feet, 4862.1);
+    expect((await loadGaugeLevel('pueblo'))!.setAt, later);
+  });
+
+  group('a level from before there were other lakes', () {
+    const typed =
+        '{"feet":4861.7,"source":"typed","set_at":"2027-06-01T12:00:00.000Z"}';
+    const gauge =
+        '{"feet":4860.2,"source":"usgs","set_at":"2027-06-01T12:00:00.000Z"}';
+
+    setUp(() async {
+      await SharedPreferencesAsync().setString('level', typed);
+      await SharedPreferencesAsync().setString('gauge_level', gauge);
+    });
+
+    test("is Pueblo's", () async {
+      expect((await loadLevel('pueblo'))!.toJson(), typed);
+      expect((await loadGaugeLevel('pueblo'))!.toJson(), gauge);
+    });
+
+    test("is not another lake's", () async {
+      expect(await loadLevel('shadow-mountain'), isNull);
+      expect(await loadGaugeLevel('shadow-mountain'), isNull);
+    });
+
+    test('stays removed', () async {
+      await saveLevel('pueblo', null);
+
+      expect(await loadLevel('pueblo'), isNull);
+      expect(await loadGaugeLevel('pueblo'), isNotNull);
+    });
+
+    test('gives way to a new one', () async {
+      await saveLevel('pueblo', SavedLevel(4870, LevelSource.typed, noon));
+      await saveGaugeLevel('pueblo', SavedLevel(4871, LevelSource.usgs, noon));
+
+      expect((await loadLevel('pueblo'))!.feet, 4870);
+      expect((await loadGaugeLevel('pueblo'))!.feet, 4871);
+    });
+  });
+
+  test('keeps each lake its own levels', () async {
+    const lakes = ['pueblo', 'shadow-mountain', 'another'];
+    for (final (i, lake) in lakes.indexed) {
+      await saveLevel(lake, SavedLevel(100.0 + i, LevelSource.typed, noon));
+      await saveGaugeLevel(
+        lake,
+        SavedLevel(200.0 + i, LevelSource.state, noon),
+      );
+    }
+
+    for (final (i, lake) in lakes.indexed) {
+      expect((await loadLevel(lake))!.feet, 100 + i);
+      expect((await loadGaugeLevel(lake))!.feet, 200 + i);
+    }
+
+    await saveLevel('shadow-mountain', null);
+    expect(await loadLevel('shadow-mountain'), isNull);
+    expect((await loadLevel('pueblo'))!.feet, 100);
+    expect((await loadLevel('another'))!.feet, 102);
+    expect((await loadGaugeLevel('shadow-mountain'))!.feet, 201);
   });
 
   group('an unreadable saved level', () {
@@ -78,7 +137,12 @@ void main() {
       ('is not a string', 4860),
     ]) {
       test('is no level when it $name', () async {
-        for (final key in ['level', 'gauge_level']) {
+        for (final key in [
+          'level',
+          'gauge_level',
+          'level.shadow-mountain',
+          'gauge_level.shadow-mountain',
+        ]) {
           final preferences = SharedPreferencesAsync();
           if (stored is String) {
             await preferences.setString(key, stored);
@@ -87,8 +151,10 @@ void main() {
           }
         }
 
-        expect(await loadLevel(), isNull);
-        expect(await loadGaugeLevel(), isNull);
+        for (final lake in ['pueblo', 'shadow-mountain']) {
+          expect(await loadLevel(lake), isNull);
+          expect(await loadGaugeLevel(lake), isNull);
+        }
       });
     }
   });

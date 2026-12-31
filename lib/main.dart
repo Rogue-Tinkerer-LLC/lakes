@@ -16,15 +16,15 @@ import 'location.dart';
 import 'strings.dart' as strings;
 import 'theme.dart';
 
-const _lakeFolder = 'assets/lakes/pueblo';
+const _lakeId = 'pueblo';
 
 Future<void> main() async {
   registerLicenses();
   WidgetsFlutterBinding.ensureInitialized();
   final (lake, savedLevel, savedGaugeLevel, agreement) = await (
-    loadLake(rootBundle, _lakeFolder),
-    loadLevel(),
-    loadGaugeLevel(),
+    loadLake(rootBundle, 'assets/lakes/$_lakeId'),
+    loadLevel(_lakeId),
+    loadGaugeLevel(_lakeId),
     loadAgreement(),
   ).wait;
   // Storage can be damaged, or written by a version with a wider range.
@@ -36,7 +36,7 @@ Future<void> main() async {
       : null;
   // The screen never sees it, so it could never expire it.
   if (savedLevel != null && inRange(savedLevel) == null) {
-    unawaited(saveLevel(null));
+    unawaited(saveLevel(lake.id, null));
   }
   runApp(
     MaterialApp(
@@ -52,10 +52,10 @@ Future<void> main() async {
             location: locationUpdates(),
             compass: compassUpdates(),
             savedLevel: inRange(savedLevel),
-            onLevelChanged: saveLevel,
+            onLevelChanged: (level) => saveLevel(lake.id, level),
             savedGaugeLevel: inRange(savedGaugeLevel),
             fetchGaugeLevel: () => fetchGaugeLevel(lake),
-            onGaugeLevelChanged: saveGaugeLevel,
+            onGaugeLevelChanged: (level) => saveGaugeLevel(lake.id, level),
           );
         },
       ),
