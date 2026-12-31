@@ -952,14 +952,23 @@ describe('notices', () => {
 			});
 		});
 
-		test('skips the hours that have no value', async () => {
-			usace = () => {
-				const values = hourly().map(({ time, feet }) => [time * 1000, feet, 3]);
-				const empty = [1, 2, 3].map((i) => [(noon + i * hour) * 1000, null, 5]);
-				return Response.json({ units: 'ft', values: [...values, ...empty] });
+		test('does not count the hours that have no value', async () => {
+			// From 10 hours ago back, among the 72 it gives.
+			const without = (count: number) => () => {
+				const empty = ({ time }: Reading) =>
+					time <= noon - 10 * hour && time > noon - (10 + count) * hour;
+				const values = hourly().map((reading) =>
+					empty(reading) ? [reading.time * 1000, null, 5] : [reading.time * 1000, reading.feet, 3],
+				);
+				return Response.json({ units: 'ft', values });
 			};
-
+			usace = without(24);
 			expect(await finish([navajoLake])).toMatchObject(served);
+
+			await env.DB.batch(['readings', 'lakes'].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+			usace = without(25);
+			expect(await finish([navajoLake])).toMatchObject({ error: 'READINGS_NOT_TRUSTED' });
+			// Too few readings is silence. Counted, the empty hours would be bad values, and a warning.
 			expect(sent).toEqual([]);
 		});
 
