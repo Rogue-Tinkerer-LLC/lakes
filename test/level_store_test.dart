@@ -158,4 +158,24 @@ void main() {
       });
     }
   });
+
+  group('the last lake', () {
+    test('is none at first', () async {
+      expect(await loadLastLake(), isNull);
+    });
+
+    test('is the one saved last', () async {
+      await saveLastLake('pueblo');
+      await saveLastLake('shadow-mountain');
+
+      expect(await loadLastLake(), 'shadow-mountain');
+    });
+
+    test('is none when it is not a string', () async {
+      await saveLastLake('pueblo');
+      await SharedPreferencesAsync().setInt('last_lake', 5);
+
+      expect(await loadLastLake(), isNull);
+    });
+  });
 }

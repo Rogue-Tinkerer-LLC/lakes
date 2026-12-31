@@ -38,3 +38,19 @@ Future<SavedLevel?> _load(String key) async {
 
 Future<void> _save(String key, SavedLevel level) =>
     SharedPreferencesAsync().setString(key, level.toJson());
+
+const _lastLakeKey = 'last_lake';
+
+/// The id of the lake whose map was opened last.
+Future<String?> loadLastLake() async {
+  // As with a level, startup must not stop here.
+  try {
+    return await SharedPreferencesAsync().getString(_lastLakeKey);
+  } on Object catch (e) {
+    debugPrint('Unreadable $_lastLakeKey: $e');
+    return null;
+  }
+}
+
+Future<void> saveLastLake(String lakeId) =>
+    SharedPreferencesAsync().setString(_lastLakeKey, lakeId);
