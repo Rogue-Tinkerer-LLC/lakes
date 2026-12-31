@@ -19,7 +19,7 @@ const minute = 60;
 /** For all of a lake's sources together. */
 const upstreamBudgetMs = 7000;
 
-/** For all that a caller waits for, the database too, since the app gives up after 10 seconds. */
+/** For all that a caller waits for, the database too, since the app gives up after 20 seconds. */
 const answerBudgetMs = 8000;
 
 type Trouble =
