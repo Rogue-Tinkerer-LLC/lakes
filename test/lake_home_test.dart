@@ -164,11 +164,12 @@ void main() {
     int place, {
     double aside = 0,
     double accuracyM = 5,
+    Duration after = Duration.zero,
   }) async {
     location.add(
       GotFix(
         Fix(
-          time: noon,
+          time: noon.add(after),
           lat: north + place,
           lon: lonOf(1 + aside),
           accuracyM: accuracyM,
@@ -325,6 +326,24 @@ void main() {
 
       await phoneOn(tester, 2);
       expectOpen(tester, 'Reed Lake');
+    });
+
+    testWidgets('takes no notice of a delayed position', (tester) async {
+      await show(tester);
+      await phoneOn(tester, 0, after: const Duration(seconds: 10));
+      await pick(tester, 'Moss Lake');
+      // From before it came to the lake.
+      await phoneOn(tester, 0, aside: 50, after: const Duration(seconds: 5));
+      await phoneOn(tester, 0, after: const Duration(seconds: 11));
+      expectOpen(tester, 'Moss Lake');
+    });
+
+    testWidgets('goes on after the clock is set back', (tester) async {
+      await show(tester);
+      await phoneOn(tester, 0);
+      now = noon.subtract(const Duration(hours: 1));
+      await phoneOn(tester, 1, after: const Duration(hours: -1));
+      expectOpen(tester, 'Moss Lake');
     });
 
     testWidgets('takes 100 m past the edge to have left', (tester) async {

@@ -69,6 +69,9 @@ class _LakeHomeState extends State<LakeHome> {
   /// When the last good position came. Null until one has.
   DateTime? _locatedAt;
 
+  /// The time of that position, by its own account.
+  DateTime? _fixTime;
+
   /// Whether the user has picked a map.
   bool _picked = false;
 
@@ -144,6 +147,14 @@ class _LakeHomeState extends State<LakeHome> {
         // one.
         _noFix = const NoFix(NoFixReason.waiting);
         if (isPoor(fix)) return;
+        // A delayed one says nothing of where the phone is now. Only for a
+        // while, since the clock can be set back.
+        final at = _locatedAt;
+        if (at != null &&
+            widget.now().difference(at).abs() <= maxFixAge &&
+            (_fixTime?.isAfter(fix.time) ?? false)) {
+          return;
+        }
         // Leaving takes more than arriving. A position can be this far off, so
         // at the edge the phone would seem to leave and come back.
         final on = widget.lakes
@@ -163,6 +174,7 @@ class _LakeHomeState extends State<LakeHome> {
         // have been there all along.
         final arrived = _locatedAt != null || !_picked;
         _locatedAt = widget.now();
+        _fixTime = fix.time;
         // Only on arrival, so that a map picked from the menu stays.
         if (on == _phoneOn) return;
         _phoneOn = on;
