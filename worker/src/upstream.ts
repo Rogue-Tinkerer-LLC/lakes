@@ -1,0 +1,96 @@
+import type { Source } from './lake';
+import type { Reading } from './reading';
+
+/** Neither key is required. Each raises how much its service lets us ask. */
+export interface Keys {
+	USGS_API_KEY?: string;
+	DWR_API_KEY?: string;
+}
+
+const userAgent = 'lakes-levels (+https://github.com/Rogue-Tinkerer-LLC/lakes)';
+
+/** The U.S. Geological Survey's readings of its gauge since the start of a day. */
+export function usgsUrl(source: Source, since: number) {
+	const query = new URLSearchParams({
+		f: 'json',
+		monitoring_location_id: source.station,
+		parameter_code: source.parameter!,
+		datetime: `${new Date(since * 1000).toISOString().slice(0, 10)}T00:00:00Z/..`,
+		properties: 'time,value,unit_of_measure',
+		skipGeometry: 'true',
+		// More than 4 days hold, so that it all comes on one page.
+		limit: '1000',
+	});
+	return `https://api.waterdata.usgs.gov/ogcapi/v1/collections/continuous/items?${query}`;
+}
+
+/** The State of Colorado's readings of a gauge since the start of a day. */
+export function stateUrl(source: Source, since: number) {
+	// The API takes the date in Colorado. An hour off in summer makes no difference here.
+	const day = new Date((since - 7 * 3600) * 1000);
+	const query = new URLSearchParams({
+		format: 'json',
+		abbrev: source.station,
+		parameter: 'ELEV',
+		startDate: `${day.getUTCMonth() + 1}/${day.getUTCDate()}/${day.getUTCFullYear()}`,
+		fields: 'measDateTime,measValue,measUnit',
+		// Colorado's own time otherwise, with no offset to say so.
+		dateFormat: 'tSeparated',
+	});
+	return `https://dwr.state.co.us/Rest/GET/api/v2/telemetrystations/telemetrytimeseriesraw/?${query}`;
+}
+
+/** Every well-formed reading in a USGS response, in the order given. */
+export function parseUsgs(body: string): Reading[] {
+	return rows(body, 'features').flatMap((row) => {
+		const { time, value, unit_of_measure } = Object(Object(row).properties);
+		if (typeof value !== 'string' || value.trim() === '' || unit_of_measure !== 'ft') return [];
+		return reading(time, Number(value));
+	});
+}
+
+/** Every well-formed reading in a state response, in the order given. */
+export function parseState(body: string): Reading[] {
+	return rows(body, 'ResultList').flatMap((row) => {
+		const { measDateTime, measValue, measUnit } = Object(row);
+		if (typeof measUnit !== 'string' || measUnit.toLowerCase() !== 'ft') return [];
+		return reading(measDateTime, measValue);
+	});
+}
+
+function rows(body: string, name: string): unknown[] {
+	const list = Object(JSON.parse(body))[name];
+	return Array.isArray(list) ? list : [];
+}
+
+function reading(time: unknown, feet: unknown): Reading[] {
+	// A time with no offset could be in any zone.
+	if (typeof time !== 'string' || !/T.*(Z|[+-]\d\d:\d\d)$/.test(time)) return [];
+	const ms = Date.parse(time);
+	if (Number.isNaN(ms) || !Number.isFinite(feet)) return [];
+	return [{ time: Math.floor(ms / 1000), feet: feet as number }];
+}
+
+/** The source's readings since a time. None when it fails in any way at all. */
+export async function ask(
+	source: Source,
+	since: number,
+	keys: Keys,
+	timeoutMs: number,
+): Promise<Reading[]> {
+	const [url, parse, header, key] =
+		source.kind === 'usgs'
+			? ([usgsUrl(source, since), parseUsgs, 'X-Api-Key', keys.USGS_API_KEY] as const)
+			: ([stateUrl(source, since), parseState, 'Token', keys.DWR_API_KEY] as const);
+	try {
+		const response = await fetch(url, {
+			headers: { 'User-Agent': userAgent, ...(key && { [header]: key }) },
+			// Followed, a redirect could carry the key to another host.
+			redirect: 'manual',
+			signal: AbortSignal.timeout(timeoutMs),
+		});
+		return response.status === 200 ? parse(await response.text()) : [];
+	} catch {
+		return [];
+	}
+}
