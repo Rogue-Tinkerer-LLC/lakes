@@ -963,12 +963,12 @@ describe('notices', () => {
 			expect(sent).toEqual([]);
 		});
 
-		test('takes a change of up to 12 ft', async () => {
-			usace = gives(usaceBody, () => hourly(filled(8, 6064.7)));
-			expect(await finish([navajoLake])).toMatchObject({ water: { level: 6064.7, unit: 'ft' } });
+		test('takes a change of up to 4 ft', async () => {
+			usace = gives(usaceBody, () => hourly(filled(8, 6080.5)));
+			expect(await finish([navajoLake])).toMatchObject({ water: { level: 6080.5, unit: 'ft' } });
 
 			await env.DB.prepare('DELETE FROM lakes').run();
-			usace = gives(usaceBody, () => hourly(filled(8, 6064.5)));
+			usace = gives(usaceBody, () => hourly(filled(8, 6080.7)));
 			expect(await finish([navajoLake])).toEqual({
 				error: 'READINGS_NOT_TRUSTED',
 				try_again_after: iso(noon + hour),
