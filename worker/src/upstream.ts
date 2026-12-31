@@ -98,6 +98,8 @@ function reading(time: unknown, feet: unknown): Reading[] {
 	if (typeof time !== 'string' || !/T.*(Z|[+-]\d\d:\d\d)$/.test(time)) return [];
 	const ms = Date.parse(time);
 	if (Number.isNaN(ms) || !Number.isFinite(feet)) return [];
+	// Parsing takes April 31 for May 1.
+	if (new Date(time.slice(0, 10)).getUTCDate() !== Number(time.slice(8, 10))) return [];
 	return [{ time: Math.floor(ms / 1000), feet: feet as number }];
 }
 

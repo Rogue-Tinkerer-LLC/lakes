@@ -42,6 +42,18 @@ describe('parseState', () => {
 		expect(parseState(body(rows))).toEqual([reading]);
 	});
 
+	test.each(['2027-02-29', '2027-02-31', '2027-04-31'])(
+		'takes no reading from %s, a day that does not exist',
+		(date) => {
+			expect(parseState(body([row({ measDateTime: `${date}T05:45:00-07:00` })]))).toEqual([]);
+		},
+	);
+
+	test('takes one from a leap day', () => {
+		const time = '2028-02-29T23:45:00-07:00';
+		expect(parseState(body([row({ measDateTime: time })]))[0].time).toBe(at(time));
+	});
+
 	test.each(['[]', 'null', '{}', '{"ResultList": {}}'])('finds nothing in %s', (text) => {
 		expect(parseState(text)).toEqual([]);
 	});
@@ -77,6 +89,7 @@ describe('parseUsgs', () => {
 			row({ time: null }),
 			row({ time: 'yesterday' }),
 			row({ time: '2027-06-01T11:45:00' }),
+			row({ time: '2027-04-31T11:45:00+00:00' }),
 			row({ value: null }),
 			row({ value: '' }),
 			row({ value: ' ' }),
