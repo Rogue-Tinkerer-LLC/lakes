@@ -222,6 +222,7 @@ async function refresh(env: Env, lake: Lake, held: Row, warnings: Notice[]) {
 		const good = all.map(({ time }) => ({ time, feet: lake.level_ft.min }));
 		if (chooseLevel(good, lake, now)) {
 			warnings.push(warn(lake, source, 'gave readings whose values failed the checks'));
+			await noteFailure(env.DB, lake, source, now);
 		}
 	}
 	await settle(env.DB, lake, error, now, now + defaultInterval);

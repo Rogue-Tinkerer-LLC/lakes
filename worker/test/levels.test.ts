@@ -528,13 +528,34 @@ describe('the order of sources', () => {
 		expect(timeout.mock.calls).toEqual([[7000]]);
 	});
 
-	test('does not rest one that answers with readings that fail the checks', async () => {
-		clock(noon, filled(20, 4766.9));
-		state = gives(stateBody, () => feed());
+	test.each([
+		['too few', () => feed().slice(-100)],
+		['too old', () => feed().slice(0, -90)],
+	])('does not rest one whose readings are %s', async (_, make) => {
+		usgs = gives(usgsBody, make);
 		await askOne();
 		clock(attempt(1));
 
 		expect(await askOne()).toMatchObject({ source: 'usgs' });
+	});
+
+	test('rests one an hour whose values fail the checks', async () => {
+		const asks = [];
+		for (let time = noon; time <= noon + hour + 2 * minute; time += minute) {
+			clock(time);
+			usgs = gives(usgsBody, () => feed(filled(20, 4766.9)));
+			asked = [];
+			expect(await askOne()).toMatchObject({ water: trusted.water, source: 'state' });
+			if (asked.length > 0) asks.push([iso(time).slice(11, 16), ...hosts()]);
+		}
+
+		expect(asks).toEqual([
+			['12:00', 'usgs', 'state'],
+			['12:16', 'state'],
+			['12:32', 'state'],
+			['12:47', 'state'],
+			['13:02', 'usgs', 'state'],
+		]);
 	});
 
 	test('is the order the lake gives', async () => {
