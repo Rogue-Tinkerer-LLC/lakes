@@ -50,6 +50,7 @@ class HelpPage extends StatelessWidget {
               const _Entry(strings.helpMapMarksTitle, strings.helpMapMarks),
               const _Entry(strings.helpMapBoatTitle, strings.helpMapBoat),
               const _Entry(strings.helpMapWrongTitle, strings.helpMapWrong),
+              const _Entry(strings.helpScreenTitle, strings.helpScreen),
               const _Section(strings.helpUnknownTitle),
               _Entry(
                 strings.helpBottomTitle,

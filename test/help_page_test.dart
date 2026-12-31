@@ -30,6 +30,10 @@ final entries = [
   (strings.helpMapMarksTitle, strings.helpMapMarks),
   (strings.helpMapBoatTitle, strings.helpMapBoat),
   (strings.helpMapWrongTitle, strings.helpMapWrong),
+  (
+    'The screen',
+    'The screen stays on while the app is open. This uses more battery.',
+  ),
   (strings.helpBottomTitle, strings.helpBottom(2023)),
   (strings.helpPositionTitle, strings.helpPosition),
   (strings.helpWrongLevelTitle, strings.helpWrongLevel),

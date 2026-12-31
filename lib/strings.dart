@@ -244,6 +244,9 @@ const helpMapWrong =
     'The map uses the same survey and water level as the depth, so it is wrong '
     'wherever they are. Zoomed out, each point shows the shallowest spot in a '
     'wider area, and small features run together.';
+const helpScreenTitle = 'The screen';
+const helpScreen =
+    'The screen stays on while the app is open. This uses more battery.';
 const helpUnknownTitle = 'What the app cannot know';
 const helpBottomTitle = 'What is on the bottom now';
 String helpBottom(int year) =>
