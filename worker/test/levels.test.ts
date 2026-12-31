@@ -242,6 +242,42 @@ describe('the order of sources', () => {
 		expect(hosts()).toEqual(['usgs', 'state']);
 	});
 
+	describe('when the second runs 4 hours behind the first', () => {
+		const behind = gives(stateBody, () => feed([], 4860.5).slice(0, -16));
+
+		test('keeps the newer level, with no error, since a source gave one', async () => {
+			await askOne();
+			clock(attempt(1));
+			usgs = down;
+			state = behind;
+
+			const answer = await askOne();
+			expect(answer).toMatchObject(trusted);
+			expect(answer).not.toHaveProperty('error');
+		});
+
+		test('takes the older level once the newer is too old', async () => {
+			await askOne();
+			clock(noon + 7 * day + 1);
+			usgs = down;
+			state = behind;
+
+			expect(await askOne()).toMatchObject({ level_ft: 4860.5, source: 'state' });
+		});
+
+		test('takes the older level once the first is out of the lake file', async () => {
+			await askOne();
+			clock(attempt(1));
+			state = behind;
+			const sources = lake.gauge.sources.slice(1);
+
+			expect(await askOne({ ...lake, gauge: { ...lake.gauge, sources } })).toMatchObject({
+				level_ft: 4860.5,
+				source: 'state',
+			});
+		});
+	});
+
 	test('is the order the lake gives', async () => {
 		usgs = state = down;
 		const sources: Lake['gauge']['sources'] = [

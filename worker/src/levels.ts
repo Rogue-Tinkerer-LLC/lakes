@@ -50,7 +50,7 @@ interface Row {
 /** Tries each lake that is due, then gives the level of every lake. */
 export async function levels(env: Env, lakes: Lake[]) {
 	const due = await claim(env.DB, lakes, unixNow());
-	await Promise.all(due.map((lake) => refresh(env, lake, unixNow())));
+	await Promise.all(due.map(({ lake, row }) => refresh(env, lake, row, unixNow())));
 
 	const { results } = await env.DB.prepare('SELECT * FROM lakes').all<Row>();
 	const now = unixNow();
@@ -70,7 +70,7 @@ export async function levels(env: Env, lakes: Lake[]) {
 
 /**
  * The lakes whose next attempt is due, now marked as tried. One statement, so that of many
- * requests at once only one gets each lake.
+ * requests at once only one gets each lake. Each row still has the last level.
  */
 async function claim(db: D1Database, lakes: Lake[], now: number) {
 	const { results } = await db
@@ -80,15 +80,15 @@ async function claim(db: D1Database, lakes: Lake[], now: number) {
 			ON CONFLICT (lake) DO UPDATE
 			SET tried_at = excluded.tried_at, next_at = excluded.next_at, settled_at = NULL
 			WHERE next_at <= excluded.tried_at
-			RETURNING lake`,
+			RETURNING *`,
 		)
 		.bind(now, JSON.stringify(lakes.map(({ id }) => id)))
-		.all<{ lake: string }>();
-	return lakes.filter(({ id }) => results.some(({ lake }) => lake === id));
+		.all<Row>();
+	return results.map((row) => ({ row, lake: lakes.find(({ id }) => id === row.lake)! }));
 }
 
 /** Asks the lake's sources in turn, until one gives a level. */
-async function refresh(env: Env, lake: Lake, now: number) {
+async function refresh(env: Env, lake: Lake, held: Row, now: number) {
 	const { sources } = lake.gauge;
 	let error: Trouble = 'UPSTREAM_UNAVAILABLE';
 	for (const source of sources) {
@@ -99,12 +99,30 @@ async function refresh(env: Env, lake: Lake, now: number) {
 		const level = chooseLevel(readings, lake, now);
 		if (level) {
 			const log = await logged(env.DB, lake, source, now - history, now);
-			return accept(env.DB, lake, source, level, now, nextAttempt(log, now));
+			const next = nextAttempt(log, now);
+			// A backup can run behind the source whose level we have. Only that source itself can
+			// take its level back.
+			const older = usable(lake, held, now) && !isFrom(source, held) && held.read_at > level.time;
+			return older
+				? settle(env.DB, lake, null, now, next)
+				: accept(env.DB, lake, source, level, now, next);
 		}
 		error = 'READINGS_NOT_TRUSTED';
 	}
-	await env.DB.prepare('UPDATE lakes SET settled_at = ?, next_at = ?, error = ? WHERE lake = ?')
-		.bind(now, now + defaultInterval, error, lake.id)
+	await settle(env.DB, lake, error, now, now + defaultInterval);
+}
+
+/** Ends an attempt that leaves the level as it was. */
+async function settle(
+	db: D1Database,
+	lake: Lake,
+	error: Trouble | null,
+	now: number,
+	next: number,
+) {
+	await db
+		.prepare('UPDATE lakes SET settled_at = ?, next_at = ?, error = ? WHERE lake = ?')
+		.bind(now, next, error, lake.id)
 		.run();
 }
 
@@ -126,15 +144,22 @@ async function accept(
 		.run();
 }
 
+const useUntil = (lake: Lake, row: Row) => row.read_at + lake.level_max_age_hours * hour;
+
+const isFrom = ({ kind, station }: Source, row: Row) =>
+	kind === row.source && station === row.station;
+
+/** Whether the row has a level that can still be served. */
+const usable = (lake: Lake, row: Row, now: number) =>
+	row.level_ft !== null &&
+	now <= useUntil(lake, row) &&
+	// A source taken out of the lake file is no longer ours to pass on.
+	lake.gauge.sources.some((source) => isFrom(source, row));
+
 function describe(lake: Lake, row: Row, now: number): { level: LakeLevel; next: number } {
 	const underWay = row.settled_at === null && now < row.tried_at + minute;
 	const next = underWay ? row.tried_at + minute : row.next_at;
-	const useUntil = row.read_at + lake.level_max_age_hours * hour;
-	const trusted =
-		row.level_ft !== null &&
-		now <= useUntil &&
-		// A source taken out of the lake file is no longer ours to pass on.
-		lake.gauge.sources.some(({ kind, station }) => kind === row.source && station === row.station);
+	const trusted = usable(lake, row, now);
 	const error = row.error ?? (trusted ? null : 'UPSTREAM_UNAVAILABLE');
 	return {
 		next,
@@ -143,7 +168,7 @@ function describe(lake: Lake, row: Row, now: number): { level: LakeLevel; next: 
 				level_ft: row.level_ft!,
 				read_at: iso(row.read_at),
 				source: row.source,
-				use_until: iso(useUntil),
+				use_until: iso(useUntil(lake, row)),
 			}),
 			...(error ? { error, try_again_after: iso(next) } : { refresh_after: iso(next) }),
 		},
