@@ -38,7 +38,13 @@ let asked: URL[];
 
 /** What the notification server does, and what it was sent. */
 let ntfy: (signal: AbortSignal) => Response | Promise<Response>;
-let sent: { url: string; method: string; headers: object; body: Record<string, unknown> }[];
+let sent: {
+	url: string;
+	method: string;
+	headers: object;
+	redirect: string;
+	body: Record<string, unknown>;
+}[];
 
 /** Three days up to now of a gauge read each quarter hour, whose readings are there at once. */
 function feed(newest: number[] = [], rest = 4861.7) {
@@ -73,8 +79,14 @@ beforeEach(() => {
 	vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
 		const { hostname, searchParams } = new URL(url);
 		if (hostname === 'ntfy.example') {
-			const { method, headers, body, signal } = init;
-			sent.push({ url, method: method!, headers: headers!, body: JSON.parse(body as string) });
+			const { method, headers, body, redirect, signal } = init;
+			sent.push({
+				url,
+				method: method!,
+				headers: headers!,
+				redirect: redirect!,
+				body: JSON.parse(body as string),
+			});
 			return ntfy(signal!);
 		}
 		asked.push(new URL(url));
@@ -841,6 +853,8 @@ describe('notices', () => {
 				url: 'https://ntfy.example',
 				method: 'POST',
 				headers: { Authorization: 'Bearer example-token' },
+				// The token must not follow one.
+				redirect: 'manual',
 				body: warning,
 			},
 		]);
