@@ -119,9 +119,7 @@ export async function levels(env: Env, lakes: Lake[]) {
 			now: iso(now),
 			lakes: Object.fromEntries(answers.map(({ id, level }) => [id, level])),
 		},
-		maxAge: answers.some(({ level }) => level.error === 'INTERNAL_ERROR')
-			? null
-			: Math.max(minute, keepUntil - now),
+		maxAge: answers.some(({ level }) => level.error === 'INTERNAL_ERROR') ? null : keepUntil - now,
 	};
 }
 
@@ -323,8 +321,9 @@ function describe(
 		error = 'INTERNAL_ERROR';
 		next = Math.max(next, now + minute);
 	}
+	const recheck = Math.max(next, now + minute);
 	return {
-		keepUntil: trusted ? Math.min(next, useUntil(lake, row)) : next,
+		keepUntil: trusted ? Math.min(recheck, useUntil(lake, row)) : recheck,
 		level: {
 			...(trusted && {
 				water: { level: row.level_ft!, unit: 'ft' },

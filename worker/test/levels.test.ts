@@ -1519,17 +1519,20 @@ describe('the endpoint', () => {
 		expect(headers.get('Cache-Control')).toBe(`public, max-age=${maxAge}`);
 	});
 
-	test('lets nobody keep a level past its use_until', async () => {
-		await request();
-		vi.setSystemTime((noon + 7 * day - 10 * minute) * 1000);
-		usgs = state = usace = down;
+	test.each([600, 59, 10, 1, 0])(
+		'lets nobody keep a level that ends in %i s for longer',
+		async (left) => {
+			await request();
+			vi.setSystemTime((noon + 7 * day - left) * 1000);
+			usgs = state = usace = down;
 
-		const response = await request();
-		expect(await response.json()).toMatchObject({
-			lakes: { pueblo: { use_until: '2027-06-08T12:00:00Z' } },
-		});
-		expect(response.headers.get('Cache-Control')).toBe('public, max-age=600');
-	});
+			const response = await request();
+			expect(await response.json()).toMatchObject({
+				lakes: { pueblo: { use_until: '2027-06-08T12:00:00Z' } },
+			});
+			expect(response.headers.get('Cache-Control')).toBe(`public, max-age=${left}`);
+		},
+	);
 
 	test('never shows a key', async () => {
 		usgs = down;
