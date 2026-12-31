@@ -42,7 +42,10 @@ export function nextAttempt(log: Logged[], now: number): number {
 	if (!regular) return now + defaultInterval;
 
 	const delays = recent
-		.filter(({ seen, missing }) => missing !== null && seen - missing <= closeCall)
+		.filter(
+			// One dated in the future says nothing of when it came.
+			({ time, seen, missing }) => time <= seen && missing !== null && seen - missing <= closeCall,
+		)
 		.map(({ time, seen }) => seen - time);
 	const delay = delays.length > 0 ? Math.min(...delays) : 0;
 	return Math.max(times[times.length - 1] + spacing + delay + grace, now + minInterval);

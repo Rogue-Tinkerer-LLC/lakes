@@ -182,16 +182,20 @@ describe('with a caller every minute', () => {
 		hours = 12,
 		spacing = hour,
 		delay = (() => 5 * minute) as (time: number) => number,
+		/** When the answer also has a reading an hour ahead of the last one. */
+		ahead = 0,
 	}) {
 		const gauge = { ...usgsLake.gauge, min_readings: 48 };
 		usgs = gives(usgsBody, () => {
 			const now = Date.now() / 1000;
-			return readings({
+			const there = readings({
 				now: noon + 2 * day,
 				age: 0,
 				step: spacing,
 				count: (6 * day) / spacing,
 			}).filter(({ time }) => time + delay(time) <= now);
+			const last = there.at(-1)!;
+			return now === ahead ? [...there, { ...last, time: last.time + hour }] : there;
 		});
 		const attempts: number[] = [];
 		const waits = new Map<number, number>();
@@ -229,6 +233,20 @@ describe('with a caller every minute', () => {
 		expect(attempts.length).toBeLessThanOrEqual(waits.length + 2);
 		expect(Math.max(...waits.map(([, wait]) => wait))).toBeLessThanOrEqual(16 * minute);
 		expect(Math.min(...apart(attempts))).toBeGreaterThanOrEqual(quarter);
+	});
+
+	test('asks no more often after a reading dated in the future', async () => {
+		const start = noon + 6 * minute;
+		const usual = await follow({ start, hours: 30 });
+		// The 13:00 is not there yet at 13:01, and comes with the 14:00 at 13:16.
+		const ahead = noon + 76 * minute;
+		expect(usual.attempts.slice(1, 3)).toEqual([ahead - quarter, ahead]);
+		await env.DB.batch(
+			['readings', 'lakes', 'sources'].map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
+		);
+		const { attempts } = await follow({ start, hours: 30, ahead });
+
+		expect(attempts).toHaveLength(usual.attempts.length);
 	});
 
 	test('serves a late reading within 15 minutes of when it appears', async () => {
