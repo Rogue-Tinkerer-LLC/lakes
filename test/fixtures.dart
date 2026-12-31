@@ -148,9 +148,12 @@ Lake bundledLake(String id) {
   );
 }
 
-/// Waits for the grid to unpack on its isolate, which takes real time.
+/// Waits for the grid to unpack on its isolate, which takes real time. Fails
+/// after 10 seconds of it.
 Future<void> untilLakeOpens(WidgetTester tester) async {
+  final waited = Stopwatch()..start();
   while (find.byType(DepthScreen).evaluate().isEmpty) {
+    if (waited.elapsed.inSeconds >= 10) fail('No lake opened in 10 seconds.');
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
     );

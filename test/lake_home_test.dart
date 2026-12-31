@@ -512,13 +512,17 @@ void main() {
       await pick(tester, 'Moss Lake');
       lookups.first.$2.complete(level(4888, LevelSource.usgs));
       await settle(tester);
+      await phoneOn(tester, 1);
 
       expect(find.textContaining('4888', skipOffstage: false), findsNothing);
+      // The depth that level would give here.
+      expect(find.text('48 ft'), findsNothing);
       expect((await loadGaugeLevel('fern'))?.feet, 4888);
       expect(await loadGaugeLevel('moss'), isNull);
 
       lookups.last.$2.complete(level(4866, LevelSource.state));
       await settle(tester);
+      expect(find.text('26 ft'), findsOneWidget);
       expect((await loadGaugeLevel('moss'))?.feet, 4866);
       expect((await loadGaugeLevel('fern'))?.feet, 4888);
     });

@@ -1700,12 +1700,15 @@ void main() {
       expect(hint(tester), '4861.7');
     });
 
-    testWidgets('an answer after the app closes is dropped', (tester) async {
+    testWidgets('an answer after the screen closes is still stored', (
+      tester,
+    ) async {
       await show(tester);
       await tester.pumpWidget(const SizedBox());
       await answer(tester, read);
 
       expect(tester.takeException(), isNull);
+      expect(storedGauge, [read]);
     });
   });
 
