@@ -155,10 +155,13 @@ async function refresh(env: Env, lake: Lake, held: Row, now: number) {
 		}
 		await append(env.DB, lake, source, readings, now);
 		await noteAnswer(env.DB, lake, source, now);
-		// Not from the log, which still has what the gauge has withdrawn.
-		const level = chooseLevel(readings, lake, now);
+		const log = await logged(env.DB, lake, source, now - history, now);
+		// From its first reading on, the answer alone counts, since the log still has what the gauge
+		// has withdrawn. The log completes an answer that does not go back far enough.
+		const first = Math.min(...readings.map(({ time }) => time));
+		const before = log.filter(({ time }) => time < first);
+		const level = chooseLevel([...before, ...readings], lake, now);
 		if (level) {
-			const log = await logged(env.DB, lake, source, now - history, now);
 			const next = nextAttempt(log, now);
 			// A backup can run behind the source whose level we have. Only that source itself can
 			// take its level back.

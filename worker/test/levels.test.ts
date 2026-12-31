@@ -283,6 +283,54 @@ test('forgets a reading the gauge has withdrawn', async () => {
 	expect(await askOne(usgsLake)).toMatchObject({ level_ft: 4861.7, read_at: iso(noon) });
 });
 
+describe('when an answer has only the last hours', () => {
+	/** Two days of normal answers, then one with only its last readings. */
+	async function cutOff(hours: number, newest?: number[]) {
+		for (let time = noon; time < noon + 2 * day; time += hour) {
+			clock(time);
+			await askOne(usgsLake);
+		}
+		clock(noon + 2 * day, newest);
+		usgs = gives(usgsBody, () => feed(newest).slice(-hours * 4));
+		return askOne(usgsLake);
+	}
+
+	test('completes it from the log', async () => {
+		const answer = await cutOff(6);
+
+		expect(answer).toMatchObject({ level_ft: 4861.7, read_at: iso(noon + 2 * day) });
+		expect(answer).not.toHaveProperty('error');
+	});
+
+	test('checks it against the log, and keeps the last level when it is 50 ft low', async () => {
+		expect(await cutOff(3, filled(12, 4811.7))).toMatchObject({
+			level_ft: 4861.7,
+			read_at: iso(noon + 2 * day - hour),
+			error: 'READINGS_NOT_TRUSTED',
+		});
+	});
+
+	test('goes by the answer alone from its first reading on', async () => {
+		await askOne(usgsLake);
+		clock(noon + 2 * hour, filled(8, 4859.2));
+		await askOne(usgsLake);
+		// The low readings are withdrawn, and the answer starts just before them.
+		clock(noon + 3 * hour);
+		usgs = gives(usgsBody, () => feed().filter(({ time }) => time === noon));
+
+		expect(await askOne(usgsLake)).toMatchObject({ level_ft: 4861.7, read_at: iso(noon) });
+	});
+
+	test('refuses it when the log is empty', async () => {
+		usgs = gives(usgsBody, () => feed().slice(-24));
+
+		expect(await askOne(usgsLake)).toEqual({
+			error: 'READINGS_NOT_TRUSTED',
+			try_again_after: iso(noon + hour),
+		});
+	});
+});
+
 test.each<[string, () => Reading[]]>([
 	['is cut off', () => feed().slice(0, 100)],
 	['is empty', () => []],
