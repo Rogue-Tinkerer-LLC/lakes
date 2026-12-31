@@ -134,8 +134,19 @@ class _LakeHomeState extends State<LakeHome> {
         // one.
         _noFix = const NoFix(NoFixReason.waiting);
         if (isPoor(fix)) return;
+        // Leaving takes more than arriving. A position can be this far off, so
+        // at the edge the phone would seem to leave and come back.
         final on = widget.lakes
-            .where((lake) => pointOnGrid(lake.area, fix.lat, fix.lon) != null)
+            .where(
+              (lake) =>
+                  pointOnGrid(
+                    lake.area,
+                    fix.lat,
+                    fix.lon,
+                    marginM: lake.id == _phoneOn ? worstAccuracyM : 0,
+                  ) !=
+                  null,
+            )
             .firstOrNull
             ?.id;
         // A first position that comes after a pick is no arrival. The phone may

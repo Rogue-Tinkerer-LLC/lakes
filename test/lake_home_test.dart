@@ -275,6 +275,25 @@ void main() {
       expectOpen(tester, 'Reed Lake');
     });
 
+    testWidgets('takes 100 m past the edge to have left', (tester) async {
+      await show(tester);
+      // The cells are 5 m wide, and the edge is 1.5 of them from the middle.
+      await phoneOn(tester, 0, aside: 1.4);
+      await pick(tester, 'Moss Lake');
+      for (final past in [0.1, 19.9]) {
+        await phoneOn(tester, 0, aside: 1.5 + past);
+        await phoneOn(tester, 0, aside: 1.4);
+        expectOpen(tester, 'Moss Lake');
+      }
+
+      await phoneOn(tester, 0, aside: 1.5 + 20.1);
+      // Back within the 100 m is not yet back on the lake.
+      await phoneOn(tester, 0, aside: 1.5 + 19.9);
+      expectOpen(tester, 'Moss Lake');
+      await phoneOn(tester, 0, aside: 1.4);
+      expectOpen(tester, 'Fern Lake');
+    });
+
     testWidgets('does nothing to the lake that is open', (tester) async {
       await show(tester);
       final before = tester.state(find.byType(DepthScreen));

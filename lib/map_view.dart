@@ -84,13 +84,20 @@ class MapView {
   }
 }
 
-/// Where a position is on the grid, or null when it is outside of it.
-GridPoint? pointOnGrid(GridArea area, double lat, double lon) {
+/// Where a position is on the grid, or within [marginM] of it, or null when it
+/// is farther out.
+GridPoint? pointOnGrid(
+  GridArea area,
+  double lat,
+  double lon, {
+  double marginM = 0,
+}) {
   final point = area.position(lat, lon);
-  return point.row >= 0 &&
-          point.row < area.rows &&
-          point.col >= 0 &&
-          point.col < area.cols
+  final margin = marginM * feetPerMetre / area.cellFt;
+  return point.row >= -margin &&
+          point.row < area.rows + margin &&
+          point.col >= -margin &&
+          point.col < area.cols + margin
       ? point
       : null;
 }
