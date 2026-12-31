@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:battery_plus/battery_plus.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lakes/keep_screen_on.dart';
 import 'package:lakes/settings_page.dart';
@@ -92,6 +93,38 @@ void main() {
     battery.add(BatteryState.charging);
     expect(wakelock, [true, false, true]);
   });
+
+  for (final failing in [true, false]) {
+    test('tries again after the wakelock fails to be $failing', () async {
+      var broken = true;
+      final settings = KeepScreenOn(
+        always: false,
+        whileCharging: true,
+        battery: battery.stream,
+        wakelock: ({required enable}) async {
+          wakelock.add(enable);
+          if (broken && enable == failing) {
+            throw PlatformException(code: 'boom');
+          }
+        },
+      );
+      addTearDown(settings.dispose);
+      final state = failing ? BatteryState.charging : BatteryState.discharging;
+      if (!failing) battery.add(BatteryState.charging);
+      battery.add(state);
+      await pumpEventQueue();
+      wakelock.clear();
+
+      broken = false;
+      battery.add(state);
+      expect(wakelock, [failing]);
+
+      // It worked, so there is nothing more to do.
+      await pumpEventQueue();
+      battery.add(state);
+      expect(wakelock, [failing]);
+    });
+  }
 
   test('ignores the plug with the second setting off', () async {
     await saveKeepScreenOnCharging(false);

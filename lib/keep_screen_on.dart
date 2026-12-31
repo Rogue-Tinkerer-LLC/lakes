@@ -61,17 +61,17 @@ class KeepScreenOn {
        whileCharging = ValueNotifier(whileCharging) {
     this.always.addListener(() {
       unawaited(saveKeepScreenOn(this.always.value));
-      _apply();
+      unawaited(_apply());
     });
     this.whileCharging.addListener(() {
       unawaited(saveKeepScreenOnCharging(this.whileCharging.value));
-      _apply();
+      unawaited(_apply());
     });
     _subscription = battery.listen(
       _onBattery,
       onError: (_) => _onBattery(null),
     );
-    _apply();
+    unawaited(_apply());
   }
 
   final ValueNotifier<bool> always;
@@ -80,14 +80,17 @@ class KeepScreenOn {
 
   late final StreamSubscription<BatteryState> _subscription;
   BatteryState? _battery;
-  bool _on = false;
+
+  /// What the wakelock was last set to. Null after a failure, so that the next
+  /// change of any kind tries again.
+  bool? _on = false;
 
   void _onBattery(BatteryState? battery) {
     _battery = battery;
-    _apply();
+    unawaited(_apply());
   }
 
-  void _apply() {
+  Future<void> _apply() async {
     final on = screenStaysOn(
       always: always.value,
       whileCharging: whileCharging.value,
@@ -96,7 +99,13 @@ class KeepScreenOn {
     // Android reports the battery often, mostly with nothing new.
     if (on == _on) return;
     _on = on;
-    unawaited(wakelock(enable: on));
+    try {
+      await wakelock(enable: on);
+    } on Exception catch (e) {
+      debugPrint('The wakelock could not be set to $on: $e');
+      // Unless a later call has set it since.
+      if (_on == on) _on = null;
+    }
   }
 
   void dispose() {
