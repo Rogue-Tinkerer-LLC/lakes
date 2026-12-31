@@ -11,25 +11,37 @@ import 'strings.dart' as strings;
 /// again, so change it only when the terms change in substance.
 const termsVersion = '2026-12-31';
 
+/// The SHA-256 of the bytes of the bundled terms, kept as the record of the
+/// exact text a user agreed to. A new hash asks everyone to agree again, so any
+/// edit to the file does, even under the same date.
+const termsSha256 =
+    '72d2a7dae434e591ca6c938d48714eb422b080211126fad8e0d3e3ef2c279f78';
+
 const _key = 'terms_agreement';
 
 /// Which terms the user agreed to, and when.
 class Agreement {
-  const Agreement(this.version, this.agreedAt);
+  const Agreement(this.version, this.sha256, this.agreedAt);
 
   factory Agreement.fromJson(String json) {
     final saved = jsonDecode(json) as Map<String, Object?>;
     return Agreement(
       saved['version'] as String,
+      saved['sha256'] as String?,
       DateTime.parse(saved['agreed_at'] as String),
     );
   }
 
   final String version;
+
+  /// Null in a record from builds 1 to 4, which stored only the date. Such a
+  /// user did agree once, so the gate says that the terms have changed.
+  final String? sha256;
   final DateTime agreedAt;
 
   String toJson() => jsonEncode({
     'version': version,
+    'sha256': sha256,
     'agreed_at': agreedAt.toUtc().toIso8601String(),
   });
 }
@@ -68,7 +80,9 @@ class TermsGate extends StatefulWidget {
 }
 
 class _TermsGateState extends State<TermsGate> {
-  late bool _agreed = widget.agreement?.version == termsVersion;
+  late bool _agreed =
+      widget.agreement?.version == termsVersion &&
+      widget.agreement?.sha256 == termsSha256;
 
   bool _termsLoaded = false;
 
@@ -77,7 +91,9 @@ class _TermsGateState extends State<TermsGate> {
 
   void _agree() {
     setState(() => _agreed = true);
-    unawaited(saveAgreement(Agreement(termsVersion, widget.now())));
+    unawaited(
+      saveAgreement(Agreement(termsVersion, termsSha256, widget.now())),
+    );
   }
 
   @override

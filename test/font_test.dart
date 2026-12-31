@@ -109,7 +109,7 @@ void main() {
       MaterialApp(
         theme: theme,
         home: TermsGate(
-          agreement: agreed ? Agreement(termsVersion, noon) : null,
+          agreement: agreed ? Agreement(termsVersion, termsSha256, noon) : null,
           start: () => DepthScreen(
             lake: lake,
             location: location.stream,

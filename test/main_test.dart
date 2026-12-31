@@ -62,7 +62,7 @@ void main() {
     setUp(() async {
       SharedPreferencesAsyncPlatform.instance =
           InMemorySharedPreferencesAsync.empty();
-      await saveAgreement(Agreement(termsVersion, DateTime.now()));
+      await saveAgreement(Agreement(termsVersion, termsSha256, DateTime.now()));
     });
 
     /// Runs the real app, with location off and no network, and returns the

@@ -418,7 +418,7 @@ void main() {
 
     for (final (name, agreed) in [
       ('not agreed to', null),
-      ('agreed to in older words', Agreement('2020-01-01', noon)),
+      ('agreed to in older words', Agreement('2020-01-01', termsSha256, noon)),
     ]) {
       testWidgets('is not over terms $name', (tester) async {
         // Kept from the test before, the terms would never come.

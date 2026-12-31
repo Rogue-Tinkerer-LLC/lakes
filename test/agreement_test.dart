@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -122,10 +124,14 @@ void main() {
     expect(channels, keepsScreenOn);
     // The USGS, then the state.
     expect(network.clients, 2);
-    final saved = await loadAgreement();
-    expect(saved!.version, termsVersion);
+    final json = await SharedPreferencesAsync().getString('terms_agreement');
+    final saved = jsonDecode(json!) as Map<String, Object?>;
+    expect(saved.keys, {'version', 'sha256', 'agreed_at'});
+    expect(saved['version'], termsVersion);
+    expect(saved['sha256'], termsSha256);
+    expect(saved['agreed_at'], endsWith('Z'));
     expect(
-      DateTime.now().difference(saved.agreedAt),
+      DateTime.now().difference(DateTime.parse(saved['agreed_at'] as String)),
       lessThan(const Duration(minutes: 1)),
     );
     await quit(tester);
@@ -155,7 +161,7 @@ void main() {
   });
 
   testWidgets('goes straight to the depth once agreed', (tester) async {
-    await saveAgreement(Agreement(termsVersion, noon));
+    await saveAgreement(Agreement(termsVersion, termsSha256, noon));
     await launch(tester);
 
     expect(find.byType(DepthScreen), findsOneWidget);
@@ -165,25 +171,48 @@ void main() {
     await quit(tester);
   });
 
-  testWidgets('asks again when the terms have a new date', (tester) async {
-    await saveAgreement(Agreement('2026-01-01', noon));
-    await launch(tester);
+  for (final (name, stored) in [
+    (
+      'the terms have a new date',
+      '{"version":"2026-01-01","sha256":"$termsSha256",'
+          '"agreed_at":"2026-01-02T03:04:05.000Z"}',
+    ),
+    (
+      'the terms have a new hash under the same date',
+      '{"version":"$termsVersion","sha256":"0000",'
+          '"agreed_at":"2026-01-02T03:04:05.000Z"}',
+    ),
+    // As builds 1 to 4 stored it.
+    (
+      'the stored agreement has no hash',
+      '{"version":"$termsVersion","agreed_at":"2026-01-02T03:04:05.000Z"}',
+    ),
+  ]) {
+    testWidgets('asks again when $name', (tester) async {
+      await SharedPreferencesAsync().setString('terms_agreement', stored);
+      await launch(tester);
 
-    expect(find.byType(DepthScreen), findsNothing);
-    expect(
-      find.text(
-        'The terms have changed. You must agree to the new ones to use the '
-        'app. Please read sections 3 to 6. They say how wrong the depth can '
-        'be, what is up to you, and what we are not liable for.',
-      ),
-      findsOneWidget,
-    );
-    expect(channels, isNot(usesLocation));
-    expect(network.clients, 0);
-  });
+      expect(find.byType(DepthScreen), findsNothing);
+      expect(
+        find.text(
+          'The terms have changed. You must agree to the new ones to use the '
+          'app. Please read sections 3 to 6. They say how wrong the depth can '
+          'be, what is up to you, and what we are not liable for.',
+        ),
+        findsOneWidget,
+      );
+      expect(channels, isNot(usesLocation));
+      expect(network.clients, 0);
+    });
+  }
 
   for (final (name, stored) in <(String, Object)>[
     ('a missing field', '{"version":"$termsVersion"}'),
+    (
+      'a hash that is not text',
+      '{"version":"$termsVersion","sha256":1,'
+          '"agreed_at":"2026-01-02T03:04:05.000Z"}',
+    ),
     ('a value that is not text', true),
     ('text that is not JSON', 'x{'),
   ]) {
@@ -215,7 +244,7 @@ void main() {
 
   for (final (message, earlier) in [
     ('first run', null),
-    ('changed terms', Agreement('2026-01-01', noon)),
+    ('changed terms', Agreement('2026-01-01', termsSha256, noon)),
   ]) {
     for (final size in const [
       Size(320, 568),
@@ -352,6 +381,17 @@ void main() {
     final lines = File(termsAsset).readAsLinesSync();
 
     expect(lines[2], termsVersion);
+  });
+
+  test('the hash is that of the bundled terms', () {
+    expect(
+      termsSha256,
+      '${sha256.convert(File(termsAsset).readAsBytesSync())}',
+      reason:
+          'The terms changed. A new hash asks everyone to agree again, so '
+          'update termsSha256 only once the new text is final, and the date '
+          'too if they changed in substance.',
+    );
   });
 
   test('a new privacy policy asks everyone to agree again', () {
