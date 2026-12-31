@@ -86,6 +86,49 @@ void main() {
     expect(wait, const Duration(minutes: 15));
   });
 
+  group('Navajo, from the Army Corps of Engineers,', () {
+    final navajo = bundledInfo('navajo');
+
+    Future<GaugeAnswer> toldOfNavajo(Map<String, Object?> lake) async =>
+        (await fetch(
+          () async => http.Response(
+            gaugeBody({'navajo': lake, 'pueblo': gaugeLevel(4861.7)}),
+            200,
+          ),
+          of: [navajo, bundledInfo('pueblo')],
+        ))!.lakes['navajo']!;
+
+    test('has its level, its source, and the wait', () async {
+      final (:level, :wait) = await toldOfNavajo({
+        ...gaugeLevel(6076.61, source: 'usace'),
+        'use_until': '2027-06-02T11:40:00Z',
+      });
+
+      expect(level!.feet, 6076.61);
+      expect(level.source, LevelSource.usace);
+      expect(level.setAt, noon.subtract(const Duration(minutes: 20)));
+      expect(level.useUntil, DateTime.utc(2027, 6, 2, 11, 40));
+      expect(wait, const Duration(minutes: 15));
+    });
+
+    test('has only a wait when the server has an error for it', () async {
+      expect(await toldOfNavajo(gaugeError('READINGS_NOT_TRUSTED')), (
+        level: null,
+        wait: const Duration(hours: 1),
+      ));
+    });
+
+    test('keeps a level that comes beside an error', () async {
+      final (:level, :wait) = await toldOfNavajo({
+        ...gaugeLevel(6076.61, source: 'usace')..remove('refresh_after'),
+        ...gaugeError('UPSTREAM_UNAVAILABLE'),
+      });
+
+      expect((level!.feet, level.source), (6076.61, LevelSource.usace));
+      expect(wait, const Duration(hours: 1));
+    });
+  });
+
   test('knows every source the server can name', () async {
     for (final (name, source) in [
       ('usgs', LevelSource.usgs),
