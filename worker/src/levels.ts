@@ -25,7 +25,7 @@ type Trouble =
 	/** The trouble is ours. */
 	| 'INTERNAL_ERROR';
 
-/** What the answer says of one lake. */
+/** What the answer says of one lake. With no level and no error, there is nothing yet. */
 export interface LakeLevel {
 	level_ft?: number;
 	read_at?: string;
@@ -182,7 +182,7 @@ function describe(
 	const unsettled = row?.settled_at === null;
 	const underWay = !broken && unsettled && now < row.tried_at + minute;
 	const trusted = row && usable(lake, row, now);
-	let error = row?.error ?? (trusted ? null : 'UPSTREAM_UNAVAILABLE');
+	let error = row?.error ?? (trusted || underWay ? null : 'UPSTREAM_UNAVAILABLE');
 	let next = underWay ? row.tried_at + minute : (row?.next_at ?? 0);
 	// An attempt that is neither settled nor under way was cut short.
 	if (broken || (unsettled && !underWay)) {

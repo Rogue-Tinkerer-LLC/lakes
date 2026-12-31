@@ -140,10 +140,8 @@ describe('when it asks', () => {
 		const first = askOne();
 		while (asked.length === 0) await new Promise((resolve) => setTimeout(resolve, 1));
 
-		expect(await askOne()).toEqual({
-			error: 'UPSTREAM_UNAVAILABLE',
-			try_again_after: iso(noon + minute),
-		});
+		// No level and no error: there is nothing yet, and nothing has failed.
+		expect(await askOne()).toEqual({ refresh_after: iso(noon + minute) });
 		release(new Response(usgsBody(feed())));
 		expect(await first).toMatchObject({ level_ft: 4861.7 });
 		expect(asked).toHaveLength(1);
