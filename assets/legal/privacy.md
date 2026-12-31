@@ -8,7 +8,7 @@ The app collects nothing. There are no accounts, no ads, no analytics, and no tr
 
 ## Your location
 
-Location is the only permission the app asks you for. The app uses your precise location on your phone, while the app is open. It opens the map of the lake you are on. It shows where you are, the depth there, your direction, and your speed. It does not save your position or send it anywhere.
+Location is the only permission the app asks you for. The app uses your precise location on your phone, while the app is open. It opens the map of the lake you are on or near. It shows where you are, the depth there, your direction, and your speed. It does not save your position or send it anywhere.
 
 You do not have to allow location. Without it, you can still move the map and tap a place to see its estimated depth. You can turn location off at any time in your phone's settings.
 
@@ -16,7 +16,7 @@ You do not have to allow location. Without it, you can still move the map and ta
 
 To find the water level, the app asks a government server about the lake on your screen. It asks the U.S. Geological Survey, the Colorado Division of Water Resources, or both. The connection is encrypted. The app asks when a map opens and when you come back to the app. It asks even if you typed your own level. It never asks before you agree to the terms of service.
 
-The server can see your IP address, the time, and which lake's gauge you asked for. It also sees the usual details that come with any web request. If your location opened that map, the server can work out that you are at that lake.
+The server can see your IP address, the time, and which lake's gauge you asked for. It also sees the usual details that come with any web request. If your location opened that map, the server can work out that you are at or near that lake.
 
 The app does not send your position, an account or device ID, or anything you typed. Each agency's own privacy policy says what it does with what it sees. It may keep it.
 

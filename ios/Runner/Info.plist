@@ -29,7 +29,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Your position is used to open the map of the lake you are on, and to show where you are, the estimated depth there, your heading, and your speed. The app does not send it anywhere.</string>
+	<string>Your position is used to open the map of the lake you are on or near, and to show where you are, the estimated depth there, your heading, and your speed. The app does not send it anywhere.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
