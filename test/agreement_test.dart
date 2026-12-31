@@ -150,8 +150,7 @@ void main() {
     expect(channels, readsCompass);
     expect(channels, readsBattery);
     expect(channels, isNot(keepsScreenOn));
-    // The USGS, then the state.
-    expect(network.clients, 2);
+    expect(network.clients, 1);
     final json = await SharedPreferencesAsync().getString('terms_agreement');
     final saved = jsonDecode(json!) as Map<String, Object?>;
     expect(saved.keys, {'version', 'sha256', 'agreed_at'});
@@ -228,8 +227,7 @@ void main() {
 
     expect(find.byType(DepthScreen), findsOneWidget);
     expect((await loadAgreement())!.agreedAt, noon);
-    // The USGS, then the state.
-    expect(network.clients, 2);
+    expect(network.clients, 1);
     await quit(tester);
   });
 

@@ -129,7 +129,6 @@ void main() {
                   )
                 : null,
             fetchGaugeLevel: () async => null,
-            onGaugeLevelChanged: (_) {},
             now: () => noon,
           ),
         ),

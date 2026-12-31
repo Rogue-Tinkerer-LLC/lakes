@@ -1,16 +1,12 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:lakes/about_page.dart';
 import 'package:lakes/depth_map.dart';
 import 'package:lakes/depth_screen.dart';
-import 'package:lakes/gauge.dart';
 import 'package:lakes/heading.dart';
 import 'package:lakes/help_page.dart';
 import 'package:lakes/info_button.dart';
@@ -43,7 +39,6 @@ void main() {
   late StreamController<double> compass;
   late DateTime now;
   late List<SavedLevel?> stored;
-  late List<SavedLevel> storedGauge;
 
   /// Each lookup of the gauge, for the test to answer.
   late List<Completer<SavedLevel?>> lookups;
@@ -53,7 +48,6 @@ void main() {
     compass = StreamController.broadcast();
     now = noon;
     stored = [];
-    storedGauge = [];
     lookups = [];
   });
 
@@ -99,7 +93,6 @@ void main() {
                 lookups.add(Completer());
                 return lookups.last.future;
               },
-          onGaugeLevelChanged: storedGauge.add,
           now: () => now,
         ),
       ),
@@ -677,7 +670,6 @@ void main() {
     expect(stored, [null]);
     // The gauge level stays, and is in use.
     expect(find.text('4860.2'), findsOneWidget);
-    expect(storedGauge, isEmpty);
   });
 
   testWidgets('leaves typing alone when the old level ends', (tester) async {
@@ -1078,8 +1070,7 @@ void main() {
       await show(tester);
       final wrong = <String>[];
       for (var tenths = 47514; tenths <= 48987; tenths++) {
-        // Each return to the app, once the interval is up, asks the gauge.
-        now = now.add(gaugeInterval);
+        // Each return to the app looks it up again.
         tester.binding.handleAppLifecycleStateChanged(
           AppLifecycleState.inactive,
         );
@@ -1252,7 +1243,6 @@ void main() {
       expectTheGauge(tester, '4861.7', 'USGS gauge, just now');
       expect(asksForLevel, findsNothing);
       expect(readout('21 ft'), findsOneWidget);
-      expect(storedGauge, [read]);
       expect(stored, isEmpty);
     });
 
@@ -1271,7 +1261,6 @@ void main() {
 
       expectTheGauge(tester, '4862.7', 'State gauge, just now');
       expect(readout('22 ft'), findsOneWidget);
-      expect(storedGauge, [newer]);
       expect(tester.getRect(row('Water level')), before);
     });
 
@@ -1316,7 +1305,6 @@ void main() {
         expectTheRowAndLine(tester, line);
         expect(hint(tester), '4861.7');
         expect(readout('21 ft'), findsOneWidget);
-        expect(storedGauge, isEmpty);
       });
     }
 
@@ -1338,7 +1326,6 @@ void main() {
 
       expectAnEmptyRow(tester);
       expect(asksForLevel, findsOneWidget);
-      expect(storedGauge, isEmpty);
     });
 
     testWidgets('a saved level over 7 days old is not shown', (tester) async {
@@ -1419,234 +1406,43 @@ void main() {
       expect(stored.single!.feet, 4870);
     });
 
-    testWidgets('is asked again on return, after 5 minutes', (tester) async {
+    testWidgets('is asked again on each return', (tester) async {
       await show(tester);
       expect(lookups, hasLength(1));
       await answer(tester, null);
-
-      now = noon.add(const Duration(minutes: 4, seconds: 59));
-      await comeBack(tester);
-      expect(lookups, hasLength(1));
+      expectAnEmptyRow(tester);
 
       now = noon.add(const Duration(minutes: 5));
       await comeBack(tester);
       expect(lookups, hasLength(2));
-      expectAnEmptyRow(tester);
       await answer(tester, read);
       expectTheGauge(tester, '4861.7', 'USGS gauge, 5 minutes ago');
-
-      now = noon.add(const Duration(minutes: 9));
-      await comeBack(tester);
-      expect(lookups, hasLength(2));
     });
 
-    group('a lookup overtaken by a later one', () {
-      final newer = SavedLevel(
-        4861.7,
-        LevelSource.usgs,
-        noon.add(const Duration(minutes: 5)),
-      );
+    testWidgets('can take its level back for an older one', (tester) async {
+      now = noon.add(const Duration(hours: 1));
+      await show(tester, savedGaugeLevel: SavedLevel(4870, read.source, now));
+      await answer(tester, read);
 
-      /// Leaves the first lookup running, and the second one answered.
-      Future<Completer<SavedLevel?>> overtake(WidgetTester tester) async {
-        await show(tester);
-        now = noon.add(const Duration(minutes: 6));
-        await comeBack(tester);
-        expect(lookups, hasLength(2));
-        await answer(tester, newer);
-        expectTheGauge(tester, '4861.7', 'USGS gauge, 1 minute ago');
-        return lookups.first;
-      }
-
-      testWidgets('cannot fail it', (tester) async {
-        final first = await overtake(tester);
-        first.complete(null);
-        await tester.pump();
-        await tester.pump();
-
-        expectTheGauge(tester, '4861.7', 'USGS gauge, 1 minute ago');
-      });
-
-      // An older reading would lose to the one held, whichever lookup it is of.
-      for (final (name, minutes) in [('as new a', 5), ('a newer', 6)]) {
-        testWidgets('cannot replace its level with $name reading', (
-          tester,
-        ) async {
-          final first = await overtake(tester);
-          final setAt = noon.add(Duration(minutes: minutes));
-          first.complete(SavedLevel(4860, LevelSource.state, setAt));
-          await tester.pump();
-          await tester.pump();
-
-          expectTheGauge(tester, '4861.7', 'USGS gauge, 1 minute ago');
-          expect(storedGauge, [newer]);
-        });
-      }
+      expectTheGauge(tester, '4861.7', 'USGS gauge, 1 hour ago');
     });
 
-    testWidgets('keeps a newer reading over an older one of the backup', (
+    testWidgets('has a level only until the end the server gives', (
       tester,
     ) async {
-      now = noon.add(const Duration(minutes: 6));
-      final held = SavedLevel(4861.8, LevelSource.usgs, noon);
-      // The state answers with readings that end half an hour before.
-      final end = noon.subtract(const Duration(minutes: 30));
-      final body = jsonEncode({
-        'ResultList': [
-          for (var i = 0; i < 200; i++)
-            {
-              'measDateTime': end
-                  .subtract(Duration(minutes: 15 * i))
-                  .toIso8601String(),
-              'measValue': 4860.8,
-              'measUnit': 'ft',
-            },
-        ],
-      });
-      final asked = <String>[];
-      await show(
+      await show(tester);
+      final end = noon.add(const Duration(hours: 5));
+      await answer(
         tester,
-        savedGaugeLevel: held,
-        fetch: () => fetchGaugeLevel(
-          lake,
-          now: () => now,
-          newClient: () => MockClient((request) async {
-            asked.add(request.url.host);
-            return request.url.host.contains('usgs')
-                ? http.Response('down', 503)
-                : http.Response(body, 200);
-          }),
-        ),
+        SavedLevel(4861.7, LevelSource.usgs, noon, useUntil: end),
       );
-      await fixAt(tester, 0);
+      now = end;
       await tester.pump(const Duration(seconds: 1));
+      expectTheGauge(tester, '4861.7', 'USGS gauge, 5 hours ago');
 
-      expect(asked, ['api.waterdata.usgs.gov', 'dwr.state.co.us']);
-      expectTheGauge(tester, '4861.8', 'USGS gauge, 6 minutes ago');
-      expect(readout('21 ft'), findsOneWidget);
-      expect(storedGauge, isEmpty);
-      expect(find.byIcon(Icons.priority_high), findsNothing);
-    });
-
-    group('a feed with too few readings', () {
-      /// [count] readings up to 20 minutes ago, the newest [stuck] of them
-      /// wrong.
-      List<(DateTime, double)> feed(int count, {int stuck = 0}) => [
-        for (var i = 0; i < count; i++)
-          (
-            now.subtract(Duration(minutes: 20 + 15 * i)),
-            i < stuck ? 4884.0 : 4861.7,
-          ),
-      ];
-
-      Future<SavedLevel?> Function() real({
-        required List<(DateTime, double)> usgs,
-        required List<(DateTime, double)> state,
-        required List<String> asked,
-      }) =>
-          () => fetchGaugeLevel(
-            lake,
-            now: () => now,
-            newClient: () => MockClient((request) async {
-              asked.add(request.url.host);
-              return http.Response(
-                jsonEncode(
-                  request.url.host.contains('usgs')
-                      ? {
-                          'features': [
-                            for (final (time, feet) in usgs)
-                              {
-                                'properties': {
-                                  'time': time.toIso8601String(),
-                                  'value': '$feet',
-                                  'unit_of_measure': 'ft',
-                                },
-                              },
-                          ],
-                        }
-                      : {
-                          'ResultList': [
-                            for (final (time, feet) in state)
-                              {
-                                'measDateTime': time.toIso8601String(),
-                                'measValue': feet,
-                                'measUnit': 'ft',
-                              },
-                          ],
-                        },
-                ),
-                200,
-              );
-            }),
-          );
-
-      const both = ['api.waterdata.usgs.gov', 'dwr.state.co.us'];
-
-      testWidgets('sends the lookup on to the backup', (tester) async {
-        final asked = <String>[];
-        await show(
-          tester,
-          fetch: real(
-            usgs: feed(100, stuck: 80),
-            state: feed(288),
-            asked: asked,
-          ),
-        );
-        await fixAt(tester, 0);
-        await tester.pump(const Duration(seconds: 1));
-
-        expect(asked, both);
-        expectTheGauge(tester, '4861.7', 'State gauge, 20 minutes ago');
-        expect(readout('21 ft'), findsOneWidget);
-        expect(storedGauge.single.source, LevelSource.state);
-      });
-
-      testWidgets('from both leaves the gauge level held in use', (
-        tester,
-      ) async {
-        now = noon.add(const Duration(days: 1));
-        final asked = <String>[];
-        await show(
-          tester,
-          savedGaugeLevel: SavedLevel(4861.8, LevelSource.usgs, noon),
-          fetch: real(
-            usgs: feed(150, stuck: 80),
-            state: feed(150, stuck: 80),
-            asked: asked,
-          ),
-        );
-        await fixAt(tester, 0);
-        await tester.pump(const Duration(seconds: 1));
-
-        expect(asked, both);
-        expectTheRowAndLine(tester, 'USGS gauge, 1 day ago');
-        expect(hint(tester), '4861.8');
-        expect(readout('21 ft'), findsOneWidget);
-        expect(storedGauge, isEmpty);
-        expect(find.byIcon(Icons.priority_high), findsNothing);
-      });
-
-      testWidgets('from both leaves a typed level as it is', (tester) async {
-        final asked = <String>[];
-        await show(
-          tester,
-          savedLevel: typed,
-          fetch: real(
-            usgs: feed(150, stuck: 80),
-            state: feed(150, stuck: 80),
-            asked: asked,
-          ),
-        );
-        await fixAt(tester, 0);
-        await tester.pump(const Duration(seconds: 1));
-
-        expect(asked, both);
-        expect(find.widgetWithText(TextField, '4861.7'), findsOneWidget);
-        expect(find.text('Entered just now'), findsOneWidget);
-        expect(readout('21 ft'), findsOneWidget);
-        expect(stored, isEmpty);
-        expect(storedGauge, isEmpty);
-      });
+      now = end.add(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expectAnEmptyRow(tester);
     });
 
     testWidgets('takes a reading older than one too far ahead to use', (
@@ -1660,22 +1456,6 @@ void main() {
       await answer(tester, read);
 
       expectTheGauge(tester, '4861.7', 'USGS gauge, just now');
-      expect(storedGauge, [read]);
-    });
-
-    testWidgets('is asked again on return after the clock is set back', (
-      tester,
-    ) async {
-      await show(tester);
-      await answer(tester, null);
-
-      now = noon.subtract(const Duration(minutes: 4));
-      await comeBack(tester);
-      expect(lookups, hasLength(1));
-
-      now = noon.subtract(const Duration(days: 1));
-      await comeBack(tester);
-      expect(lookups, hasLength(2));
     });
 
     testWidgets('is not asked again while the app stays open', (tester) async {
@@ -1700,15 +1480,12 @@ void main() {
       expect(hint(tester), '4861.7');
     });
 
-    testWidgets('an answer after the screen closes is still stored', (
-      tester,
-    ) async {
+    testWidgets('can answer after the screen closes', (tester) async {
       await show(tester);
       await tester.pumpWidget(const SizedBox());
       await answer(tester, read);
 
       expect(tester.takeException(), isNull);
-      expect(storedGauge, [read]);
     });
   });
 

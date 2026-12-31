@@ -166,11 +166,9 @@ void main() {
       final screen = await launch(tester);
       final now = DateTime.now();
       screen.onLevelChanged(SavedLevel(4870, LevelSource.typed, now));
-      screen.onGaugeLevelChanged(SavedLevel(4871, LevelSource.usgs, now));
       await tester.pump();
 
       expect((await loadLevel(screen.lake.id))?.feet, 4870);
-      expect((await loadGaugeLevel(screen.lake.id))?.feet, 4871);
     });
 
     testWidgets('entered outside the lake gives way to the gauge', (

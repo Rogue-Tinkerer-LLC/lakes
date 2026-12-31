@@ -66,7 +66,6 @@ void main() {
     onLevelChanged: stored.add,
     savedGaugeLevel: null,
     fetchGaugeLevel: () async => null,
-    onGaugeLevelChanged: (_) {},
     now: () => now,
   );
 

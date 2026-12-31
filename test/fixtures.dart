@@ -174,3 +174,22 @@ KeepScreenOn screenLeftAlone() => KeepScreenOn(
   battery: const Stream.empty(),
   wakelock: ({required enable}) async {},
 );
+
+/// The body of our server's answer about these lakes, given at [noon].
+String gaugeBody(Map<String, Object?> lakes) =>
+    jsonEncode({'now': noon.toIso8601String(), 'lakes': lakes});
+
+/// What the server says of a lake with a level read 20 minutes before [noon].
+Map<String, Object?> gaugeLevel(double feet, {String source = 'usgs'}) => {
+  'water': {'level': feet, 'unit': 'ft'},
+  'read_at': '2027-06-01T11:40:00Z',
+  'source': source,
+  'use_until': '2027-06-07T12:00:00Z',
+  'refresh_after': '2027-06-01T12:15:00Z',
+};
+
+/// What the server says of a lake in trouble.
+Map<String, Object?> gaugeError(String error) => {
+  'error': error,
+  'try_again_after': '2027-06-01T13:00:00Z',
+};

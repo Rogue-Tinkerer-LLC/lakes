@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'depth_screen.dart';
+import 'gauge.dart';
 import 'keep_screen_on.dart';
 import 'lake.dart';
 import 'level.dart';
@@ -10,6 +11,9 @@ import 'level_store.dart';
 import 'location.dart';
 import 'map_painter.dart';
 import 'map_view.dart';
+
+/// How long to wait before asking the server again, when it did not say.
+const gaugeInterval = Duration(minutes: 5);
 
 /// A lake with its grid, and the levels kept from the last time it was open.
 typedef OpenedLake = ({
@@ -28,7 +32,7 @@ class LakeHome extends StatefulWidget {
     required this.openLake,
     required this.location,
     required this.compass,
-    required this.fetchGaugeLevel,
+    required this.fetchGaugeLevels,
     required this.keepScreenOn,
     this.now = DateTime.now,
   });
@@ -43,11 +47,8 @@ class LakeHome extends StatefulWidget {
 
   /// Listened to again for each lake.
   final Stream<double> compass;
-  final Future<SavedLevel?> Function(
-    Lake lake, {
-    required Future<bool> Function() inView,
-  })
-  fetchGaugeLevel;
+  final Future<Map<String, GaugeAnswer>> Function(List<LakeInfo> lakes)
+  fetchGaugeLevels;
 
   /// For the menu, and disposed of with this widget.
   final KeepScreenOn keepScreenOn;
@@ -75,15 +76,14 @@ class _LakeHomeState extends State<LakeHome> {
   /// Whether the user has picked a map.
   bool _picked = false;
 
-  /// The last time each lake's gauge was asked, by the lake's id. Kept here
-  /// since the limit on asking outlasts a lake's screen.
-  final _gaugeAsks = <String, GaugeAsk>{};
+  /// The server's last answer, by the lake's id, and when it came. Kept here
+  /// since it is about every lake. Null until it has been asked.
+  ({DateTime at, Map<String, GaugeAnswer> lakes})? _gauges;
 
-  /// The last level saved from each lake's gauge in this run, by the lake's id.
-  final _gaugeLevels = <String, SavedLevel>{};
+  /// The request that is under way, for whichever lakes open meanwhile.
+  Future<void>? _asking;
 
-  /// Ends when the open lake makes way for another, or for good.
-  var _closed = Completer<void>();
+  final _closed = Completer<void>();
 
   /// Shared, since each lake's screen listens anew.
   late final Stream<LocationUpdate> _location;
@@ -130,10 +130,38 @@ class _LakeHomeState extends State<LakeHome> {
   void _switchTo(String id) {
     if (id == _id) return;
     _releasePainter();
-    _closed.complete();
-    _closed = Completer();
     setState(() => _opened = null);
     unawaited(_open(id));
+  }
+
+  /// The last level the server gave for a lake, once it has been asked if that
+  /// is due.
+  Future<SavedLevel?> _gaugeLevel(String id) async {
+    if (_gaugeIsDue(id)) _asking ??= _askGauges();
+    await _asking;
+    return _gauges?.lakes[id]?.level;
+  }
+
+  bool _gaugeIsDue(String id) {
+    final last = _gauges;
+    if (last == null) return true;
+    final wait = last.lakes[id]?.wait ?? gaugeInterval;
+    // Either way, since the clock can be set back.
+    return widget.now().difference(last.at).abs() >= wait;
+  }
+
+  Future<void> _askGauges() async {
+    // The state has no widget once the app has closed.
+    final home = widget;
+    if (await inView(closed: _closed.future)) {
+      final lakes = await home.fetchGaugeLevels(home.lakes);
+      _gauges = (at: home.now(), lakes: lakes);
+      // All of them, for when there is no signal at the next lake.
+      for (final MapEntry(key: id, value: (:level, wait: _)) in lakes.entries) {
+        if (level != null) unawaited(saveGaugeLevel(id, level));
+      }
+    }
+    _asking = null;
   }
 
   void _pick(String id) {
@@ -219,32 +247,7 @@ class _LakeHomeState extends State<LakeHome> {
       savedLevel: opened.savedLevel,
       onLevelChanged: (level) => saveLevel(lake.id, level),
       savedGaugeLevel: opened.savedGaugeLevel,
-      gaugeAsk: _gaugeAsks[lake.id],
-      fetchGaugeLevel: () {
-        final closed = _closed.future;
-        final answer = widget.fetchGaugeLevel(
-          lake,
-          inView: () async {
-            final shown = await inView(closed: closed);
-            // Cut short, so it does not count toward the limit.
-            if (!shown) _gaugeAsks.remove(lake.id);
-            return shown;
-          },
-        );
-        _gaugeAsks[lake.id] = (at: widget.now(), answer: answer);
-        return answer;
-      },
-      onGaugeLevelChanged: (level) {
-        // A closed screen does not know what a later one of its lake got.
-        final saved = _gaugeLevels[lake.id];
-        if (saved != null &&
-            saved.isFresh(widget.now(), lake.maxLevelAge) &&
-            saved.setAt.isAfter(level.setAt)) {
-          return;
-        }
-        _gaugeLevels[lake.id] = level;
-        unawaited(saveGaugeLevel(lake.id, level));
-      },
+      fetchGaugeLevel: () => _gaugeLevel(lake.id),
       keepScreenOn: widget.keepScreenOn,
       now: widget.now,
     );

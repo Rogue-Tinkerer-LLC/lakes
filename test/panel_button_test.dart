@@ -59,7 +59,6 @@ void main() {
             lookups.add(Completer());
             return lookups.last.future;
           },
-          onGaugeLevelChanged: (_) {},
           now: () => now,
         ),
       ),
@@ -450,7 +449,6 @@ void main() {
                   onLevelChanged: (_) {},
                   savedGaugeLevel: null,
                   fetchGaugeLevel: () async => null,
-                  onGaugeLevelChanged: (_) {},
                   now: () => now,
                 );
               },

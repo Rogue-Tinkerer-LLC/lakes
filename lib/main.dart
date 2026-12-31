@@ -45,7 +45,7 @@ Future<void> main() async {
           openLake: _openLake,
           location: locationUpdates(),
           compass: compassUpdates(),
-          fetchGaugeLevel: fetchGaugeLevel,
+          fetchGaugeLevels: fetchGaugeLevels,
           keepScreenOn: KeepScreenOn(
             always: always,
             whileCharging: whileCharging,

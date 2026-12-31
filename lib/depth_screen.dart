@@ -28,11 +28,6 @@ const worstAccuracyM = 100.0;
 const firstFixWait = Duration(seconds: 10);
 const typingPause = Duration(milliseconds: 600);
 
-const gaugeInterval = Duration(minutes: 5);
-
-/// One lookup of a lake's gauge, whether or not it has ended.
-typedef GaugeAsk = ({DateTime at, Future<SavedLevel?> answer});
-
 class DepthScreen extends StatefulWidget {
   const DepthScreen({
     super.key,
@@ -45,9 +40,7 @@ class DepthScreen extends StatefulWidget {
     required this.savedLevel,
     required this.onLevelChanged,
     required this.savedGaugeLevel,
-    this.gaugeAsk,
     required this.fetchGaugeLevel,
-    required this.onGaugeLevelChanged,
     required this.keepScreenOn,
     this.now = DateTime.now,
   });
@@ -70,15 +63,8 @@ class DepthScreen extends StatefulWidget {
   /// The last level the lake gauge gave.
   final SavedLevel? savedGaugeLevel;
 
-  /// The last time an earlier screen asked this lake's gauge. Null when none
-  /// has in this run.
-  final GaugeAsk? gaugeAsk;
-
-  /// Looks up the level now, or gives null when it cannot.
+  /// Gives the newest level there is, or null when the lookup has none.
   final Future<SavedLevel?> Function() fetchGaugeLevel;
-
-  /// Called for an answer that comes after this screen has closed, too.
-  final ValueChanged<SavedLevel> onGaugeLevelChanged;
 
   /// For the menu.
   final KeepScreenOn keepScreenOn;
@@ -106,7 +92,6 @@ class _DepthScreenState extends State<DepthScreen> {
 
   SavedLevel? _saved;
   late SavedLevel? _gauge = widget.savedGaugeLevel;
-  DateTime? _gaugeAsked;
 
   /// Whether any lookup has ended. A later one that runs takes nothing back.
   bool _lookedUp = false;
@@ -164,7 +149,6 @@ class _DepthScreenState extends State<DepthScreen> {
       onHide: _onHide,
       onResume: _askGauge,
     );
-    if (widget.gaugeAsk case final ask?) unawaited(_awaitGauge(ask));
     unawaited(_askGauge());
   }
 
@@ -183,37 +167,13 @@ class _DepthScreenState extends State<DepthScreen> {
   }
 
   Future<void> _askGauge() async {
-    final asked = _gaugeAsked;
-    // Either way, since the clock can be set back.
-    if (asked != null && widget.now().difference(asked).abs() < gaugeInterval) {
-      return;
-    }
-    await _awaitGauge((at: widget.now(), answer: widget.fetchGaugeLevel()));
-  }
-
-  Future<void> _awaitGauge(GaugeAsk ask) async {
-    // The state has no widget once the screen has closed.
-    final screen = widget;
-    _gaugeAsked = ask.at;
-    final level = await ask.answer;
-    // A later lookup knows better, whichever of them ends last.
-    if (_gaugeAsked != ask.at) return;
-    final held = _gauge;
-    // The backup runs behind, so its reading can be older than the one held.
-    final older =
-        level != null &&
-        held != null &&
-        held.isFresh(screen.now(), screen.lake.maxLevelAge) &&
-        held.setAt.isAfter(level.setAt);
-    if (mounted) {
-      setState(() {
-        _lookedUp = true;
-        if (level != null && !older) _gauge = level;
-        _askLevel();
-      });
-    }
-    // Even with the screen closed, for the next time its lake is open.
-    if (level != null && !older) screen.onGaugeLevelChanged(level);
+    final level = await widget.fetchGaugeLevel();
+    if (!mounted) return;
+    setState(() {
+      _lookedUp = true;
+      _gauge = level ?? _gauge;
+      _askLevel();
+    });
   }
 
   void _onShow() {

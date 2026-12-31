@@ -67,9 +67,8 @@ void main() {
   late StreamController<LocationUpdate> location;
   late StreamController<double> compass;
 
-  /// Every load, in order, and each lookup of the gauge for the test to answer.
+  /// Every load, in order.
   late List<String> loads;
-  late List<(String, Completer<SavedLevel?>)> lookups;
   late Map<String, Completer<void>> held;
   late List<Lake> opened;
   late DateTime now;
@@ -81,7 +80,6 @@ void main() {
     location = StreamController();
     compass = StreamController.broadcast();
     loads = [];
-    lookups = [];
     held = {};
     opened = [];
     now = noon;
@@ -111,11 +109,7 @@ void main() {
     WidgetTester tester, {
     String first = 'fern',
     Stream<LocationUpdate>? updates,
-    Future<SavedLevel?> Function(
-      Lake lake, {
-      required Future<bool> Function() inView,
-    })?
-    fetch,
+    Future<Map<String, GaugeAnswer>> Function(List<LakeInfo> lakes)? fetch,
   }) async {
     tester.view.physicalSize = const Size(360, 740);
     tester.view.devicePixelRatio = 1;
@@ -134,12 +128,8 @@ void main() {
           openLake: open,
           location: updates ?? location.stream,
           compass: compass.stream,
-          fetchGaugeLevel:
-              fetch ??
-              (lake, {required inView}) {
-                lookups.add((lake.id, Completer()));
-                return lookups.last.$2.future;
-              },
+          // On its way for good, unless the test is about it.
+          fetchGaugeLevels: fetch ?? (_) => Completer<Never>().future,
           now: () => now,
         ),
       ),
@@ -495,54 +485,6 @@ void main() {
       expect((await loadLevel('fern'))?.feet, 4861);
     });
 
-    testWidgets('asks the gauge only for the open lake', (tester) async {
-      await show(tester);
-      expect([for (final (id, _) in lookups) id], ['fern']);
-
-      await pick(tester, 'Moss Lake');
-      expect([for (final (id, _) in lookups) id], ['fern', 'moss']);
-
-      // The timers of the old lake are gone.
-      await tester.pump(const Duration(minutes: 10));
-      expect([for (final (id, _) in lookups) id], ['fern', 'moss']);
-    });
-
-    testWidgets('files a late answer under the old lake only', (tester) async {
-      await show(tester);
-      await pick(tester, 'Moss Lake');
-      lookups.first.$2.complete(level(4888, LevelSource.usgs));
-      await settle(tester);
-      await phoneOn(tester, 1);
-
-      expect(find.textContaining('4888', skipOffstage: false), findsNothing);
-      // The depth that level would give here.
-      expect(find.text('48 ft'), findsNothing);
-      expect((await loadGaugeLevel('fern'))?.feet, 4888);
-      expect(await loadGaugeLevel('moss'), isNull);
-
-      lookups.last.$2.complete(level(4866, LevelSource.state));
-      await settle(tester);
-      expect(find.text('26 ft'), findsOneWidget);
-      expect((await loadGaugeLevel('moss'))?.feet, 4866);
-      expect((await loadGaugeLevel('fern'))?.feet, 4888);
-    });
-
-    testWidgets('files an answer that comes as the new lake loads', (
-      tester,
-    ) async {
-      await show(tester);
-      held['moss'] = Completer();
-      await pick(tester, 'Moss Lake');
-      lookups.single.$2.complete(level(4888, LevelSource.usgs));
-      await settle(tester);
-      held['moss']!.complete();
-      await settle(tester);
-
-      expect(find.textContaining('4888', skipOffstage: false), findsNothing);
-      expect((await loadGaugeLevel('fern'))?.feet, 4888);
-      expect(await loadGaugeLevel('moss'), isNull);
-    });
-
     testWidgets('files a level under the lake it was entered for', (
       tester,
     ) async {
@@ -664,296 +606,261 @@ void main() {
     });
   });
 
-  group('the limit on asking a gauge', () {
-    List<String> asked() => [for (final (id, _) in lookups) id];
+  group('the gauges', () {
+    late List<Completer<http.Response>> requests;
+    setUp(() => requests = []);
 
-    Future<void> comeBack(WidgetTester tester) async {
-      for (final state in [
-        AppLifecycleState.inactive,
-        AppLifecycleState.resumed,
-      ]) {
-        tester.binding.handleAppLifecycleStateChanged(state);
-      }
+    Future<void> start(WidgetTester tester, {String first = 'fern'}) => show(
+      tester,
+      first: first,
+      fetch: (lakes) => fetchGaugeLevels(
+        lakes,
+        now: () => now,
+        newClient: () => MockClient((request) {
+          requests.add(Completer());
+          return requests.last.future;
+        }),
+      ),
+    );
+
+    Future<void> answer(WidgetTester tester, Map<String, Object?> lakes) async {
+      requests.last.complete(http.Response(gaugeBody(lakes), 200));
       await settle(tester);
     }
 
-    testWidgets('holds for each lake across switches', (tester) async {
-      await show(tester);
-      await phoneOn(tester, 0, aside: 50);
-      expect(asked(), ['fern']);
-      await pick(tester, 'Moss Lake');
-      expect(asked(), ['fern', 'moss']);
-      await pick(tester, 'Fern Lake');
-      await pick(tester, 'Moss Lake');
-      await phoneOn(tester, 0);
-      expectOpen(tester, 'Fern Lake');
-      expect(asked(), ['fern', 'moss']);
-    });
-
-    testWidgets('counts from the last ask, not from the switch', (
-      tester,
-    ) async {
-      await show(tester);
-      now = noon.add(const Duration(minutes: 2));
-      await pick(tester, 'Moss Lake');
-      now = noon.add(const Duration(minutes: 4));
-      await pick(tester, 'Fern Lake');
-      now = noon.add(gaugeInterval - const Duration(seconds: 1));
-      await comeBack(tester);
-      expect(asked(), ['fern', 'moss']);
-
-      now = noon.add(gaugeInterval);
-      await comeBack(tester);
-      expect(asked(), ['fern', 'moss', 'fern']);
-
-      // That one counts for the next switch in turn.
-      now = noon.add(const Duration(minutes: 7));
-      await pick(tester, 'Moss Lake');
-      expect(asked(), ['fern', 'moss', 'fern', 'moss']);
-      now = noon.add(const Duration(minutes: 9));
-      await pick(tester, 'Fern Lake');
-      expect(asked(), ['fern', 'moss', 'fern', 'moss']);
-    });
-
-    testWidgets('lets a lake opened after the interval ask', (tester) async {
-      await show(tester);
-      await pick(tester, 'Moss Lake');
-      now = noon.add(gaugeInterval);
-      await pick(tester, 'Fern Lake');
-      expect(asked(), ['fern', 'moss', 'fern']);
-    });
-
-    testWidgets('shows the saved gauge level meanwhile', (tester) async {
-      await show(tester);
-      lookups.single.$2.complete(level(4861, LevelSource.usgs));
+    Future<void> fail(WidgetTester tester) async {
+      requests.last.complete(http.Response('', 503));
       await settle(tester);
-      await pick(tester, 'Moss Lake');
-      await pick(tester, 'Fern Lake');
-      await phoneOn(tester, 0);
+    }
 
-      expect(asked(), ['fern', 'moss']);
-      expect(
-        find.descendant(
-          of: find.byType(MapReadout),
-          matching: find.text('21 ft'),
-        ),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('counts a failed ask, and still asks for a level', (
-      tester,
-    ) async {
-      await show(tester);
-      lookups.single.$2.complete(null);
+    /// Without leaving the screen for long enough to hide the app.
+    Future<void> glance(WidgetTester tester) async {
+      go(tester, [AppLifecycleState.inactive, AppLifecycleState.resumed]);
       await settle(tester);
-      await pick(tester, 'Moss Lake');
-      await pick(tester, 'Fern Lake');
-      expect(asked(), ['fern', 'moss']);
-
-      // Nothing is on its way, so the panel comes out by itself.
-      await tester.pump(const Duration(seconds: 1));
-      await settle(tester);
-      expect(find.byType(TextField), findsOneWidget);
-    });
+    }
 
     Finder readout(String text) =>
         find.descendant(of: find.byType(MapReadout), matching: find.text(text));
 
-    for (final (name, wait, asks) in [
-      ('within the interval', Duration.zero, ['fern', 'moss']),
-      ('after it', gaugeInterval, ['fern', 'moss', 'fern']),
-    ]) {
-      testWidgets('shows a late answer on the way back $name', (tester) async {
-        await show(tester);
-        await pick(tester, 'Moss Lake');
-        lookups.first.$2.complete(level(4861, LevelSource.usgs));
-        await settle(tester);
-        now = noon.add(wait);
-        await pick(tester, 'Fern Lake');
-        await phoneOn(tester, 0);
+    final fern = gaugeLevel(4861);
+    final moss = gaugeLevel(4866, source: 'state');
 
-        expect(asked(), asks);
+    testWidgets('are all asked at once, and each lake gets its own', (
+      tester,
+    ) async {
+      await start(tester);
+      await phoneOn(tester, 0);
+      await answer(tester, {'fern': fern, 'moss': moss});
+      expect(readout('21 ft'), findsOneWidget);
+
+      await phoneOn(tester, 1);
+      expectOpen(tester, 'Moss Lake');
+      // The new map waits for a position of its own.
+      await phoneOn(tester, 1);
+      expect(readout('26 ft'), findsOneWidget);
+      expect(requests, hasLength(1));
+    });
+
+    testWidgets('have every level saved, for a lake with no signal', (
+      tester,
+    ) async {
+      await start(tester);
+      await answer(tester, {'fern': fern, 'moss': moss});
+
+      final saved = (await loadGaugeLevel('moss'))!;
+      expect(saved.feet, 4866);
+      expect(saved.source, LevelSource.state);
+      expect(saved.setAt, noon.subtract(const Duration(minutes: 20)));
+      expect(saved.useUntil, noon.add(const Duration(days: 6)));
+      expect((await loadGaugeLevel('fern'))?.feet, 4861);
+      expect(await loadGaugeLevel('reed'), isNull);
+
+      // The next run has no signal.
+      await tester.pumpWidget(const SizedBox());
+      location = StreamController();
+      now = noon.add(const Duration(hours: 3));
+      await start(tester, first: 'moss');
+      await fail(tester);
+      await phoneOn(tester, 1, after: const Duration(hours: 3));
+      expect(readout('26 ft'), findsOneWidget);
+    });
+
+    for (final (name, error) in [
+      ('an outage', null),
+      ('trouble at the lake', gaugeError('UPSTREAM_UNAVAILABLE')),
+      ('trouble it does not know', gaugeError('NEW')),
+      ('a level out of range', gaugeLevel(9999)),
+    ]) {
+      testWidgets('leave the saved level in use through $name', (tester) async {
+        await saveGaugeLevel('fern', level(4861, LevelSource.usgs));
+        await start(tester);
+        await phoneOn(tester, 0);
+        await (error == null ? fail(tester) : answer(tester, {'fern': error}));
+
         expect(readout('21 ft'), findsOneWidget);
+        expect((await loadGaugeLevel('fern'))?.feet, 4861);
+        expect(requests, hasLength(1));
       });
     }
 
-    testWidgets('shows an answer that comes after the way back', (
+    testWidgets('are asked again only when the open lake is due', (
       tester,
     ) async {
-      await show(tester);
+      await start(tester);
+      // Fern is due after 15 minutes, and Moss after an hour.
+      final trouble = gaugeError('READINGS_NOT_TRUSTED');
+      await answer(tester, {'fern': fern, 'moss': trouble});
+
+      now = noon.add(const Duration(minutes: 14, seconds: 59));
+      await glance(tester);
+      expect(requests, hasLength(1));
+
+      now = noon.add(const Duration(minutes: 59, seconds: 59));
       await pick(tester, 'Moss Lake');
+      await glance(tester);
+      expect(requests, hasLength(1));
+
       await pick(tester, 'Fern Lake');
-      await phoneOn(tester, 0);
-      // The lookup still runs, so it is too soon to ask for a level.
+      expect(requests, hasLength(2));
+      await answer(tester, {'fern': fern, 'moss': trouble});
+
+      // Moss counts from that answer, which also told of it.
+      now = noon.add(const Duration(minutes: 60));
+      await pick(tester, 'Moss Lake');
+      expect(requests, hasLength(2));
+    });
+
+    for (final (name, lakes) in [
+      ('a failure', null),
+      ('an answer without the lake', <String, Object?>{}),
+    ]) {
+      testWidgets('are asked again 5 minutes after $name', (tester) async {
+        await start(tester);
+        await (lakes == null ? fail(tester) : answer(tester, lakes));
+        // Nothing is on its way, so the panel comes out by itself.
+        expect(find.byType(TextField), findsOneWidget);
+
+        now = noon.add(gaugeInterval - const Duration(seconds: 1));
+        await glance(tester);
+        expect(requests, hasLength(1));
+        now = noon.add(gaugeInterval);
+        await glance(tester);
+        expect(requests, hasLength(2));
+        await answer(tester, {'fern': fern});
+        expect(find.text('USGS gauge, 25 minutes ago'), findsOneWidget);
+      });
+    }
+
+    testWidgets('are asked again after the clock is set back', (tester) async {
+      await start(tester);
+      await answer(tester, {'fern': fern});
+
+      now = noon.subtract(const Duration(days: 1));
+      await glance(tester);
+      expect(requests, hasLength(2));
+      await fail(tester);
+    });
+
+    testWidgets('are asked once while the answer is on its way', (
+      tester,
+    ) async {
+      await start(tester);
+      now = noon.add(const Duration(seconds: 15));
+      await glance(tester);
+      await pick(tester, 'Moss Lake');
+      // It may still bring a level, so it is too soon to ask for one.
       await tester.pump(const Duration(seconds: 1));
       await settle(tester);
       expect(find.byType(TextField), findsNothing);
+      expect(requests, hasLength(1));
 
-      lookups.first.$2.complete(level(4861, LevelSource.usgs));
-      await settle(tester);
-      expect(asked(), ['fern', 'moss']);
-      expect(readout('21 ft'), findsOneWidget);
-      expect((await loadGaugeLevel('fern'))?.feet, 4861);
+      await answer(tester, {'fern': gaugeLevel(4888), 'moss': moss});
+      await phoneOn(tester, 1);
+      expect(find.textContaining('4888', skipOffstage: false), findsNothing);
+      expect(readout('26 ft'), findsOneWidget);
+      expect((await loadGaugeLevel('fern'))?.feet, 4888);
     });
 
-    testWidgets('keeps a newer saved level over a late answer', (tester) async {
-      await saveGaugeLevel('fern', level(4861, LevelSource.usgs));
-      await show(tester);
+    testWidgets('reach a lake whose map was still loading', (tester) async {
+      await start(tester);
+      held['moss'] = Completer();
       await pick(tester, 'Moss Lake');
-      lookups.first.$2.complete(
-        SavedLevel(
-          4850,
-          LevelSource.state,
-          noon.subtract(const Duration(hours: 1)),
-        ),
-      );
+      await answer(tester, {'moss': moss});
+      held['moss']!.complete();
       await settle(tester);
+      await phoneOn(tester, 1);
 
+      expect(readout('26 ft'), findsOneWidget);
+    });
+
+    testWidgets('are asked even with a typed level in use', (tester) async {
+      await saveLevel('fern', level(4871));
+      await start(tester);
+      await phoneOn(tester, 0);
+      await answer(tester, {'fern': fern});
+
+      expect(requests, hasLength(1));
+      expect(readout('31 ft'), findsOneWidget);
+      expect((await loadLevel('fern'))?.source, LevelSource.typed);
+    });
+
+    testWidgets('have their answer saved after the app closes', (tester) async {
+      await start(tester);
+      await tester.pumpWidget(const SizedBox());
+      await answer(tester, {'fern': fern});
+
+      expect(tester.takeException(), isNull);
       expect((await loadGaugeLevel('fern'))?.feet, 4861);
     });
 
-    for (final (name, closed) in [
-      ('late', false),
-      ('after the app closes', true),
-    ]) {
-      testWidgets('keeps a newer answer over one that comes $name', (
-        tester,
-      ) async {
-        await show(tester);
-        await pick(tester, 'Moss Lake');
-        now = noon.add(gaugeInterval);
-        await pick(tester, 'Fern Lake');
-        expect(asked(), ['fern', 'moss', 'fern']);
-
-        lookups.last.$2.complete(level(4862, LevelSource.usgs));
-        await settle(tester);
-        if (closed) await tester.pumpWidget(const SizedBox());
-        // The first screen of the lake has closed, and never saw that one.
-        lookups.first.$2.complete(
-          SavedLevel(
-            4861,
-            LevelSource.state,
-            noon.subtract(const Duration(hours: 1)),
-          ),
-        );
-        await settle(tester);
-
-        expect((await loadGaugeLevel('fern'))?.feet, 4862);
-        expect(tester.takeException(), isNull);
-      });
-    }
-
-    for (final feet in [4861.0, null]) {
-      testWidgets('leaves the open lake alone when the old one gets '
-          '${feet ?? 'nothing'}', (tester) async {
-        await show(tester);
-        await pick(tester, 'Moss Lake');
-        lookups.first.$2.complete(
-          feet == null ? null : level(feet, LevelSource.usgs),
-        );
-        await tester.pump(const Duration(seconds: 1));
-        await settle(tester);
-
-        expect(tester.takeException(), isNull);
-        expectOpen(tester, 'Moss Lake');
-        // Its own lookup still runs, so its panel stays in.
-        expect(find.byType(TextField), findsNothing);
-        expect(await loadGaugeLevel('moss'), isNull);
-      });
-    }
-
-    testWidgets('ends with the run', (tester) async {
-      await show(tester);
+    testWidgets('are asked anew by the next run', (tester) async {
+      await start(tester);
+      await answer(tester, {'fern': fern});
       await tester.pumpWidget(const SizedBox());
       location = StreamController();
-      await show(tester);
-      expect(asked(), ['fern', 'fern']);
-    });
-  });
-
-  group('while the app is hidden, a gauge lookup', () {
-    late List<(String, Completer<http.Response>)> requests;
-    setUp(() => requests = []);
-
-    Future<SavedLevel?> fetch(
-      Lake lake, {
-      required Future<bool> Function() inView,
-    }) => fetchGaugeLevel(
-      lake,
-      inView: inView,
-      now: () => now,
-      newClient: () => MockClient((request) {
-        requests.add((request.url.host, Completer()));
-        return requests.last.$2.future;
-      }),
-    );
-
-    List<String> hosts() => [for (final (host, _) in requests) host];
-    const usgs = 'api.waterdata.usgs.gov';
-    const state = 'dwr.state.co.us';
-
-    /// Leaves the app in the middle of a lookup, whose first source then fails.
-    Future<void> leaveAndFail(WidgetTester tester) async {
-      await show(tester, fetch: fetch);
-      leave(tester);
-      requests.single.$2.complete(http.Response('', 500));
-      await tester.pump(const Duration(minutes: 1));
-    }
-
-    testWidgets('asks the backup only once back in view', (tester) async {
-      await leaveAndFail(tester);
-      expect(hosts(), [usgs]);
-
-      comeBack(tester);
-      await settle(tester);
-      expect(hosts(), [usgs, state]);
-
-      final readings = [
-        for (var i = 0; i < 288; i++)
-          {
-            'measDateTime': noon
-                .subtract(Duration(minutes: 15 * i))
-                .toIso8601String(),
-            'measValue': 4861.7,
-            'measUnit': 'ft',
-          },
-      ];
-      requests.last.$2.complete(
-        http.Response(jsonEncode({'ResultList': readings}), 200),
-      );
-      await settle(tester);
-      expect((await loadGaugeLevel('fern'))?.feet, 4861.7);
+      await start(tester);
+      expect(requests, hasLength(2));
+      await fail(tester);
     });
 
-    testWidgets('ends with its map, which asks again when next open', (
-      tester,
-    ) async {
-      await leaveAndFail(tester);
-      await phoneOn(tester, 1);
-      comeBack(tester);
-      await settle(tester);
-      expectOpen(tester, 'Moss Lake');
-      // Nothing more for Fern Lake, and the first for Moss Lake.
-      expect(hosts(), [usgs, usgs]);
+    group('with the app hidden', () {
+      /// Hides the app before it has asked.
+      Future<void> startHidden(WidgetTester tester) async {
+        held['fern'] = Completer();
+        await start(tester);
+        leave(tester);
+        held['fern']!.complete();
+        // A hidden app draws no frame of its own.
+        for (var i = 0; i < 5; i++) {
+          await tester.pump();
+          tester.binding.scheduleForcedFrame();
+        }
+        await tester.pump(const Duration(minutes: 1));
+        expect(find.byType(DepthScreen), findsOneWidget);
+        expect(requests, isEmpty);
+      }
 
-      await pick(tester, 'Fern Lake');
-      expect(hosts(), [usgs, usgs, usgs]);
-      // Lets the requests time out.
-      await tester.pump(gaugeTimeout);
-      await tester.pump(gaugeTimeout);
-    });
+      testWidgets('are asked once it is back in view', (tester) async {
+        await startHidden(tester);
+        comeBack(tester);
+        await settle(tester);
 
-    testWidgets('ends with the app', (tester) async {
-      await leaveAndFail(tester);
-      await tester.pumpWidget(const SizedBox());
-      // A hidden app draws no frame of its own.
-      tester.binding.scheduleForcedFrame();
-      await tester.pump();
-      expect(find.byType(LakeHome), findsNothing);
-      comeBack(tester);
-      await settle(tester);
-      expect(hosts(), [usgs]);
+        expect(requests, hasLength(1));
+        await answer(tester, {'fern': fern});
+        expect((await loadGaugeLevel('fern'))?.feet, 4861);
+      });
+
+      testWidgets('are not asked when it closes', (tester) async {
+        await startHidden(tester);
+        await tester.pumpWidget(const SizedBox());
+        tester.binding.scheduleForcedFrame();
+        await tester.pump();
+        expect(find.byType(LakeHome), findsNothing);
+        comeBack(tester);
+        await settle(tester);
+
+        expect(requests, isEmpty);
+      });
     });
   });
 

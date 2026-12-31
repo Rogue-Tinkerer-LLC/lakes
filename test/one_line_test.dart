@@ -55,7 +55,6 @@ void main() {
           onLevelChanged: (_) {},
           savedGaugeLevel: gauge,
           fetchGaugeLevel: () async => null,
-          onGaugeLevelChanged: (_) {},
           now: () => now,
         ),
       ),
