@@ -102,30 +102,49 @@ class DepthBands {
 
   /// More would leave too little contrast between two of them.
   static const most = 12;
-  static const _fineSteps = [1, 2, 5, 10, 20, 30];
-  static const _coarseSteps = [10, 20, 30, 50, 1000];
+  static const _fineSteps = [1, 2, 5, 10, 20];
+
+  /// For when even the widest of the [_fineSteps] gives too many bands.
+  static const _wideSteps = [30, 50, 100, 200, 500, 1000];
+
+  /// The last is past any depth, so that there is always a way to have no more
+  /// than one coarse band on either side.
+  static const _coarseSteps = [10, 20, 30, 50, 1000, 10000];
 
   /// Where the bands for the depths near the middle start, and where the last
-  /// one ends: 4 to 6 of them, on round numbers. A flat floor gets spare ones on
-  /// both sides, so that a hump or a hole shows.
+  /// one ends: 4 to 6 of them, on round numbers, or more for a wide range of
+  /// depths. A flat floor gets spare ones on both sides, so that a hump or a hole
+  /// shows.
   static (List<int>, int) _fineBands(DepthRange near, int deepest) {
     final least = _shallow.last;
     if (near.to < least) return (const [], least);
     final shallowest = max(near.from, least);
     int spanned(int step) => near.to ~/ step - shallowest ~/ step + 1;
-    final step = _fineSteps.firstWhere(
-      (step) => spanned(step) <= 6,
-      orElse: () => _fineSteps.last,
-    );
-    final spare = max(4 - spanned(step), 0);
-    final first = max(shallowest ~/ step - (spare + 1) ~/ 2, least ~/ step);
-    final end = first + spanned(step) + spare;
-    return (
-      [
-        for (var band = first; band < end; band++)
-          if (band * step < deepest) max(band * step, least),
-      ],
-      end * step,
+    (List<int>, int) bandsOf(int step) {
+      final spare = max(4 - spanned(step), 0);
+      final first = max(shallowest ~/ step - (spare + 1) ~/ 2, least ~/ step);
+      final end = first + spanned(step) + spare;
+      return (
+        [
+          for (var band = first; band < end; band++)
+            if (band * step < deepest) max(band * step, least),
+        ],
+        end * step,
+      );
+    }
+
+    /// Whether they leave room for a coarse band on each side that needs one.
+    bool fits(int step) {
+      final (fine, to) = bandsOf(step);
+      final beside = (fine.first > least ? 1 : 0) + (to < deepest ? 1 : 0);
+      return _shallow.length - 1 + fine.length + beside <= most;
+    }
+
+    return bandsOf(
+      _fineSteps.firstWhere(
+        (step) => spanned(step) <= 6,
+        orElse: () => _wideSteps.firstWhere(fits),
+      ),
     );
   }
 

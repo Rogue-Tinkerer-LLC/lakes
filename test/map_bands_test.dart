@@ -1,6 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lakes/level.dart';
 import 'package:lakes/map_bands.dart';
+import 'package:lakes/map_floor.dart';
 import 'package:lakes/map_view.dart';
+
+import 'fixtures.dart';
 
 void main() {
   test('a wide band has three steps of a whole foot or more', () {
@@ -110,6 +116,93 @@ void main() {
           }
         }
       }
+    }
+  });
+
+  group('deep water', () {
+    /// The bands with this in the middle, once with the rest of the lake in view
+    /// and once without.
+    void expectBands(int from, int to, int deepest) {
+      for (final view in [(from: from, to: to), (from: 0, to: deepest)]) {
+        final reason = '$from to $to in $view of $deepest';
+        late DepthBands bands;
+        expect(
+          () => bands = DepthBands.covering(
+            near: (from: from, to: to),
+            view: view,
+            deepest: deepest,
+          ),
+          returnsNormally,
+          reason: reason,
+        );
+        expectSound(bands, reason);
+        expect(bands.starts.last, lessThan(deepest), reason: reason);
+        expect(bands.deepest, deepest, reason: reason);
+      }
+    }
+
+    test('has bands from 148 to 1,000 ft', () {
+      for (var deepest = 148; deepest <= 1000; deepest++) {
+        expectBands(0, deepest, deepest);
+        for (var from = 0; from <= deepest; from += 37) {
+          for (var to = from; to < deepest; to += 41) {
+            expectBands(from, to, deepest);
+          }
+          expectBands(from, deepest, deepest);
+        }
+      }
+    });
+
+    test('has bands down to the deepest that a grid can hold', () {
+      const most = 6553;
+      for (var from = 0; from <= most; from += 97) {
+        for (var to = from; to <= most; to += 101) {
+          expectBands(from, to, most);
+        }
+        expectBands(from, most, most);
+      }
+    });
+
+    test('has bands in every bundled lake at its highest level', () {
+      for (final folder in Directory('assets/lakes').listSync()) {
+        final lake = bundledLake(
+          folder.uri.pathSegments.lastWhere((part) => part.isNotEmpty),
+        );
+        final lowest = lake.floor.elevationFt(lowestValue(lake.floor));
+        final depth = depthOver(lowest, lake.maxLevelFt)! as DepthFeet;
+        for (var from = 0; from <= depth.feet; from++) {
+          for (var to = from; to <= depth.feet; to += 3) {
+            expectBands(from, to, depth.feet);
+          }
+          expectBands(from, depth.feet, depth.feet);
+        }
+      }
+    });
+
+    for (final (near, deepest, text) in [
+      // The most that 30 ft steps can do.
+      (
+        (0, 300),
+        300,
+        '0, 6, 10, 30, 60, 90, 120, 150, 180, 210, 240, 270 to 300 ft',
+      ),
+      // All of Blue Mesa when it is full.
+      ((0, 326), 326, '0, 6, 10, 50, 100, 150, 200, 250, 300 to 326 ft'),
+      (
+        (0, 1000),
+        1000,
+        '0, 6, 10, 100, 200, 300, 400, 500, 600, 700, 800, 900 '
+            'to 1000 ft',
+      ),
+    ]) {
+      test('$near in the middle of $deepest ft gives $text', () {
+        final bands = DepthBands.covering(
+          near: (from: near.$1, to: near.$2),
+          view: (from: near.$1, to: near.$2),
+          deepest: deepest,
+        );
+        expect('$bands', text);
+      });
     }
   });
 

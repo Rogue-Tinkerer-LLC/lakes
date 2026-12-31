@@ -244,6 +244,54 @@ void main() {
     }
   });
 
+  test('Blue Mesa can be painted near its deepest water when full', () {
+    final floor = bundledLake('blue-mesa').floor;
+    const size = Size(400, 600);
+    // As the map frames a view, with its margin of 128 px.
+    MapFrame frameOf(MapView view) {
+      final corner =
+          Offset(view.center.col, view.center.row) * view.pxPerCell -
+          size.center(Offset.zero);
+      return (
+        zoom: view.zoom,
+        left: corner.dx.floor() - 128,
+        top: corner.dy.floor() - 128,
+        width: 657,
+        height: 857,
+        levelFt: 7519.4,
+        colors: MapColors.light,
+      );
+    }
+
+    // What the app shows before it has a position.
+    final overview = LakeOverview.of(floor);
+    final whole = paintCells(
+      floor,
+      overview,
+      frameOf(MapView.whole(floor, size)),
+    );
+    // Then zoomed in, 100 cells east of the deepest one, on the water.
+    final near = const MapView(
+      center: (row: 2571.5, col: 231.5),
+      zoom: 0,
+    ).within(floor, size);
+
+    late PaintedCells painted;
+    expect(
+      () => painted = paintCells(
+        floor,
+        overview,
+        frameOf(near),
+        were: whole.bands,
+      ),
+      returnsNormally,
+    );
+    expect(
+      '${painted.bands}',
+      '0, 6, 10, 50, 100, 150, 200, 250, 300, 310, 320 to 325 ft',
+    );
+  });
+
   test('zoomed far out, the bands are plain', () {
     Set<Color> colorsAt(int zoom) {
       final cells = 8 << -zoom;
