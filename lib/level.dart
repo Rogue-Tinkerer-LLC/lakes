@@ -52,7 +52,7 @@ enum LevelSource {
 
 /// A water level, and when it was set or read.
 class SavedLevel {
-  const SavedLevel(this.feet, this.source, this.setAt);
+  const SavedLevel(this.feet, this.source, this.setAt, {this.useUntil});
 
   /// Null when the source is one this app does not know.
   static SavedLevel? fromJson(String json) {
@@ -68,6 +68,10 @@ class SavedLevel {
       (saved['feet'] as num).toDouble(),
       source,
       DateTime.parse(saved['set_at'] as String),
+      useUntil: switch (saved['use_until']) {
+        final String time => DateTime.parse(time),
+        _ => null,
+      },
     );
   }
 
@@ -75,15 +79,21 @@ class SavedLevel {
   final LevelSource source;
   final DateTime setAt;
 
+  /// The server's own end for a gauge level. Null for a typed one, and for one
+  /// saved by version 1.1.0 or earlier.
+  final DateTime? useUntil;
+
   /// The age counts in either direction: a date far ahead was set by a wrong
   /// clock, and a small clock correction must not drop a level.
   bool isFresh(DateTime now, Duration maxAge) =>
-      now.difference(setAt).abs() <= maxAge;
+      now.difference(setAt).abs() <= maxAge &&
+      !(useUntil?.isBefore(now) ?? false);
 
   String toJson() => jsonEncode({
     'feet': feet,
     'source': source.name,
     'set_at': setAt.toUtc().toIso8601String(),
+    'use_until': ?useUntil?.toUtc().toIso8601String(),
   });
 }
 

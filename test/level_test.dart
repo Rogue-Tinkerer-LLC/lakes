@@ -95,6 +95,26 @@ void main() {
     });
   });
 
+  group('the end the server gives', () {
+    const second = Duration(seconds: 1);
+    SavedLevel until(Duration end) =>
+        SavedLevel(4860.2, LevelSource.usgs, noon, useUntil: noon.add(end));
+
+    test('holds when it comes before the limit of the lake', () {
+      const end = Duration(hours: 5);
+
+      expect(until(end).isFresh(noon.add(end), week), isTrue);
+      expect(until(end).isFresh(noon.add(end + second), week), isFalse);
+    });
+
+    test('does not stretch the limit of the lake', () {
+      final level = until(week * 2);
+
+      expect(level.isFresh(noon.add(week), week), isTrue);
+      expect(level.isFresh(noon.add(week + second), week), isFalse);
+    });
+  });
+
   test('a limit of 24 hours holds for every kind of level', () {
     const day = Duration(hours: 24);
     const second = Duration(seconds: 1);
@@ -120,6 +140,24 @@ void main() {
         expect(loaded.source, source);
         expect(loaded.setAt, noon);
       }
+    });
+
+    test('keeps until when the server lets it be used', () {
+      final until = noon.add(const Duration(hours: 5));
+      final loaded = SavedLevel.fromJson(
+        SavedLevel(4861.7, LevelSource.usgs, noon, useUntil: until).toJson(),
+      )!;
+
+      expect(loaded.useUntil, until);
+    });
+
+    test('from version 1.1.0 is good for as long as the lake says', () {
+      final loaded = SavedLevel.fromJson(
+        '{"feet":4861.7,"source":"usgs","set_at":"2027-06-01T12:00:00.000Z"}',
+      )!;
+
+      expect(loaded.useUntil, isNull);
+      expect(loaded.isFresh(noon.add(week), week), isTrue);
     });
 
     test('reads a level with no source as typed', () {
