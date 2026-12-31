@@ -152,7 +152,7 @@ void main() {
     addTearDown(LicenseRegistry.reset);
     addTearDown(rootBundle.clear);
     registerLicenses();
-    final entries = await LicenseRegistry.licenses.take(5).toList();
+    final entries = await LicenseRegistry.licenses.take(7).toList();
     String survey(String title, int feet) =>
         'Lake floor data: Bureau of Reclamation, "$title". CC0 1.0, a public '
         'domain dedication.\n\n'
@@ -174,6 +174,14 @@ void main() {
             '0.1 ft, and ground above 7521 ft is left out. Reclamation gives '
             'no warranty with its report on the survey, and is not responsible '
             'for any mistake made in preparing the data.',
+        'Lake floor data: Bureau of Reclamation, "Navajo Reservoir 2019 '
+            'Sedimentation Survey". Public domain, a work of the U.S. '
+            'Government.\n\n'
+            "This app merges the survey's 5 ft cells into 10 ft cells, each "
+            'with the highest floor in it. Elevations are rounded up to 0.1 '
+            'ft, and ground above 6087 ft is left out. Reclamation gives no '
+            'warranty with its report on the survey, and is not responsible '
+            'for any mistake made in preparing the data.',
         survey(
           'Pueblo Reservoir (Colorado) Sedimentation Survey Geospatial Data '
           '2023',
@@ -194,6 +202,7 @@ void main() {
             'Water level data: Colorado Division of Water Resources, station '
             'SHARESCO.\n\n'
             '${strings.stateDisclaimer}',
+        'Water level data: U.S. Army Corps of Engineers, Navajo.',
       ],
     );
   });

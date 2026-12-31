@@ -21,6 +21,7 @@ The first run downloads the survey into `data/raw/`, which git ignores. Pueblo t
 | Lake | Survey download | Bytes | SHA-256 |
 | --- | --- | --- | --- |
 | `blue-mesa` | <https://www.usbr.gov/tsc/techreferences/reservoir/BlueMesaReservoir2019GISSurface.tif.zip> | 84,885,960 | `71feb56b490890bea0c84104acf4f8c0aa4c846bd206b7169d457dedf7970dc6` |
+| `navajo` | <https://www.usbr.gov/tsc/techreferences/reservoir/NavajoReservoir2019.adf.zip> | 280,597,724 | `d16e96e03063937243ab2b72adbedc47521bc2c3a1606e921ea97215b129be70` |
 | `pueblo` | <https://data.usbr.gov/rise/content-rise-public/rise/catalog-item/binary/Pueblo%20Reservoir%202023%20-%20Topobathymetric%20Data_0.zip> | 132,520,661 | `72343da95f8a63f99de1d1b3acf5a4c75726e798f76eae144fdcefad8ea3c9a2` |
 | `shadow-mountain` | <https://data.usbr.gov/rise/content-rise-public/rise/catalog-item/binary/Shadow%20Mountain%20Lake%202019%20-%20Topobathymetric%20Data.zip> | 4,976,349 | `a7a4daf8c52dd6c88fde79ae3e590c6583a56123cfe2cab260124a760170c7a8` |
 
@@ -37,7 +38,7 @@ The tests in `test_lakegrid.py` need only the repository. The tests in `test_sur
 
 ## What the tool does
 
-1. It reads the survey surface as it is, in the survey's own cells. Nothing is resampled, moved, or averaged. Where a lake sets `survey_cell_ft` smaller than its `cell_ft`, the survey's cells that fill one of the lake's are merged into it, with the highest floor in it, rounded up to 0.1 ft. So no cell is deeper than any part of the survey it covers.
+1. It reads the survey surface as it is, in the survey's own cells. Nothing is resampled, moved, or averaged. Where a lake sets `survey_cell_ft` smaller than its `cell_ft`, the survey's cells that fill one of the lake's are merged into it, with the highest floor in it, rounded up to 0.1 ft. So no cell is deeper than any part of the survey it covers. Only Navajo does this, from 5 ft cells to 10 ft.
 2. It drops every cell with a floor above the lake's `highest_floor_ft` and trims the grid to what is left.
 3. It stores each floor elevation as a 16-bit integer, rounded to 0.1 ft.
 4. It fits the formula that turns a WGS84 position into the survey's own coordinates.
@@ -47,6 +48,7 @@ The tests in `test_lakegrid.py` need only the repository. The tests in `test_sur
 | Lake | Cells | Cut above | Coordinates | Vertical datum |
 | --- | --- | --- | --- | --- |
 | `blue-mesa` | 10 ft | 7521 ft | NAD83(2011) Colorado Central State Plane (EPSG:6428) | RPVD, 4.71 ft lower than NAVD88 |
+| `navajo` | 10 ft, merged from 5 ft | 6087 ft | NAD83(2011) New Mexico West State Plane (EPSG:6533) | RPVD, 2.97 ft lower than NAVD88 |
 | `pueblo` | 5 ft | 4900 ft | NAD27 Colorado South State Plane (EPSG:26755) | NGVD29 |
 | `shadow-mountain` | 5 ft | 8370 ft | NAD83(2011) Colorado North State Plane (EPSG:6430) | RPVD, 6.22 ft lower than NAVD88 |
 
@@ -71,7 +73,7 @@ For Pueblo:
 
 The points that miss are within about 0.15 ft of a cell edge, and read the cell next door.
 
-The largest misfit is 0.0002 ft at Shadow Mountain and 0.026 ft at Blue Mesa. Their conversions need no correction grids.
+The largest misfit is 0.0002 ft at Shadow Mountain, 0.026 ft at Blue Mesa, and 0.083 ft at Navajo. Their conversions need no correction grids.
 
 Pueblo's exact conversion jumps by about 0.24 ft at longitude -104.875 and by about 0.08 ft at latitude 38.325, because of how the correction grids are read there. A smooth formula has to split each jump, and a higher degree does not lower the largest misfit.
 
@@ -124,8 +126,9 @@ Its tables are `row_runs` = 0, 2, 3, `run_col` = 1, 4, 0, `run_values` = 0, 2, 3
 | `level_ft.max` | Highest water level to accept. The lake's `settings.toml` says why |
 | `level_max_age_hours` | How long a water level stays usable |
 | `gauge.sources` | Where to look the water level up, tried first to last |
-| `gauge.sources[].kind` | `usgs` for the U.S. Geological Survey, or `state` for Colorado's Division of Water Resources |
+| `gauge.sources[].kind` | `usgs` for the U.S. Geological Survey, `state` for Colorado's Division of Water Resources, or `usace` for the U.S. Army Corps of Engineers |
 | `gauge.sources[].station` | The service's own ID for the gauge |
+| `gauge.sources[].office` | The Army Corps of Engineers' office that keeps the readings. Only `usace` has it |
 | `gauge.sources[].parameter` | What to ask for. Only `usgs` has it. The state's is always `ELEV` |
 | `gauge.sources[].from_usgs` | The U.S. Geological Survey's gauge whose readings the state passes on. Left out when the gauge is not theirs |
 | `gauge.min_readings` | The fewest readings in the last 3 days to trust, about two days' worth |

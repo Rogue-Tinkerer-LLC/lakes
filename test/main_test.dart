@@ -112,7 +112,12 @@ void main() {
         expect(screen.savedLevel?.feet, opened == 'pueblo' ? 4870 : 8366);
         expect(
           [for (final lake in screen.lakes) lake.name],
-          ['Blue Mesa Reservoir', 'Pueblo Reservoir', 'Shadow Mountain Lake'],
+          [
+            'Blue Mesa Reservoir',
+            'Navajo Reservoir',
+            'Pueblo Reservoir',
+            'Shadow Mountain Lake',
+          ],
         );
         expect(await loadLastLake(), opened);
       });

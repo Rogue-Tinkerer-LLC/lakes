@@ -254,8 +254,9 @@ def test_bundled_gauge_can_be_looked_up(bundled):
     assert gauge["sources"]
     for source in gauge["sources"]:
         assert source["station"]
-        assert source["kind"] in ("usgs", "state")
+        assert source["kind"] in ("usgs", "state", "usace")
         assert ("parameter" in source) == (source["kind"] == "usgs")
+        assert ("office" in source) == (source["kind"] == "usace")
         assert source["kind"] == "state" or "from_usgs" not in source
 
 
@@ -292,6 +293,7 @@ def test_vectors_match_the_bundled_grid(lake, bundled):
     [
         ("shadow-mountain", 6430, 2904234, 1326450),
         ("blue-mesa", 6428, 2519802, 1231933),
+        ("navajo", 6533, 2830169, 2157324),
     ],
 )
 def test_nad83_conversions_match_epsg(lake_id, epsg, easting, northing):

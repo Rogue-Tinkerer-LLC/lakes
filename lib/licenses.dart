@@ -45,6 +45,13 @@ void registerLicenses() => LicenseRegistry.addLicense(() async* {
   );
   yield LicenseEntryWithLineBreaks(
     names,
+    [
+      for (final gauge in gauges)
+        if (gauge is UsaceGauge) strings.usaceCredit(gauge.location),
+    ].join('\n\n'),
+  );
+  yield LicenseEntryWithLineBreaks(
+    names,
     await rootBundle.loadString('LICENSE'),
   );
   yield LicenseEntryWithLineBreaks(const [

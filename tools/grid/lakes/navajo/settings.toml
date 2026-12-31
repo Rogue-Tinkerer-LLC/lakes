@@ -1,0 +1,52 @@
+name = "Navajo Reservoir"
+# Reclamation Project Vertical Datum, 2.97 ft lower than NAVD88 at this lake. The survey
+# was set by Reclamation's own record of the level. The Army Corps of Engineers' readings
+# equal that record, though they are labeled NGVD29, so they need no offset.
+vertical_datum = "RPVD"
+# Relative to data/raw/, like the paths under download.
+surface = "navajo/unpacked/navajo_2019"
+cell_ft = 10.0
+# The survey has cells of 5 ft. The file would be 30 MB with those.
+survey_cell_ft = 5.0
+base_ft = 5700.0
+# The next whole foot over the level limit.
+highest_floor_ft = 6087.0
+# Sample points called deep are below this.
+deep_ft = 5800.0
+# A foot over full, 6085 ft. The gauge has read 6078.41 at most since 2015.
+max_level_ft = 6086.0
+# The lake has risen 24.9 ft in a week.
+level_max_age_hours = 24
+
+# How far magnetic north is east of true north at 36.93 N, 107.47 W on this date. See
+# Pueblo's settings for the model and how to update it.
+magnetic_declination_deg = 8.36
+magnetic_declination_date = "2026-12-27"
+
+[gauge]
+# Two days of the readings it takes every hour.
+min_readings = 48
+# The largest real difference from 2015 to 2026 was 11.62 ft, in the flood of October 2026.
+# The one great fault, in May 2017, was 12.24 ft.
+max_jump_ft = 12.0
+
+[[gauge.sources]]
+kind = "usace"
+office = "SPA"
+station = "Navajo.Elev.Inst.1Hour.0.DCP-rev"
+
+[source]
+publisher = "Bureau of Reclamation"
+title = "Navajo Reservoir 2019 Sedimentation Survey"
+url = "https://www.usbr.gov/tsc/techreferences/reservoir.html"
+survey_year = 2019
+# The publisher gives no terms with this survey. It is a work of the U.S. Government, so
+# it has no copyright: 17 U.S.C. 105. Not settled: its report credits the lidar above the
+# water to "Atlantic, 2019", which looks like a contractor.
+license = "Public Domain"
+
+[download]
+url = "https://www.usbr.gov/tsc/techreferences/reservoir/NavajoReservoir2019.adf.zip"
+sha256 = "d16e96e03063937243ab2b72adbedc47521bc2c3a1606e921ea97215b129be70"
+file = "navajo/surface.zip"
+unpack_to = "navajo/unpacked"

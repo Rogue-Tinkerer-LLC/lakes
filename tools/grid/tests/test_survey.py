@@ -341,6 +341,8 @@ def test_surface_area_matches_the_storage_table(bundled, level_ft):
         ("shadow-mountain", 8367.0, 1304.65),
         ("blue-mesa", 7430.0, 4413),
         ("blue-mesa", 7519.4, 9219),
+        ("navajo", 6010.0, 8261),
+        ("navajo", 6085.0, 15773),
     ],
 )
 def test_surface_area_matches_the_report(lake_id, level_ft, table_acres):

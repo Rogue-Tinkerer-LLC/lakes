@@ -283,6 +283,12 @@ void main() {
       ),
       ('shadow-mountain', 'Shadow Mountain Lake', ['state SHARESCO'], 168),
       ('blue-mesa', 'Blue Mesa Reservoir', ['state BLMRESCO'], 24),
+      (
+        'navajo',
+        'Navajo Reservoir',
+        ['usace SPA Navajo.Elev.Inst.1Hour.0.DCP-rev'],
+        24,
+      ),
     ]) {
       test('$credited for $id', () {
         final lake = bundledLake(id);
@@ -295,7 +301,7 @@ void main() {
     }
   });
 
-  for (final id in ['blue-mesa', 'pueblo', 'shadow-mountain']) {
+  for (final id in ['blue-mesa', 'navajo', 'pueblo', 'shadow-mountain']) {
     group('the bundled $id', () {
       late Lake lake;
 

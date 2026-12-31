@@ -78,6 +78,8 @@ void main() {
 
   // The map of a phone, without its bars.
   for (final (id, zoom, screen) in [
+    ('navajo', -5, const Size(360, 600)),
+    ('navajo', -5, const Size(320, 420)),
     ('pueblo', -5, const Size(360, 600)),
     ('pueblo', -5, const Size(320, 420)),
     ('shadow-mountain', -3, const Size(360, 600)),
@@ -102,7 +104,7 @@ void main() {
   });
 
   test('north is where the star says, all over every lake', () {
-    for (final id in ['blue-mesa', 'pueblo', 'shadow-mountain']) {
+    for (final id in ['blue-mesa', 'navajo', 'pueblo', 'shadow-mountain']) {
       final vectors = jsonDecode(
         File('tools/grid/lakes/$id/vectors.json').readAsStringSync(),
       ) as List<Object?>;

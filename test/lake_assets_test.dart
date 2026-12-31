@@ -58,13 +58,14 @@ void main() {
     );
   });
 
-  test('the app has Blue Mesa, Pueblo, and Shadow Mountain', () async {
+  test('the app has every lake, by name', () async {
     final lakes = await loadLakes(rootBundle);
 
     expect(
       [for (final lake in lakes) (lake.id, lake.name)],
       [
         ('blue-mesa', 'Blue Mesa Reservoir'),
+        ('navajo', 'Navajo Reservoir'),
         ('pueblo', 'Pueblo Reservoir'),
         ('shadow-mountain', 'Shadow Mountain Lake'),
       ],

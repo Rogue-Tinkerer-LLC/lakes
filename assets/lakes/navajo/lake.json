@@ -1,0 +1,64 @@
+{
+  "format": 3,
+  "id": "navajo",
+  "name": "Navajo Reservoir",
+  "source": {
+    "publisher": "Bureau of Reclamation",
+    "title": "Navajo Reservoir 2019 Sedimentation Survey",
+    "url": "https://www.usbr.gov/tsc/techreferences/reservoir.html",
+    "survey_year": 2019,
+    "license": "Public Domain"
+  },
+  "horizontal_datum": "WGS84",
+  "vertical_datum": "RPVD",
+  "grid": {
+    "file": "floor.gz",
+    "rows": 9605,
+    "cols": 8969,
+    "west_ft": 2785132.103888,
+    "north_ft": 2205269.308535,
+    "cell_ft": 10.0,
+    "survey_cell_ft": 5.0,
+    "base_ft": 5700.0,
+    "step_ft": 0.1,
+    "highest_floor_ft": 6087.0,
+    "from_wgs84": {
+      "lon0": -107.467,
+      "lat0": 36.928,
+      "easting_ft": [
+        2830169.486978,
+        292284.649227,
+        -1398.536771,
+        4.570979,
+        -3817.832128,
+        -16.326536
+      ],
+      "northing_ft": [
+        2157324.364196,
+        1122.789257,
+        364066.551954,
+        1532.54582,
+        11.387282,
+        30.588871
+      ]
+    }
+  },
+  "level_ft": {
+    "min": 5732.3,
+    "max": 6086.0
+  },
+  "level_max_age_hours": 24,
+  "gauge": {
+    "min_readings": 48,
+    "max_jump_ft": 12.0,
+    "sources": [
+      {
+        "kind": "usace",
+        "office": "SPA",
+        "station": "Navajo.Elev.Inst.1Hour.0.DCP-rev"
+      }
+    ]
+  },
+  "magnetic_declination_deg": 8.36,
+  "magnetic_declination_date": "2026-12-27"
+}
