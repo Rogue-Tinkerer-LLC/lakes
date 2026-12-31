@@ -15,7 +15,8 @@ how accurate any depth is, or that any water is safe.
 </p>
 
 Not affiliated with Lake Pueblo State Park, Colorado Parks and Wildlife, the State of Colorado, the
-Bureau of Reclamation, the U.S. Geological Survey, or the U.S. Forest Service.
+Bureau of Reclamation, the U.S. Geological Survey, the National Park Service, or the U.S. Forest
+Service.
 
 ## What it shows
 

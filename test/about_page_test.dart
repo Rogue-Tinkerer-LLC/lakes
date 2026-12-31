@@ -48,7 +48,8 @@ void main() {
   }
 
   testWidgets('shows the name, version, and cautions', (tester) async {
-    await show(tester);
+    // The test font is much wider than Inter.
+    await show(tester, size: const Size(360, 3000));
 
     expect(find.text('Lake Pueblo'), findsOneWidget);
     expect(find.text('Depth Map'), findsOneWidget);
@@ -57,7 +58,8 @@ void main() {
       find.text(
         'Not affiliated with Lake Pueblo State Park, Colorado Parks and '
         'Wildlife, the State of Colorado, the Bureau of Reclamation, the '
-        'U.S. Geological Survey, or the U.S. Forest Service.',
+        'U.S. Geological Survey, the National Park Service, or the U.S. '
+        'Forest Service.',
       ),
       findsOneWidget,
     );
