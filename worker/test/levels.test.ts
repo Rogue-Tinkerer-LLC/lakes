@@ -5,6 +5,7 @@ import worker from '../src/index';
 import type { Lake } from '../src/lake';
 import lakes from '../src/lakes';
 import { levels } from '../src/levels';
+import type { Reading } from '../src/reading';
 import {
 	at,
 	day,
@@ -20,7 +21,8 @@ import {
 	usgsBody,
 } from './fixtures';
 
-type Answer = () => Response | Promise<Response>;
+/** What a service answers when asked for its readings since a time. */
+type Answer = (since: number) => Response | Promise<Response>;
 
 const down: Answer = () => new Response('', { status: 503 });
 const quarter = 15 * minute;
@@ -36,11 +38,16 @@ function feed(newest: number[] = [], rest = 4861.7) {
 	return readings({ now: now - (now % quarter), age: 0, newest, rest });
 }
 
+const gives =
+	(body: (readings: Reading[]) => string, make: () => Reading[]): Answer =>
+	(since) =>
+		new Response(body(make().filter(({ time }) => time >= since)));
+
 /** Moves the clock, with both gauges at 4861.7 ft but for the `newest` readings. */
 function clock(time: number, newest?: number[]) {
 	vi.setSystemTime(time * 1000);
-	usgs = () => new Response(usgsBody(feed(newest)));
-	state = () => new Response(stateBody(feed(newest)));
+	usgs = gives(usgsBody, () => feed(newest));
+	state = gives(stateBody, () => feed(newest));
 }
 
 /** When each attempt after the first one, at noon, is due. */
@@ -51,8 +58,13 @@ beforeEach(() => {
 	clock(noon);
 	asked = [];
 	vi.stubGlobal('fetch', async (url: string) => {
+		const { hostname, searchParams } = new URL(url);
 		asked.push(new URL(url));
-		return url.startsWith('https://api.waterdata.usgs.gov/') ? usgs() : state();
+		if (hostname === 'api.waterdata.usgs.gov') {
+			return usgs(at(searchParams.get('datetime')!.replace('/..', '')));
+		}
+		const [month, date, year] = searchParams.get('startDate')!.split('/').map(Number);
+		return state(Date.UTC(year, month - 1, date, 7) / 1000);
 	});
 });
 
@@ -62,6 +74,9 @@ const ask = async (...lakes: Lake[]) => (await levels(env, lakes)).body.lakes;
 const askOne = async (one = lake) => (await ask(one))[one.id];
 const hosts = () =>
 	asked.map(({ hostname }) => (hostname === 'dwr.state.co.us' ? 'state' : 'usgs'));
+
+/** The same lake without the backup. */
+const usgsLake = { ...lake, gauge: { ...lake.gauge, sources: lake.gauge.sources.slice(0, 1) } };
 
 const trusted = {
 	level_ft: 4861.7,
@@ -107,7 +122,7 @@ describe('when it asks', () => {
 
 	test('waits an hour when the spacing cannot be told', async () => {
 		const uneven = feed().map(({ time, feet }, i) => ({ time: time - ((i * i) % 11) * 37, feet }));
-		usgs = () => new Response(usgsBody(uneven));
+		usgs = gives(usgsBody, () => uneven);
 
 		expect(await askOne()).toMatchObject({ level_ft: 4861.7, refresh_after: iso(noon + hour) });
 	});
@@ -146,34 +161,33 @@ describe('when it asks', () => {
 	});
 });
 
-describe('the window asked for', () => {
-	const from = () => asked.at(-1)!.searchParams.get('datetime');
+test('always asks for the 3 days the checks use', async () => {
+	await askOne();
+	clock(attempt(1));
+	usgs = down;
+	await askOne();
 
-	test('is 3 days with an empty log, then a day before the last reading', async () => {
-		await askOne();
-		expect(from()).toBe('2027-05-29T00:00:00Z/..');
+	expect(asked.map(({ search }) => search.match(/2027-05-29T|5%2F29%2F2027/)?.[0])).toEqual([
+		'2027-05-29T',
+		'2027-05-29T',
+		'5%2F29%2F2027',
+	]);
+});
 
-		clock(attempt(1));
-		await askOne();
-		expect(from()).toBe('2027-05-31T00:00:00Z/..');
-	});
+test('believes the correction of a fault as soon as the gauge gives it', async () => {
+	// 48 hours low, and corrected 19 hours after it ends.
+	const start = noon + 18 * hour;
+	const end = start + 48 * hour;
+	const fixed = end + 19 * hour;
+	for (let time = noon; time < fixed; time += hour) {
+		const good = Math.max(0, (time - end) / quarter);
+		const bad = Math.max(0, (time - start) / quarter - good);
+		clock(time, [...filled(good, 4861.7), ...filled(bad, 4811.7)]);
+		await askOne(usgsLake);
+	}
+	clock(fixed);
 
-	test('is never over 3 days', async () => {
-		await askOne();
-		clock(noon + 2.5 * day);
-		await askOne();
-
-		expect(from()).toBe('2027-06-01T00:00:00Z/..');
-	});
-
-	test('stays at 3 days while the log has too few to judge by', async () => {
-		usgs = () => new Response(usgsBody(feed().slice(-100)));
-		await askOne();
-		clock(attempt(1));
-
-		expect(await askOne()).toMatchObject({ level_ft: 4861.7, source: 'usgs' });
-		expect(from()).toBe('2027-05-29T00:00:00Z/..');
-	});
+	expect(await askOne(usgsLake)).toMatchObject({ level_ft: 4861.7, read_at: iso(fixed) });
 });
 
 describe('the order of sources', () => {
@@ -186,9 +200,9 @@ describe('the order of sources', () => {
 	test.each<[string, Answer]>([
 		['is down', down],
 		['has no readings', () => new Response('{"features": []}')],
-		['has too few readings', () => new Response(usgsBody(feed().slice(-100)))],
-		['sticks on a wrong value', () => new Response(usgsBody(feed(filled(20, 4766.9))))],
-		['sends its no-data value', () => new Response(usgsBody(feed([], -999999)))],
+		['has too few readings', gives(usgsBody, () => feed().slice(-100))],
+		['sticks on a wrong value', gives(usgsBody, () => feed(filled(20, 4766.9)))],
+		['sends its no-data value', gives(usgsBody, () => feed([], -999999))],
 	])('asks the second when the first %s, and goes by its times', async (_, answer) => {
 		usgs = answer;
 
@@ -257,8 +271,6 @@ describe('when every upstream is down', () => {
 	});
 
 	test('does not take the other lakes along', async () => {
-		const { sources } = lake.gauge;
-		const usgsLake = { ...lake, gauge: { ...lake.gauge, sources: sources.slice(0, 1) } };
 		usgs = down;
 		const answer = await ask(usgsLake, stateLake);
 
@@ -332,13 +344,12 @@ test('believes a correction of a logged reading', async () => {
 test('stops asking and serving a source taken out of the lake file', async () => {
 	usgs = down;
 	expect(await askOne()).toMatchObject({ level_ft: 4861.7, source: 'state' });
-	const without = { ...lake, gauge: { ...lake.gauge, sources: [lake.gauge.sources[0]] } };
 
-	expect(await askOne(without)).not.toHaveProperty('level_ft');
+	expect(await askOne(usgsLake)).not.toHaveProperty('level_ft');
 	clock(attempt(1));
 	usgs = down;
 	asked = [];
-	expect(await askOne(without)).not.toHaveProperty('level_ft');
+	expect(await askOne(usgsLake)).not.toHaveProperty('level_ft');
 	expect(hosts()).toEqual(['usgs']);
 });
 
@@ -364,8 +375,8 @@ describe('the endpoint', () => {
 	}
 
 	beforeEach(() => {
-		usgs = () => new Response(usgsBody(feed([], 4862.13)));
-		state = () => new Response(stateBody(feed([], 8366.02)));
+		usgs = gives(usgsBody, () => feed([], 4862.13));
+		state = gives(stateBody, () => feed([], 8366.02));
 	});
 
 	test('answers for every lake in one shape', async () => {

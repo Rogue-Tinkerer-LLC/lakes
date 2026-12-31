@@ -17,9 +17,6 @@ const minute = 60;
 /** For all of a lake's sources together, since the app gives up after 10 seconds. */
 const upstreamBudgetMs = 7000;
 
-/** Asking back this far past the last reading picks up late ones and corrections. */
-const overlap = 24 * hour;
-
 type Trouble =
 	/** No source gave any reading. */
 	| 'UPSTREAM_UNAVAILABLE'
@@ -95,13 +92,7 @@ async function refresh(env: Env, lake: Lake, now: number) {
 	const { sources } = lake.gauge;
 	let error: Trouble = 'UPSTREAM_UNAVAILABLE';
 	for (const source of sources) {
-		const before = await logged(env.DB, lake, source, now - history, now);
-		const readings = await ask(
-			source,
-			firstMissing(before, lake, now),
-			env,
-			upstreamBudgetMs / sources.length,
-		);
+		const readings = await ask(source, now - history, env, upstreamBudgetMs / sources.length);
 		if (readings.length === 0) continue;
 		await append(env.DB, lake, source, readings, now);
 		const log = await logged(env.DB, lake, source, now - history, now);
@@ -112,12 +103,6 @@ async function refresh(env: Env, lake: Lake, now: number) {
 	await env.DB.prepare('UPDATE lakes SET settled_at = ?, next_at = ?, error = ? WHERE lake = ?')
 		.bind(now, now + defaultInterval, error, lake.id)
 		.run();
-}
-
-function firstMissing(log: Reading[], lake: Lake, now: number) {
-	// With too few to judge by, the gauge may have more than it gave before.
-	if (log.length < lake.gauge.min_readings) return now - history;
-	return Math.max(now - history, log[log.length - 1].time - overlap);
 }
 
 async function accept(
