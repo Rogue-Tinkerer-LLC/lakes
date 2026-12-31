@@ -58,8 +58,6 @@ void main() {
       (null, 'gauge'),
       ('source', 'title'),
       ('gauge', 'sources'),
-      ('gauge', 'min_readings'),
-      ('gauge', 'max_jump_ft'),
     ]) {
       test('fails without ${parent == null ? '' : '$parent.'}$key', () {
         final json = changed((lake) {
@@ -266,43 +264,31 @@ void main() {
     });
   });
 
-  group('the bundled lakes ask', () {
+  group('the bundled lakes credit', () {
     List<String> sources(Lake lake) => [
       for (final source in lake.gaugeSources)
         switch (source) {
-          UsgsGauge(:final station, :final parameter) =>
-            'usgs $station $parameter',
+          UsgsGauge(:final station) => 'usgs $station',
           StateGauge(:final station) => 'state $station',
         },
     ];
 
-    for (final (id, name, asked, minReadings, maxJumpFt, hours) in [
+    for (final (id, name, credited, hours) in [
       (
         'pueblo',
         'Pueblo Reservoir',
-        ['usgs USGS-07099350 62614', 'state PUERESCO'],
-        192,
-        3.0,
+        ['usgs USGS-07099350', 'state PUERESCO'],
         168,
       ),
-      (
-        'shadow-mountain',
-        'Shadow Mountain Lake',
-        ['state SHARESCO'],
-        192,
-        2.5,
-        168,
-      ),
-      ('blue-mesa', 'Blue Mesa Reservoir', ['state BLMRESCO'], 48, 4.0, 24),
+      ('shadow-mountain', 'Shadow Mountain Lake', ['state SHARESCO'], 168),
+      ('blue-mesa', 'Blue Mesa Reservoir', ['state BLMRESCO'], 24),
     ]) {
-      test('$asked for $id', () {
+      test('$credited for $id', () {
         final lake = bundledLake(id);
 
         expect(lake.id, id);
         expect(lake.name, name);
-        expect(sources(lake), asked);
-        expect(lake.minReadings, minReadings);
-        expect(lake.maxJumpFt, maxJumpFt);
+        expect(sources(lake), credited);
         expect(lake.maxLevelAge, Duration(hours: hours));
       });
     }

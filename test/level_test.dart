@@ -228,17 +228,11 @@ void main() {
     });
   });
 
-  group('median', () {
-    test('of two middle values has no float residue', () {
-      expect(median([4861.32, 4861.28]), 4861.3);
-    });
-  });
-
   group('depthOver', () {
-    test('keeps the foot when the level is an averaged median', () {
+    test('keeps the foot when the level is just that far over the floor', () {
       // A floor as the grid computes it: 4860.3.
       const floor = 4700.0 + 1603 * 0.1;
-      final depth = depthOver(floor, median([4861.28, 4861.32]));
+      final depth = depthOver(floor, 4861.3);
 
       expect(depth, isA<DepthFeet>().having((d) => d.feet, 'feet', 1));
     });

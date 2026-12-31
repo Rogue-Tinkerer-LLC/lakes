@@ -97,17 +97,6 @@ class SavedLevel {
   });
 }
 
-/// Sorts [values] in place. The result is to 0.001 ft.
-double median(List<double> values) {
-  values.sort();
-  final middle = values.length ~/ 2;
-  final value = values.length.isOdd
-      ? values[middle]
-      : (values[middle - 1] + values[middle]) / 2;
-  // Averaging leaves float residue, enough to round a depth down a whole foot.
-  return (value * 1000).round() / 1000;
-}
-
 /// Reads typed feet, rounded down to a tenth, or null when it is not a number
 /// from [min] to [max].
 double? parseFeet(String text, double min, double max) {

@@ -114,20 +114,15 @@ List<int> gzipGrid(List<List<int?>> rows) {
 
 /// A lake whose grid holds these raw values, tenths of a foot above 4700, where
 /// null is no data. The grid can go on for more [cols], with no data.
-Lake lakeOf(
-  List<List<int?>> rows, {
-  int? cols,
-  int maxLevelAgeHours = 168,
-  Map<String, Object?> gauge = puebloGauge,
-}) => Lake.decode(
-  lakeJson(
-    rows: rows.length,
-    cols: cols ?? rows.first.length,
-    maxLevelAgeHours: maxLevelAgeHours,
-    gauge: gauge,
-  ),
-  gzipGrid(rows),
-);
+Lake lakeOf(List<List<int?>> rows, {int? cols, int maxLevelAgeHours = 168}) =>
+    Lake.decode(
+      lakeJson(
+        rows: rows.length,
+        cols: cols ?? rows.first.length,
+        maxLevelAgeHours: maxLevelAgeHours,
+      ),
+      gzipGrid(rows),
+    );
 
 /// What the app knows of a lake it ships with before its map is opened.
 LakeInfo bundledInfo(String id) =>

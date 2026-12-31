@@ -39,8 +39,6 @@ class LakeInfo {
          for (final source in gauge['sources'] as List<Object?>)
            GaugeSource.decode(source as Map<String, Object?>),
        ],
-       minReadings = gauge['min_readings'] as int,
-       maxJumpFt = (gauge['max_jump_ft'] as num).toDouble(),
        declinationDeg = (lake['magnetic_declination_deg'] as num).toDouble(),
        highestFloorFt = (grid['highest_floor_ft'] as num).toDouble(),
        area = GridArea.decode(grid);
@@ -75,15 +73,8 @@ class LakeInfo {
   /// How long a level is good for, however it was set.
   final Duration maxLevelAge;
 
-  /// Where to look up the level, first choice first.
+  /// Where our server looks up the level, first choice first. For the credits.
   final List<GaugeSource> gaugeSources;
-
-  /// The fewest readings in the lookup's history to take a level from. Two
-  /// days' worth, so that a day of fault is not most of them in a gappy feed.
-  final int minReadings;
-
-  /// The most the lake moves in the lookup's history.
-  final double maxJumpFt;
 
   /// How far magnetic north is east of true north.
   final double declinationDeg;
@@ -124,7 +115,7 @@ sealed class GaugeSource {
   factory GaugeSource.decode(Map<String, Object?> source) {
     final station = source['station'] as String;
     return switch (source['kind']) {
-      'usgs' => UsgsGauge(station, source['parameter'] as String),
+      'usgs' => UsgsGauge(station),
       'state' => StateGauge(station, fromUsgs: source['from_usgs'] as String?),
       final kind => throw FormatException('Unknown kind of gauge: $kind'),
     };
@@ -135,10 +126,7 @@ sealed class GaugeSource {
 
 /// From the U.S. Geological Survey.
 class UsgsGauge extends GaugeSource {
-  const UsgsGauge(super.station, this.parameter);
-
-  /// The code for the lake's elevation in the survey's own datum.
-  final String parameter;
+  const UsgsGauge(super.station);
 }
 
 /// From the State of Colorado.
