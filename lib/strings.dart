@@ -178,7 +178,7 @@ const levelNeeded = 'Water level needed';
 // Setting the level.
 const levelLabel = 'Water level';
 String levelInfo(String limit) =>
-    'The app looks up the lake gauge and shows its level in fainter text. A '
+    'The app looks up the gauge level and shows it in fainter text. A '
     'level you enter replaces it for $limit. The line under the field says '
     'where the level came from and how old it is. Without a level there is no '
     'depth.';
@@ -202,17 +202,18 @@ const helpAnchor =
 const helpGaugeTitle = 'Lake gauge';
 const usgs = 'the U.S. Geological Survey';
 const state = 'the State of Colorado';
-String helpGauge(String asked, {String? backup}) =>
-    'The app looks up the level when you open it or return to it. It asks '
-    '$asked${backup == null ? '' : ', with $backup as backup,'} and uses the '
+String helpGauge(String agency, {String? backup}) =>
+    'The app looks up the level when you open it or return to it. It asks our '
+    'server, which gets the gauge readings from $agency'
+    '${backup == null ? '' : ', with $backup as backup'}. The level is the '
     'middle of several recent readings. Tap the anchor to see the level. When '
     'the field is empty, the fainter text in it is the level in use. The line '
     'under it says where the level came from and how old it is.';
 const helpLookupTitle = 'If the lookup fails';
 String helpLookup(String limit) =>
-    'The app uses the last gauge level for up to $limit. It does not use new '
-    'readings that look wrong. It also cannot use them if the phone\'s clock is '
-    'far off.';
+    'The app uses the last gauge level for up to $limit. Our server leaves out '
+    'readings that look wrong. If the phone\'s clock is far ahead, the level can '
+    'look too old to use.';
 const helpTypeTitle = 'Your own level';
 String helpType(String limit) =>
     'A level you enter replaces the gauge level. It is used for $limit, or until '

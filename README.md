@@ -34,8 +34,9 @@ at Blue Mesa Reservoir.
 ## Privacy
 
 There are no accounts, no ads, and no tracking, and the app does not send your position anywhere. Its
-only use of the network is to look up the lake level. The full [privacy policy](PRIVACY.md)
-and [terms of service](TERMS.md) are in the app too.
+only use of the network is to look up the lake levels. It asks our own server, which gets them from
+the gauges below. One request is for every lake, so it does not say which one you are at. The full
+[privacy policy](PRIVACY.md) and [terms of service](TERMS.md) are in the app too.
 
 ## Data sources
 

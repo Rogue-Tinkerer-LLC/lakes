@@ -22,29 +22,22 @@ void main() {
     expect(formatLimit(const Duration(hours: 36)), '36 hours');
   });
 
-  for (final (name, lake, limit, year, asks) in [
+  for (final (name, lake, limit, year, agencies) in [
     (
       'Pueblo',
       bundledInfo('pueblo'),
       '7 days',
       2023,
-      'the U.S. Geological Survey, with the State of Colorado as backup, and '
-          'uses',
+      'the U.S. Geological Survey, with the State of Colorado as backup',
     ),
     (
       'Shadow Mountain',
       bundledInfo('shadow-mountain'),
       '7 days',
       2019,
-      'the State of Colorado and uses',
+      'the State of Colorado',
     ),
-    (
-      'an hourly lake',
-      hourlyInfo,
-      '24 hours',
-      2023,
-      'the State of Colorado and uses',
-    ),
+    ('an hourly lake', hourlyInfo, '24 hours', 2023, 'the State of Colorado'),
   ]) {
     testWidgets('Help is right for $name', (tester) async {
       tester.view.physicalSize = const Size(360, 100000);
@@ -54,13 +47,14 @@ void main() {
 
       for (final text in [
         'The app looks up the level when you open it or return to it. It asks '
-            '$asks the middle of several recent readings. Tap the anchor to '
+            'our server, which gets the gauge readings from $agencies. The '
+            'level is the middle of several recent readings. Tap the anchor to '
             'see the level. When the field is empty, the fainter text in it is '
             'the level in use. The line under it says where the level came '
             'from and how old it is.',
-        'The app uses the last gauge level for up to $limit. It does not use '
-            'new readings that look wrong. It also cannot use them if the '
-            "phone's clock is far off.",
+        'The app uses the last gauge level for up to $limit. Our server '
+            "leaves out readings that look wrong. If the phone's clock is far "
+            'ahead, the level can look too old to use.',
         'A level you enter replaces the gauge level. It is used for $limit, or '
             'until you enter another. Enter the elevation of the lake surface '
             'in feet, as the gauge pages give it. The X only clears the field '
@@ -77,7 +71,7 @@ void main() {
     test('the level is explained for $name', () {
       expect(
         strings.levelInfo(formatLimit(lake.maxLevelAge)),
-        'The app looks up the lake gauge and shows its level in fainter text. '
+        'The app looks up the gauge level and shows it in fainter text. '
         'A level you enter replaces it for $limit. The line under the field '
         'says where the level came from and how old it is. Without a level '
         'there is no depth.',

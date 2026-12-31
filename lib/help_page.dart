@@ -14,7 +14,7 @@ class HelpPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final limit = formatLimit(lake.maxLevelAge);
-    final asked = [
+    final agencies = [
       for (final gauge in lake.gaugeSources)
         switch (gauge) {
           UsgsGauge() => strings.usgs,
@@ -34,8 +34,8 @@ class HelpPage extends StatelessWidget {
               _Entry(
                 strings.helpGaugeTitle,
                 strings.helpGauge(
-                  asked.first,
-                  backup: asked.elementAtOrNull(1),
+                  agencies.first,
+                  backup: agencies.elementAtOrNull(1),
                 ),
               ),
               _Entry(strings.helpLookupTitle, strings.helpLookup(limit)),
