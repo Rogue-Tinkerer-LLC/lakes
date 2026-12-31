@@ -1,7 +1,9 @@
+import 'dart:io';
 import 'dart:math';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lakes/lake.dart';
 import 'package:lakes/level.dart';
 import 'package:lakes/map_bands.dart';
 import 'package:lakes/map_colors.dart';
@@ -244,11 +246,11 @@ void main() {
     }
   });
 
-  test('Blue Mesa can be painted near its deepest water when full', () {
-    final floor = bundledLake('blue-mesa').floor;
+  group('near the deepest water of a full lake', () {
     const size = Size(400, 600);
-    // As the map frames a view, with its margin of 128 px.
-    MapFrame frameOf(MapView view) {
+
+    /// As the map frames a view, with its margin of 128 px.
+    MapFrame frameOf(MapView view, double levelFt) {
       final corner =
           Offset(view.center.col, view.center.row) * view.pxPerCell -
           size.center(Offset.zero);
@@ -258,38 +260,87 @@ void main() {
         top: corner.dy.floor() - 128,
         width: 657,
         height: 857,
-        levelFt: 7519.4,
+        levelFt: levelFt,
         colors: MapColors.light,
       );
     }
 
-    // What the app shows before it has a position.
-    final overview = LakeOverview.of(floor);
-    final whole = paintCells(
-      floor,
-      overview,
-      frameOf(MapView.whole(floor, size)),
-    );
-    // Then zoomed in, 100 cells east of the deepest one, on the water.
-    final near = const MapView(
-      center: (row: 2571.5, col: 231.5),
-      zoom: 0,
-    ).within(floor, size);
-
-    late PaintedCells painted;
-    expect(
-      () => painted = paintCells(
+    test('Blue Mesa has these bands', () {
+      final lake = bundledLake('blue-mesa');
+      final floor = lake.floor;
+      // What the app shows before it has a position.
+      final overview = LakeOverview.of(floor);
+      final whole = paintCells(
         floor,
         overview,
-        frameOf(near),
-        were: whole.bands,
-      ),
-      returnsNormally,
-    );
-    expect(
-      '${painted.bands}',
-      '0, 6, 10, 50, 100, 150, 200, 250, 300, 310, 320 to 325 ft',
-    );
+        frameOf(MapView.whole(floor, size), 7519.4),
+      );
+      // Then zoomed in, 100 cells east of the deepest one, on the water.
+      final near = const MapView(
+        center: (row: 2571.5, col: 231.5),
+        zoom: 0,
+      ).within(floor, size);
+
+      late PaintedCells painted;
+      expect(
+        () => painted = paintCells(
+          floor,
+          overview,
+          frameOf(near, 7519.4),
+          were: whole.bands,
+        ),
+        returnsNormally,
+      );
+      expect(
+        '${painted.bands}',
+        '0, 6, 10, 50, 100, 150, 200, 250, 300, 310, 320 to 325 ft',
+      );
+    });
+
+    for (final folder in Directory('assets/lakes').listSync()) {
+      final id = folder.uri.pathSegments.lastWhere((part) => part.isNotEmpty);
+
+      test('$id can be painted', () {
+        final lake = bundledLake(id);
+        final floor = lake.floor;
+        final overview = LakeOverview.of(floor);
+        final whole = paintCells(
+          floor,
+          overview,
+          frameOf(MapView.whole(floor, size), lake.maxLevelFt),
+        );
+        final lowest = lowestValue(floor);
+        final deepest =
+            depthOver(floor.elevationFt(lowest), lake.maxLevelFt)! as DepthFeet;
+        expect(whole.bands!.deepest, deepest.feet);
+
+        // From the deepest cell to the shore around it.
+        final at = _cellOf(floor, lowest);
+        for (var east = -300; east <= 300; east += 100) {
+          for (final zoom in [0, -1, -2]) {
+            final view = MapView(
+              center: (row: at.row, col: at.col + east),
+              zoom: zoom,
+            ).within(floor, size);
+            for (final were in [null, whole.bands]) {
+              final reason = '$east cells east at zoom $zoom, after $were';
+              late PaintedCells painted;
+              expect(
+                () => painted = paintCells(
+                  floor,
+                  overview,
+                  frameOf(view, lake.maxLevelFt),
+                  were: were,
+                ),
+                returnsNormally,
+                reason: reason,
+              );
+              expect(painted.bands!.deepest, deepest.feet, reason: reason);
+            }
+          }
+        }
+      });
+    }
   });
 
   test('zoomed far out, the bands are plain', () {
@@ -631,4 +682,15 @@ void main() {
       expect(paintCells(floor, null, frame).bands!.near, (from: 30, to: 30));
     });
   });
+}
+
+/// The middle of the first cell with this value.
+GridPoint _cellOf(FloorGrid floor, int value) {
+  final at = floor.values.indexOf(value);
+  final run = floor.runValues.lastIndexWhere((start) => start <= at);
+  final row = floor.rowRuns.lastIndexWhere((first) => first <= run);
+  return (
+    row: row + 0.5,
+    col: floor.runCols[run] + at - floor.runValues[run] + 0.5,
+  );
 }
