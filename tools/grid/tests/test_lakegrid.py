@@ -238,6 +238,31 @@ def test_vectors_match_the_bundled_grid(lake, bundled):
     assert len(readings) - readings.count(None) >= 40
 
 
+@pytest.mark.parametrize(
+    ("lake_id", "epsg", "easting", "northing"),
+    [
+        ("shadow-mountain", 6430, 2904234, 1326450),
+    ],
+)
+def test_nad83_conversions_match_epsg(lake_id, epsg, easting, northing):
+    # Both datums are NAD83(2011), so this one has no datum step.
+    to_nad83 = pyproj.Transformer.from_crs(epsg, 6318, always_xy=True)
+    # Pueblo's step from there to WGS84.
+    pueblo = (build.LAKES / "pueblo/grid_to_wgs84.pipeline").read_text().strip()
+    to_wgs84 = pyproj.Transformer.from_pipeline(
+        "+proj=pipeline +step +proj=unitconvert +xy_in=deg +xy_out=rad "
+        "+step +proj=cart" + pueblo.split("+step +proj=cart", 1)[1]
+    )
+    expected = to_wgs84.transform(*to_nad83.transform(easting, northing))
+
+    lake = build.load_settings(lake_id)
+    found = build.pipeline(lake, "grid_to_wgs84").transform(easting, northing)
+    back = build.pipeline(lake, "wgs84_to_grid").transform(*found)
+
+    assert found == pytest.approx(expected, abs=1e-9)  # 0.1 mm
+    assert back == pytest.approx((easting, northing), abs=0.001)
+
+
 def test_vectors_do_not_need_an_empty_row(monkeypatch):
     header, values = lakegrid.load(build.ASSETS / "pueblo")
     values = values[(values != lakegrid.NODATA).any(axis=1)]

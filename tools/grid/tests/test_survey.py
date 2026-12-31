@@ -292,6 +292,24 @@ def test_surface_area_matches_the_storage_table(bundled, level_ft):
     assert acres == pytest.approx(expected, rel=0.01)
 
 
+@pytest.mark.parametrize(
+    ("lake_id", "level_ft", "table_acres"),
+    [
+        # From the area tables in Reclamation's reports, in the gauge's own datum.
+        ("shadow-mountain", 8365.0, 1257.93),
+        ("shadow-mountain", 8367.0, 1304.65),
+    ],
+)
+def test_surface_area_matches_the_report(lake_id, level_ft, table_acres):
+    header, values = lakegrid.load(build.ASSETS / lake_id)
+    grid = header["grid"]
+    below = values <= (level_ft - grid["base_ft"]) / grid["step_ft"]
+    acres = below.sum() * grid["cell_ft"] ** 2 / SQ_FT_PER_ACRE
+    print(f"\n{lake_id} below {level_ft} ft: {acres:.1f}, report {table_acres} acres")
+
+    assert acres == pytest.approx(table_acres, rel=0.01)
+
+
 @needs_pueblo
 def test_height_offset_plane_matches_the_full_chain(bundled):
     plane = bundled[0]["ellipsoid_to_datum_ft"]
