@@ -251,8 +251,8 @@ const helpMapWrong =
     'wider area, and small features run together.';
 const helpBatteryTitle = 'Battery use';
 const helpBattery =
-    'The screen stays on the whole time the app is open. If you allow location, '
-    'the app uses GPS the whole time too. This uses more battery.';
+    'If you allow location, the app uses GPS the whole time it is open. This '
+    'uses more battery.';
 const helpUnknownTitle = 'What the app cannot know';
 const helpBottomTitle = 'What is on the bottom now';
 String helpBottom(int year) =>

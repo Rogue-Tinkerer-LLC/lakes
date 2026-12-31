@@ -32,8 +32,8 @@ final entries = [
   (strings.helpMapWrongTitle, strings.helpMapWrong),
   (
     'Battery use',
-    'The screen stays on the whole time the app is open. If you allow location, '
-        'the app uses GPS the whole time too. This uses more battery.',
+    'If you allow location, the app uses GPS the whole time it is open. This '
+        'uses more battery.',
   ),
   (strings.helpBottomTitle, strings.helpBottom(2023)),
   (strings.helpPositionTitle, strings.helpPosition),

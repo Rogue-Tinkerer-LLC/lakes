@@ -27,6 +27,7 @@ The app saves these in its private storage on your phone:
 - **The water level you typed** for each lake, and when. The app stops using it after 7 days at most, and deletes it the next time that lake's map is open. A new level you type replaces it.
 - **The last gauge level** for each lake, with where it came from and its time. The app uses it for up to 7 days. It stays until a newer one replaces it.
 - **The map you opened last.**
+- **Your settings.**
 - **Your agreement to the terms of service**, as the date of the terms, a fingerprint of their exact text (a SHA-256 hash), and the time you agreed.
 
 The app never saves your position. Deleting the app removes what it saved. Your phone's own backup may still hold a copy, and may put it back if you install the app again. We never see it.
