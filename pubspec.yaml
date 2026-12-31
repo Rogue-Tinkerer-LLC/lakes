@@ -28,6 +28,7 @@ environment:
 # the latest version available on pub.dev. To see which dependencies have newer
 # versions available, run `flutter pub outdated`.
 dependencies:
+  battery_plus: ^7.1.2
   flutter:
     sdk: flutter
   # The publisher's fork of the MIT package, for a magnetic-north stream that no
