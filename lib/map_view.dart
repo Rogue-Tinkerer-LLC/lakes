@@ -8,15 +8,27 @@ import 'level.dart';
 class MapView {
   const MapView({required this.center, required num zoom}) : exactZoom = zoom;
 
-  /// All of the grid, on a phone.
-  MapView.whole(FloorGrid floor)
+  /// All of the grid, as large as it fits in [size].
+  MapView.whole(FloorGrid floor, Size size)
     : center = (row: floor.rows / 2, col: floor.cols / 2),
-      exactZoom = minZoom;
+      exactZoom = wholeZoom(floor, size);
 
   /// Zoom levels are powers of two: at 0 a survey cell is 1 logical pixel.
   static const minZoom = -5;
   static const defaultZoom = 1;
   static const maxZoom = 3;
+
+  /// The closest level with all of the grid in [size]. There is no use in going
+  /// further out. The largest lakes do not quite fit a small phone at [minZoom].
+  static int wholeZoom(FloorGrid floor, Size size) {
+    var zoom = minZoom;
+    while (zoom < defaultZoom &&
+        floor.cols * pow(2, zoom + 1) <= size.width &&
+        floor.rows * pow(2, zoom + 1) <= size.height) {
+      zoom++;
+    }
+    return zoom;
+  }
 
   final GridPoint center;
 
@@ -84,9 +96,9 @@ GridPoint? pointOnGrid(GridArea area, double lat, double lon) {
 }
 
 /// Where true north points on the grid, in degrees clockwise from its up.
-double trueNorthOnGrid(FloorGrid floor, double lat, double lon) {
-  final from = floor.toGridFt(lat, lon);
-  final to = floor.toGridFt(lat + 0.001, lon);
+double trueNorthOnGrid(GridArea area, double lat, double lon) {
+  final from = area.toGridFt(lat, lon);
+  final to = area.toGridFt(lat + 0.001, lon);
   return atan2(to.easting - from.easting, to.northing - from.northing) *
       180 /
       pi;
@@ -103,16 +115,16 @@ double headingOnGrid(Lake lake, double lat, double lon, double magneticDeg) =>
 double metresToPx(double metres, FloorGrid floor, MapView view) =>
     metres * feetPerMetre / floor.cellFt * view.pxPerCell;
 
-/// The round lengths of the scale, in feet, with whole miles past 2,000. On the
-/// 5 ft cells of a survey, no zoom level has room for more than 2 miles.
+/// The round lengths of the scale, in feet, with whole miles past 2,000. No zoom
+/// level has room for more than 2 miles on cells of 5 ft, or 10 on 20 ft.
 const _scaleFeet = [
   ...[1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000],
-  ...[feetPerMile, 2 * feetPerMile],
+  ...[feetPerMile, 2 * feetPerMile, 5 * feetPerMile, 10 * feetPerMile],
 ];
 
 /// The longest length of the scale that fits in [maxPx].
-({int feet, double px}) scaleBar(FloorGrid floor, MapView view, double maxPx) {
-  final pxPerFt = view.pxPerCell / floor.cellFt;
+({int feet, double px}) scaleBar(GridArea area, MapView view, double maxPx) {
+  final pxPerFt = view.pxPerCell / area.cellFt;
   final most = maxPx / pxPerFt;
   final feet = _scaleFeet.lastWhere((feet) => feet <= most, orElse: () => 1);
   return (feet: feet, px: feet * pxPerFt);

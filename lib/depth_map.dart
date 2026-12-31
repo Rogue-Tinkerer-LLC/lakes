@@ -104,7 +104,7 @@ class _DepthMapState extends State<DepthMap>
   DepthBands? _bands;
 
   /// Kept, so that it is not laid out again for every step of a gesture.
-  MapLegend _legend = const MapLegend(bands: null);
+  late MapLegend _legend = _legendOf(null);
 
   /// Whether a picture is on its way. One at a time: until it comes, the last
   /// ones are moved along with the view.
@@ -140,6 +140,12 @@ class _DepthMapState extends State<DepthMap>
   static const _edgeSide = 256;
 
   FloorGrid get _floor => widget.lake.floor;
+
+  MapLegend _legendOf(DepthBands? bands, {bool stippled = true}) => MapLegend(
+    bands: bands,
+    mostFt: widget.lake.maxLevelFt - widget.lake.minLevelFt,
+    stippled: stippled,
+  );
 
   @override
   void initState() {
@@ -184,7 +190,7 @@ class _DepthMapState extends State<DepthMap>
     );
   }
 
-  /// Those of the whole lake would be blown up 64 times under the boat until the
+  /// Those of the whole lake would be blown up under the boat until the
   /// next one comes.
   void _clearPictures() {
     _picture?.image.dispose();
@@ -195,7 +201,7 @@ class _DepthMapState extends State<DepthMap>
 
   /// The view before [_shift], which is not for a map that the user moved.
   MapView _placeIn(Size size) =>
-      (_view ?? MapView.whole(_floor)).within(_floor, size);
+      (_view ?? MapView.whole(_floor, size)).within(_floor, size);
 
   bool get _followsBoat => _following && _view != null;
 
@@ -221,7 +227,7 @@ class _DepthMapState extends State<DepthMap>
       if (_view == null || _dragged) _following = false;
       final zoom = _pinched
           ? (_startView.exactZoom + log(details.scale) / ln2).clamp(
-              MapView.minZoom,
+              MapView.wholeZoom(_floor, size),
               MapView.maxZoom,
             )
           : _startView.exactZoom;
@@ -443,7 +449,7 @@ class _DepthMapState extends State<DepthMap>
         final stippled = isStippled(_picture?.frame.zoom ?? frame.zoom);
         if (painted.bands != _bands || stippled != _legend.stippled) {
           _bands = painted.bands;
-          _legend = MapLegend(bands: _bands, stippled: stippled);
+          _legend = _legendOf(_bands, stippled: stippled);
         }
       });
     } finally {

@@ -101,7 +101,7 @@ void main() {
         MaterialApp(
           home: Align(
             alignment: Alignment.topLeft,
-            child: MapLegend(bands: lakeOf(deepest)),
+            child: MapLegend(bands: lakeOf(deepest), mostFt: 147),
           ),
         ),
       );

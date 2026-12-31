@@ -190,6 +190,60 @@ void main() {
     });
   }
 
+  test('nothing on Shadow Mountain is drawn deeper than the app says', () {
+    final floor = bundledLake('shadow-mountain').floor;
+    final overview = LakeOverview.of(floor);
+    const levelFt = 8367.0;
+    for (final zoom in [-3, -1, 1]) {
+      final view = MapView(
+        center: (row: floor.rows / 2, col: floor.cols / 2),
+        zoom: zoom,
+      );
+      final corner = view.toGrid(Offset.zero, const Size(360, 400));
+      final frame = (
+        zoom: zoom,
+        left: (corner.col * view.pxPerCell).round(),
+        top: (corner.row * view.pxPerCell).round(),
+        width: 360,
+        height: 400,
+        levelFt: levelFt,
+        colors: MapColors.dark,
+      );
+      final (:pixels, :bands) = paintCells(floor, overview, frame);
+      final shades = [
+        for (final shade in MapColors.shadesOf(bands!)) shade.toARGB32(),
+      ];
+      expect(bands.deepest, 33);
+      expect(bands.trimmed, isFalse);
+
+      var water = 0;
+      final block = view.block;
+      for (var y = 0; y < frame.height; y += 3) {
+        for (var x = 0; x < frame.width; x += 3) {
+          final band = shades.lastIndexOf(
+            color(pixels[y * frame.width + x]).toARGB32(),
+          );
+          if (band < 0) continue;
+          final value = shallowestBlocks(
+            floor,
+            block: block,
+            top: ((frame.top + y) / view.pxPerCell / block).floor(),
+            left: ((frame.left + x) / view.pxPerCell / block).floor(),
+            rows: 1,
+            cols: 1,
+          ).single;
+          final depth = depthOver(floor.elevationFt(value), levelFt);
+          expect(
+            bands.starts[band],
+            lessThanOrEqualTo((depth! as DepthFeet).feet),
+          );
+          water++;
+        }
+      }
+      expect(water, greaterThan(1000), reason: 'zoom $zoom');
+    }
+  });
+
   test('zoomed far out, the bands are plain', () {
     Set<Color> colorsAt(int zoom) {
       final cells = 8 << -zoom;

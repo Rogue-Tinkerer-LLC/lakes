@@ -11,9 +11,17 @@ const _style = TextStyle(fontSize: 13, height: 1);
 /// with less than a foot of water, it only keeps its room, so that the map does
 /// not change size as they come.
 class MapLegend extends StatelessWidget {
-  const MapLegend({super.key, required this.bands, this.stippled = true});
+  const MapLegend({
+    super.key,
+    required this.bands,
+    required this.mostFt,
+    this.stippled = true,
+  });
 
   final DepthBands? bands;
+
+  /// The deepest that the lake can be.
+  final double mostFt;
   final bool stippled;
 
   @override
@@ -34,7 +42,12 @@ class MapLegend extends StatelessWidget {
         builder: (context, constraints) {
           final size = Size(
             constraints.maxWidth,
-            LegendPainter.heightFor(constraints.maxWidth, style, textScaler),
+            LegendPainter.heightFor(
+              constraints.maxWidth,
+              style,
+              textScaler,
+              mostFt: mostFt,
+            ),
           );
           return switch (bands) {
             null || DepthBands(deepest: 0) => SizedBox.fromSize(size: size),
@@ -83,20 +96,32 @@ class LegendPainter extends CustomPainter {
   final TextScaler textScaler;
 
   /// The most edges there can be, with the widest numbers: the shallow ones
-  /// never have three digits, and the water is never 200 ft deep. The widest
-  /// digit is a 4.
-  static final _widest = [
+  /// never have three digits. The widest digit is a 4.
+  static List<int> _widest(double mostFt) => [
     0,
     hatchedFt,
     6,
     10,
-    ...List.filled(DepthBands.most - 2, 144),
+    ...List.filled(
+      DepthBands.most - 2,
+      mostFt < 100
+          ? 44
+          : mostFt < 200
+          ? 144
+          : 444,
+    ),
   ];
 
   /// Room for any bands, so that the map above does not change size with them.
-  static double heightFor(double width, TextStyle style, TextScaler scaler) {
-    final cell = width / (_widest.length - 1);
-    final labels = _layOut(_widest, cell, width, style, scaler);
+  static double heightFor(
+    double width,
+    TextStyle style,
+    TextScaler scaler, {
+    required double mostFt,
+  }) {
+    final widest = _widest(mostFt);
+    final cell = width / (widest.length - 1);
+    final labels = _layOut(widest, cell, width, style, scaler);
     final rows = labels.map((label) => label.row).reduce(max) + 1;
     final height = _top(rows, labels.first.text.height);
     _dispose(labels);

@@ -32,7 +32,14 @@ void main() {
 
   // It gets 1 ft deeper every 10 columns, from dry ground west of column 100,
   // and has no readings east of column 280.
+  final floors = [
+    for (var row = 0; row < 400; row++)
+      [for (var col = 0; col < 300; col++) col >= 280 ? null : 1700 - col],
+  ];
   late Lake lake;
+
+  /// Where all of it is as large as fits a phone.
+  const wholeZoom = 0;
   late StreamController<LocationUpdate> location;
   late StreamController<double> compass;
   late DateTime now;
@@ -41,10 +48,7 @@ void main() {
 
   setUp(() {
     // A new one each time, since what is built from it belongs to one test.
-    lake = lakeOf([
-      for (var row = 0; row < 400; row++)
-        [for (var col = 0; col < 300; col++) col >= 280 ? null : 1700 - col],
-    ]);
+    lake = lakeOf(floors);
     location = StreamController();
     compass = StreamController.broadcast();
     now = noon;
@@ -935,6 +939,8 @@ void main() {
     for (final scale in [1.0, 1.3]) {
       testWidgets('the far scale is in miles at width $width and scale '
           '$scale', (tester) async {
+        // Too wide to be whole at a closer level.
+        lake = lakeOf(floors, cols: 6000);
         await show(tester, size: Size(width, 740), scale: scale);
         await fixAt(tester);
 
@@ -1158,6 +1164,8 @@ void main() {
     testWidgets('a pinch goes to the next levels, and still follows', (
       tester,
     ) async {
+      // Too wide to be whole at a closer level.
+      lake = lakeOf(floors, cols: 6000);
       await show(tester);
       await fixAt(tester);
       expect(cellsOf(tester).view.zoom, 1);
@@ -1567,18 +1575,28 @@ void main() {
       expect(find.text(strings.enterLevel), findsOneWidget);
     });
 
+    testWidgets('zooms out to the whole lake and no further', (tester) async {
+      await show(tester);
+      await fixAt(tester);
+      await pinch(tester, 0.1);
+      expect(cellsOf(tester).view.zoom, wholeZoom);
+      final shown = tester.getSize(cells);
+      expect(lake.floor.rows, lessThanOrEqualTo(shown.height));
+      expect(lake.floor.cols, lessThanOrEqualTo(shown.width));
+    });
+
     testWidgets('shows the whole lake until there is a boat on it', (
       tester,
     ) async {
       await show(tester);
       location.add(const NoFix(NoFixReason.locationOff));
       await settle(tester);
-      expect(cellsOf(tester).view.zoom, MapView.minZoom);
+      expect(cellsOf(tester).view.zoom, wholeZoom);
       expect(cellsOf(tester).picture?.image, isNotNull);
       expect(marksOf(tester).boat, isNull);
 
       await fixAt(tester, col: 5000);
-      expect(cellsOf(tester).view.zoom, MapView.minZoom);
+      expect(cellsOf(tester).view.zoom, wholeZoom);
       expect(marksOf(tester).boat, isNull);
 
       await fixAt(tester);
@@ -1988,7 +2006,7 @@ void main() {
       location.add(waiting);
       await tester.pump(const Duration(milliseconds: 1));
       await settle(tester);
-      expect(cellsOf(tester).view.zoom, MapView.minZoom);
+      expect(cellsOf(tester).view.zoom, wholeZoom);
       expect(cellsOf(tester).picture, isNotNull);
 
       // Not the picture of the lake blown up until the next one comes.
@@ -2004,7 +2022,7 @@ void main() {
     /// Sends a good fix with the whole lake still being painted, and expects
     /// none of that under the boat.
     Future<void> expectNoLakeUnderBoat(WidgetTester tester) async {
-      expect(cellsOf(tester).view.zoom, MapView.minZoom);
+      expect(cellsOf(tester).view.zoom, wholeZoom);
       expect(cellsOf(tester).picture, isNull);
       location.add(
         GotFix(Fix(time: now, lat: latOf(200), lon: lonOf(150), accuracyM: 5)),
@@ -2038,11 +2056,11 @@ void main() {
         await show(tester);
         location.add(NoFix(reason));
         await settle(tester);
-        expect(cellsOf(tester).view.zoom, MapView.minZoom);
+        expect(cellsOf(tester).view.zoom, wholeZoom);
         // It does not go away again.
         location.add(waiting);
         await settle(tester);
-        expect(cellsOf(tester).view.zoom, MapView.minZoom);
+        expect(cellsOf(tester).view.zoom, wholeZoom);
       });
     }
 
@@ -2051,7 +2069,7 @@ void main() {
     ) async {
       await show(tester);
       await fixAt(tester, col: 5000);
-      expect(cellsOf(tester).view.zoom, MapView.minZoom);
+      expect(cellsOf(tester).view.zoom, wholeZoom);
       expect(cellsOf(tester).picture, isNotNull);
     });
   });
@@ -2091,6 +2109,13 @@ void main() {
           view: (from: 0, to: 144),
           deepest: 144,
         ),
+        // Lakes that never have as wide numbers, or always have wider ones.
+        for (final deepest in [36, 99, 244, 444])
+          DepthBands.covering(
+            near: (from: deepest - 24, to: deepest),
+            view: (from: 0, to: deepest),
+            deepest: deepest,
+          ),
       ];
       for (var width = 320.0; width <= 440; width++) {
         for (final scale in [1.0, 1.1, 1.15, 1.2, 1.3, 1.4, 1.5]) {
@@ -2100,6 +2125,7 @@ void main() {
               width - 2 * LegendPainter.margin,
               painter.style,
               painter.textScaler,
+              mostFt: bands.deepest.toDouble(),
             );
             final labels = painter.labelsIn(width - 2 * LegendPainter.margin);
             for (final (text, rect) in labels) {
@@ -2136,7 +2162,7 @@ void main() {
             await tester.pumpWidget(
               MaterialApp(
                 theme: darkTheme,
-                home: Scaffold(body: MapLegend(bands: bands)),
+                home: Scaffold(body: MapLegend(bands: bands, mostFt: 147)),
               ),
             );
             final paint = find.descendant(

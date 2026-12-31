@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui';
 
@@ -72,7 +73,47 @@ void main() {
       center: (row: 0, col: 0),
       zoom: -5,
     ).within(floor, size);
-    expect(whole.center, MapView.whole(floor).center);
+    expect(whole.center, MapView.whole(floor, size).center);
+  });
+
+  // The map of a phone, without its bars.
+  for (final (id, zoom, screen) in [
+    ('pueblo', -5, const Size(360, 600)),
+    ('pueblo', -5, const Size(320, 420)),
+    ('shadow-mountain', -3, const Size(360, 600)),
+    ('shadow-mountain', -3, const Size(320, 420)),
+    ('shadow-mountain', -4, const Size(700, 220)),
+  ]) {
+    test('all of $id is at zoom $zoom on $screen', () {
+      final floor = bundledLake(id).floor;
+      final view = MapView.whole(floor, screen);
+      expect(view.zoom, zoom);
+      // Pueblo is 322 px wide, just past the smallest phone.
+      expect(floor.cols * view.pxPerCell, lessThanOrEqualTo(screen.width + 2));
+      expect(floor.rows * view.pxPerCell, lessThanOrEqualTo(screen.height));
+    });
+  }
+
+  test('a tiny grid does not start closer than a boat would', () {
+    final floor = lakeOf([
+      [1, 2],
+    ]).floor;
+    expect(MapView.whole(floor, size).zoom, MapView.defaultZoom);
+  });
+
+  test('north is up on every lake, as the star says', () {
+    for (final id in ['pueblo', 'shadow-mountain']) {
+      final vectors = jsonDecode(
+        File('tools/grid/lakes/$id/vectors.json').readAsStringSync(),
+      ) as List<Object?>;
+      final area = bundledInfo(id).area;
+      for (final vector in vectors.cast<Map<String, Object?>>()) {
+        final lat = (vector['lat'] as num).toDouble();
+        final lon = (vector['lon'] as num).toDouble();
+        if (pointOnGrid(area, lat, lon) == null) continue;
+        expect(trueNorthOnGrid(area, lat, lon).abs(), lessThan(0.55));
+      }
+    }
   });
 
   test('a position outside of the grid is not on the map', () {
@@ -146,6 +187,23 @@ void main() {
     }
     expect(seen, [50, 100, 200, 500, 1000, 2000, 5280, 10560]);
   });
+
+  for (final (cellFt, feet, label) in [
+    (1.0, 2000, '2000 ft'),
+    (10.0, 26400, '5 miles'),
+    (20.0, 52800, '10 miles'),
+  ]) {
+    test('the scale bar is $label zoomed out on cells of $cellFt ft', () {
+      final grid = jsonDecode(lakeJson()) as Map<String, Object?>;
+      (grid['grid'] as Map<String, Object?>)['cell_ft'] = cellFt;
+      final area = LakeInfo.decode(jsonEncode(grid)).area;
+      const view = MapView(center: boat, zoom: MapView.minZoom);
+      final bar = scaleBar(area, view, 120);
+      expect(bar.feet, feet);
+      expect(bar.px, inInclusiveRange(40, 120));
+      expect(bar.px * 32 * cellFt, closeTo(feet, 1e-6));
+    });
+  }
 
   test('a mile on the scale is one, and more are miles', () {
     expect(strings.miles(1), '1 mile');
