@@ -18,7 +18,7 @@ Future<void> saveLevel(String lakeId, SavedLevel? level) => level == null
     ? SharedPreferencesAsync().remove(_levelKey(lakeId))
     : _save(_levelKey(lakeId), level);
 
-/// The last level from the lake gauge, dated by the reading.
+/// The last level from the lake gauge, with its times by the server's clock.
 Future<SavedLevel?> loadGaugeLevel(String lakeId) => _load(_gaugeKey(lakeId));
 
 Future<void> saveGaugeLevel(String lakeId, SavedLevel level) =>
@@ -38,6 +38,23 @@ Future<SavedLevel?> _load(String key) async {
 
 Future<void> _save(String key, SavedLevel level) =>
     SharedPreferencesAsync().setString(key, level.toJson());
+
+const _clockBehindKey = 'clock_behind_ms';
+
+/// How far the phone's clock was behind the server's when it last answered.
+Future<Duration> loadClockBehind() async {
+  // As with a level, startup must not stop here.
+  try {
+    final ms = await SharedPreferencesAsync().getInt(_clockBehindKey);
+    return Duration(milliseconds: ms ?? 0);
+  } on Object catch (e) {
+    debugPrint('Unreadable $_clockBehindKey: $e');
+    return Duration.zero;
+  }
+}
+
+Future<void> saveClockBehind(Duration behind) =>
+    SharedPreferencesAsync().setInt(_clockBehindKey, behind.inMilliseconds);
 
 const _lastLakeKey = 'last_lake';
 

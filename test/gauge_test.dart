@@ -20,7 +20,7 @@ void main() {
     open = 0;
   });
 
-  Future<Map<String, GaugeAnswer>> fetch(
+  Future<GaugeAnswers?> fetch(
     Future<http.Response> Function() answer, {
     List<LakeInfo>? of,
     DateTime? now,
@@ -41,7 +41,7 @@ void main() {
       (await fetch(
         () async => http.Response(gaugeBody({'test-lake': lake}), 200),
         now: now,
-      ))['test-lake'];
+      ))?.lakes['test-lake'];
 
   test('asks our server once, and sends nothing else', () async {
     await fetch(() async => http.Response(gaugeBody({}), 200));
@@ -57,14 +57,14 @@ void main() {
 
   test('reads a real answer for the lakes it holds', () async {
     final body = File('test/levels_response.json').readAsStringSync();
-    final answers = await fetch(
+    final answers = (await fetch(
       () async => http.Response(body, 200),
       of: [
         for (final id in ['blue-mesa', 'pueblo', 'shadow-mountain'])
           bundledInfo(id),
       ],
       now: DateTime.utc(2027),
-    );
+    ))!.lakes;
 
     // From before the server had Blue Mesa.
     expect(answers.keys, ['pueblo', 'shadow-mountain']);
@@ -206,31 +206,42 @@ void main() {
       expect(await told(lake), isNull);
     }
     final body = gaugeBody({'other-lake': gaugeLevel(4861.7)});
-    expect(await fetch(() async => http.Response(body, 200)), isEmpty);
+    expect((await fetch(() async => http.Response(body, 200)))!.lakes, isEmpty);
   });
 
   group('the age of a level', () {
     const day = Duration(days: 1);
-    const week = Duration(days: 7);
 
-    test('is right by a slow clock, and stays so', () async {
-      final slow = noon.subtract(day * 3);
-      final level = (await told(gaugeLevel(4861.7), now: slow))!.level!;
+    test('is told by the time of the server, whatever the clock', () async {
+      for (final (off, behind) in [
+        (-day * 3, day * 3),
+        (Duration.zero, Duration.zero),
+        // Setting it right would make a level last too long.
+        (day * 2, Duration.zero),
+      ]) {
+        final now = noon.add(off);
+        final body = gaugeBody({'test-lake': gaugeLevel(4861.7)});
+        final answers = (await fetch(
+          () async => http.Response(body, 200),
+          now: now,
+        ))!;
+        final level = answers.lakes['test-lake']!.level!;
 
-      expect(slow.difference(level.setAt), const Duration(minutes: 20));
-      expect(level.isFresh(slow.add(day * 6), week), isTrue);
-      const second = Duration(seconds: 1);
-      expect(level.isFresh(slow.add(day * 6 + second), week), isFalse);
-      // Too old, and never too new, once the clock is set right.
-      expect(level.isFresh(noon.add(day * 3 + second), week), isFalse);
+        expect(answers.behind, behind);
+        expect(level.setAt, noon.subtract(const Duration(minutes: 20)));
+        expect(level.useUntil, noon.add(day * 6));
+      }
     });
 
-    test('is never too low by a fast clock, even once it is right', () async {
-      final fast = noon.add(day * 2);
-      final level = (await told(gaugeLevel(4861.7), now: fast))!.level!;
-
-      expect(level.setAt, noon.subtract(const Duration(minutes: 20)));
-      expect(level.useUntil, noon.add(day * 6));
+    test('can be told from an answer with no lakes', () async {
+      for (final lakes in ['', ', "lakes": []', ', "lakes": null']) {
+        final answers = (await fetch(
+          () async => http.Response('{"now": "$_now"$lakes}', 200),
+          now: noon.subtract(day),
+        ))!;
+        expect(answers.behind, day);
+        expect(answers.lakes, isEmpty);
+      }
     });
 
     test('does not change the wait', () async {
@@ -252,11 +263,6 @@ void main() {
     ('a page that is not JSON', () async => http.Response('<html>', 200)),
     ('an empty page', () async => http.Response('', 200)),
     ('a list', () async => http.Response('[]', 200)),
-    ('no lakes', () async => http.Response('{"now": "$_now"}', 200)),
-    (
-      'lakes in a list',
-      () async => http.Response('{"now": "$_now", "lakes": []}', 200),
-    ),
     // Without it no age can be told.
     (
       "no time of the server's",
@@ -269,7 +275,7 @@ void main() {
     ),
   ]) {
     test('gives nothing after $name, asked once', () async {
-      expect(await fetch(answer), isEmpty);
+      expect(await fetch(answer), isNull);
       expect(asked, hasLength(1));
       expect(open, 0);
     });
@@ -284,7 +290,7 @@ void main() {
     expect(done, isFalse);
     await tester.pump(const Duration(milliseconds: 1));
     expect(done, isTrue);
-    expect(await result, isEmpty);
+    expect(await result, isNull);
     expect(open, 0);
   });
 }

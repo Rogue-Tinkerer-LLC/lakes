@@ -47,8 +47,7 @@ class LakeHome extends StatefulWidget {
 
   /// Listened to again for each lake.
   final Stream<double> compass;
-  final Future<Map<String, GaugeAnswer>> Function(List<LakeInfo> lakes)
-  fetchGaugeLevels;
+  final Future<GaugeAnswers?> Function(List<LakeInfo> lakes) fetchGaugeLevels;
 
   /// For the menu, and disposed of with this widget.
   final KeepScreenOn keepScreenOn;
@@ -76,8 +75,12 @@ class _LakeHomeState extends State<LakeHome> {
   /// Whether the user has picked a map.
   bool _picked = false;
 
-  /// The last level the server gave in this run, by the lake's id.
+  /// The last level the server gave, by the lake's id, for each lake that has
+  /// been open or in an answer. Its times are by the server's clock.
   final _gaugeLevels = <String, SavedLevel>{};
+
+  /// How far the phone's clock is behind the server's. Null until it is loaded.
+  Duration? _clockBehind;
 
   /// How long the server need not be asked about a lake, and since when, by the
   /// lake's id. A lake it has not been asked about has none.
@@ -122,8 +125,14 @@ class _LakeHomeState extends State<LakeHome> {
   Future<void> _open(String id) async {
     _id = id;
     final opened = await widget.openLake(id);
+    final behind = await loadClockBehind();
+    // An answer can have come first, and knows better.
+    _clockBehind ??= behind;
     // Another lake may have been asked for since, and then this one again.
     if (!mounted || _id != id || _opened != null) return;
+    if (opened.savedGaugeLevel case final saved?) {
+      _gaugeLevels[id] ??= saved;
+    }
     setState(() => _opened = opened);
     unawaited(saveLastLake(id));
   }
@@ -142,8 +151,11 @@ class _LakeHomeState extends State<LakeHome> {
   Future<SavedLevel?> _gaugeLevel(String id) async {
     if (_gaugeIsDue(id, widget.now())) _asking ??= _askGauges();
     await _asking;
-    return _gaugeLevels[id];
+    return _gaugeByPhone(id);
   }
+
+  SavedLevel? _gaugeByPhone(String id) =>
+      _gaugeLevels[id]?.byClock(_clockBehind ?? Duration.zero);
 
   bool _gaugeIsDue(String id, DateTime now) => switch (_gaugeWaits[id]) {
     null => true,
@@ -157,14 +169,18 @@ class _LakeHomeState extends State<LakeHome> {
     if (await inView(closed: _closed.future)) {
       final answers = await home.fetchGaugeLevels(home.lakes);
       final now = home.now();
+      if (answers != null) {
+        _clockBehind = answers.behind;
+        unawaited(saveClockBehind(answers.behind));
+      }
       for (final LakeInfo(:id) in home.lakes) {
-        final wait = answers[id]?.wait;
+        final wait = answers?.lakes[id]?.wait;
         // A failure takes back no wait that the server gave before.
         if (wait != null || _gaugeIsDue(id, now)) {
           _gaugeWaits[id] = (from: now, wait: wait ?? gaugeInterval);
         }
         // Every lake's, for when there is no signal at the next one.
-        if (answers[id]?.level case final level?) {
+        if (answers?.lakes[id]?.level case final level?) {
           _gaugeLevels[id] = level;
           unawaited(saveGaugeLevel(id, level));
         }
@@ -255,7 +271,7 @@ class _LakeHomeState extends State<LakeHome> {
       compass: widget.compass,
       savedLevel: opened.savedLevel,
       onLevelChanged: (level) => saveLevel(lake.id, level),
-      savedGaugeLevel: opened.savedGaugeLevel,
+      savedGaugeLevel: _gaugeByPhone(lake.id),
       fetchGaugeLevel: () => _gaugeLevel(lake.id),
       keepScreenOn: widget.keepScreenOn,
       now: widget.now,

@@ -109,7 +109,7 @@ void main() {
     WidgetTester tester, {
     String first = 'fern',
     Stream<LocationUpdate>? updates,
-    Future<Map<String, GaugeAnswer>> Function(List<LakeInfo> lakes)? fetch,
+    Future<GaugeAnswers?> Function(List<LakeInfo> lakes)? fetch,
   }) async {
     tester.view.physicalSize = const Size(360, 740);
     tester.view.devicePixelRatio = 1;
@@ -866,6 +866,116 @@ void main() {
       now = noon.add(const Duration(minutes: 20));
       await pick(tester, 'Moss Lake');
       expect(requests, hasLength(2));
+    });
+
+    testWidgets('end a saved level by the time in an error answer', (
+      tester,
+    ) async {
+      // Saved under a right clock: read at 11:40, good for 24 hours.
+      await start(tester, first: 'moss');
+      await answer(tester, {
+        'moss': {...moss, 'use_until': '2027-06-02T11:40:00Z'},
+      });
+      await tester.pumpWidget(const SizedBox());
+      location = StreamController();
+
+      // 48 hours on, by a clock that has gone 40 hours slow.
+      now = noon.add(const Duration(hours: 8));
+      await start(tester, first: 'moss');
+      requests.last.complete(
+        http.Response(
+          jsonEncode({
+            'now': noon.add(const Duration(hours: 48)).toIso8601String(),
+            'lakes': {'moss': gaugeError('UPSTREAM_UNAVAILABLE')},
+          }),
+          200,
+        ),
+      );
+      await settle(tester);
+      await phoneOn(tester, 1, after: const Duration(hours: 8));
+
+      expect(readout('26 ft'), findsNothing);
+    });
+
+    group('by a clock that has gone 40 hours slow', () {
+      final right = noon.add(const Duration(hours: 48));
+
+      /// Shows a level that ended a day ago, though not by the phone's clock.
+      Future<void> startSlow(WidgetTester tester) async {
+        await saveGaugeLevel(
+          'moss',
+          SavedLevel(
+            4866,
+            LevelSource.state,
+            noon,
+            useUntil: noon.add(const Duration(hours: 24)),
+          ),
+        );
+        now = right.subtract(const Duration(hours: 40));
+        await start(tester, first: 'moss');
+        await phoneOn(tester, 1, after: const Duration(hours: 8));
+        expect(readout('26 ft'), findsOneWidget);
+      }
+
+      for (final (name, lakes) in [
+        ('leaves the lake out', <String, Object?>{'fern': fern}),
+        ('has no lakes', null),
+      ]) {
+        testWidgets('end a saved level when the answer $name', (tester) async {
+          await startSlow(tester);
+          requests.last.complete(
+            http.Response(
+              jsonEncode({'now': right.toIso8601String(), 'lakes': ?lakes}),
+              200,
+            ),
+          );
+          await settle(tester);
+
+          expect(readout('26 ft'), findsNothing);
+        });
+      }
+
+      testWidgets('keep a good level through trouble, and in the next run', (
+        tester,
+      ) async {
+        await startSlow(tester);
+        Future<void> say(Map<String, Object?> lake) async {
+          requests.last.complete(
+            http.Response(
+              jsonEncode({
+                'now': right.toIso8601String(),
+                'lakes': {'moss': lake},
+              }),
+              200,
+            ),
+          );
+          await settle(tester);
+        }
+
+        await say({
+          ...moss,
+          'read_at': right.subtract(const Duration(hours: 1)).toIso8601String(),
+          'use_until': right.add(const Duration(hours: 23)).toIso8601String(),
+          'refresh_after': right.toIso8601String(),
+        });
+        expect(readout('26 ft'), findsOneWidget);
+        await glance(tester);
+        expect(requests, hasLength(2));
+        await say(gaugeError('UPSTREAM_UNAVAILABLE'));
+        expect(readout('26 ft'), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox());
+        location = StreamController();
+        now = now.add(const Duration(hours: 23));
+        await start(tester, first: 'moss');
+        await phoneOn(tester, 1, after: const Duration(hours: 31));
+        expect(readout('26 ft'), findsOneWidget);
+        now = now.add(const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 1));
+        expect(readout('26 ft'), findsNothing);
+        await fail(tester);
+        expect(readout('26 ft'), findsNothing);
+      });
     });
 
     group('with the app hidden', () {

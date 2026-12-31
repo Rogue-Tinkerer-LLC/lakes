@@ -159,6 +159,25 @@ void main() {
     }
   });
 
+  group('how far the clock is behind', () {
+    test('is nothing at first', () async {
+      expect(await loadClockBehind(), Duration.zero);
+    });
+
+    test('is what was saved last', () async {
+      await saveClockBehind(const Duration(days: 3));
+      await saveClockBehind(const Duration(hours: 40));
+
+      expect(await loadClockBehind(), const Duration(hours: 40));
+    });
+
+    test('is nothing when it is not a number', () async {
+      await SharedPreferencesAsync().setString('clock_behind_ms', 'far');
+
+      expect(await loadClockBehind(), Duration.zero);
+    });
+  });
+
   group('the last lake', () {
     test('is none at first', () async {
       expect(await loadLastLake(), isNull);

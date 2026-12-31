@@ -17,9 +17,13 @@ const gaugeTimeout = Duration(seconds: 20);
 /// can be used, and the wait before asking again when it gave no time for that.
 typedef GaugeAnswer = ({SavedLevel? level, Duration? wait});
 
-/// The server's answer for each of the [lakes], by id. Empty when it cannot be
-/// reached or makes no sense, since there is always another way to get a level.
-Future<Map<String, GaugeAnswer>> fetchGaugeLevels(
+/// What it said of each lake, by id, and how far the phone's clock is behind
+/// its own. That is zero for a clock that is ahead.
+typedef GaugeAnswers = ({Duration behind, Map<String, GaugeAnswer> lakes});
+
+/// The server's answer about the [lakes]. Null when it cannot be reached or
+/// makes no sense, since there is always another way to get a level.
+Future<GaugeAnswers?> fetchGaugeLevels(
   List<LakeInfo> lakes, {
   http.Client Function() newClient = http.Client.new,
   DateTime Function() now = DateTime.now,
@@ -33,39 +37,43 @@ Future<Map<String, GaugeAnswer>> fetchGaugeLevels(
         .send(request)
         .then(http.Response.fromStream)
         .timeout(gaugeTimeout);
-    if (response.statusCode != 200) return const {};
+    if (response.statusCode != 200) return null;
     return parseGaugeLevels(response.body, lakes, now());
   } on Exception catch (e) {
     debugPrint('No levels from ${gaugeUrl.host}: $e');
-    return const {};
+    return null;
   } finally {
     client?.close();
   }
 }
 
-/// The answers in [body], which came at [now] by the phone's clock.
-Map<String, GaugeAnswer> parseGaugeLevels(
+/// The answers in [body], which came at [now] by the phone's clock. Null
+/// without the server's own time. That alone still tells of the clock.
+GaugeAnswers? parseGaugeLevels(
   String body,
   List<LakeInfo> lakes,
   DateTime now,
 ) {
-  if (jsonDecode(body) case {
-    'now': final String serverTime,
-    'lakes': final Map<String, Object?> answers,
-  }) {
-    if (_time(serverTime) case final serverNow?) {
-      return {
-        for (final lake in lakes)
-          if (answers[lake.id] case final Map<String, Object?> answer)
-            lake.id: (
-              level: _level(answer, lake, serverNow, now),
-              wait: _time(answer['try_again_after'] ?? answer['refresh_after'])
-                  ?.difference(serverNow),
-            ),
-      };
-    }
-  }
-  return const {};
+  final Object? answer = jsonDecode(body);
+  if (answer is! Map<String, Object?>) return null;
+  final serverNow = _time(answer['now']);
+  if (serverNow == null) return null;
+  final answers = switch (answer['lakes']) {
+    final Map<String, Object?> lakes => lakes,
+    _ => const <String, Object?>{},
+  };
+  return (
+    behind: serverNow.isAfter(now) ? serverNow.difference(now) : Duration.zero,
+    lakes: {
+      for (final lake in lakes)
+        if (answers[lake.id] case final Map<String, Object?> answer)
+          lake.id: (
+            level: _level(answer, lake, serverNow),
+            wait: _time(answer['try_again_after'] ?? answer['refresh_after'])
+                ?.difference(serverNow),
+          ),
+    },
+  );
 }
 
 /// An error can come beside a level that is still good, so it is not looked at.
@@ -73,7 +81,6 @@ SavedLevel? _level(
   Map<String, Object?> answer,
   LakeInfo lake,
   DateTime serverNow,
-  DateTime now,
 ) {
   if (answer
       case {
@@ -90,23 +97,14 @@ SavedLevel? _level(
     final readAt = _time(answer['read_at']);
     final useUntil = _time(answer['use_until']);
     if (source == null || readAt == null || useUntil == null) return null;
-    // By a slow clock an old level would pass for current, so its times are
-    // moved back as far as the clock is behind. By a fast one it only looks
-    // older, and moving its times ahead would make it last too long once the
-    // clock is set right.
-    final behind = serverNow.isAfter(now)
-        ? serverNow.difference(now)
-        : Duration.zero;
     final level = SavedLevel(
       feet.toDouble(),
       source,
-      readAt.subtract(behind),
-      useUntil: useUntil.subtract(behind),
+      readAt,
+      useUntil: useUntil,
     );
     // An ended one must not take the place of a saved one that is still good.
-    return level.isFresh(serverNow.subtract(behind), lake.maxLevelAge)
-        ? level
-        : null;
+    return level.isFresh(serverNow, lake.maxLevelAge) ? level : null;
   }
   return null;
 }

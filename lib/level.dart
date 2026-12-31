@@ -89,6 +89,15 @@ class SavedLevel {
       now.difference(setAt).abs() <= maxAge &&
       !(useUntil?.isBefore(now) ?? false);
 
+  /// Its times by a clock that is [behind]. By that clock's own time, an old
+  /// level would pass for current.
+  SavedLevel byClock(Duration behind) => SavedLevel(
+    feet,
+    source,
+    setAt.subtract(behind),
+    useUntil: useUntil?.subtract(behind),
+  );
+
   String toJson() => jsonEncode({
     'feet': feet,
     'source': source.name,
