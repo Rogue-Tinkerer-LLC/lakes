@@ -218,6 +218,9 @@ const isFrom = ({ kind, station }: Source, row: Origin) =>
 /** Whether the row has a level that can still be served. */
 const usable = (lake: Lake, row: Row, now: number) =>
 	row.level_ft !== null &&
+	// The lake file can have changed since the level was taken.
+	row.level_ft >= lake.level_ft.min &&
+	row.level_ft <= lake.level_ft.max &&
 	now <= useUntil(lake, row) &&
 	// A source taken out of the lake file is no longer ours to pass on.
 	lake.gauge.sources.some((source) => isFrom(source, row));

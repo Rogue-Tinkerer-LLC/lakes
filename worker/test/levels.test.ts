@@ -422,6 +422,19 @@ describe('the order of sources', () => {
 			expect(await askOne()).toMatchObject({ level_ft: 4860.5, source: 'state' });
 		});
 
+		test('takes the older level once the newer is outside a changed range', async () => {
+			usgs = gives(usgsBody, () => feed([], 4895));
+			await askOne();
+			clock(attempt(1));
+			usgs = down;
+			state = behind;
+
+			expect(await askOne({ ...lake, level_ft: { min: 4751.4, max: 4890 } })).toMatchObject({
+				level_ft: 4860.5,
+				source: 'state',
+			});
+		});
+
 		test('takes the older level once the first is out of the lake file', async () => {
 			await askOne();
 			clock(attempt(1));
@@ -667,6 +680,18 @@ test('believes a correction of a logged reading', async () => {
 
 	clock(noon + hour);
 	expect(await askOne()).toMatchObject({ level_ft: 4861.7, read_at: iso(noon + hour) });
+});
+
+test.each([
+	{ min: 4751.4, max: 4861.6 },
+	{ min: 4861.8, max: 4898.7 },
+])('stops serving a level outside a changed range of $min to $max ft', async (level_ft) => {
+	await askOne();
+
+	expect(await askOne({ ...lake, level_ft })).toEqual({
+		error: 'UPSTREAM_UNAVAILABLE',
+		try_again_after: iso(attempt(1)),
+	});
 });
 
 test('stops asking and serving a source taken out of the lake file', async () => {
