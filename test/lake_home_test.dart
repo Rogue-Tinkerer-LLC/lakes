@@ -823,6 +823,34 @@ void main() {
       await fail(tester);
     });
 
+    testWidgets('leave a good level in place of one that has ended', (
+      tester,
+    ) async {
+      await saveGaugeLevel(
+        'fern',
+        SavedLevel(
+          4861,
+          LevelSource.usgs,
+          noon.subtract(const Duration(minutes: 20)),
+          useUntil: noon.add(const Duration(days: 6)),
+        ),
+      );
+      await start(tester);
+      await phoneOn(tester, 0);
+      expect(readout('21 ft'), findsOneWidget);
+      await answer(tester, {
+        'fern': {
+          ...gaugeLevel(4862),
+          'read_at': '2027-05-24T12:00:00Z',
+          'use_until': '2027-05-31T12:00:00Z',
+        },
+      });
+
+      final saved = (await loadGaugeLevel('fern'))!;
+      expect(readout('21 ft'), findsOneWidget);
+      expect(saved.feet, 4861);
+    });
+
     group('with the app hidden', () {
       /// Hides the app before it has asked.
       Future<void> startHidden(WidgetTester tester) async {

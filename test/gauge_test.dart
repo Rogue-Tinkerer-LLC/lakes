@@ -170,6 +170,23 @@ void main() {
     }
   });
 
+  test('gives no level that has ended by the time of the server', () async {
+    Future<SavedLevel?> until(String end, {String? readAt}) async =>
+        (await told({
+          ...gaugeLevel(4861.7),
+          'use_until': end,
+          'read_at': ?readAt,
+        }))!.level;
+
+    expect(await until('2027-06-01T12:00:00Z'), isNotNull);
+    expect(await until('2027-06-01T11:59:59Z'), isNull);
+    // Past the limit of the lake, whatever the server says.
+    expect(
+      await until('2027-06-09T12:00:00Z', readAt: '2027-05-25T11:59:59Z'),
+      isNull,
+    );
+  });
+
   test('takes a level at either end of the range', () async {
     for (final feet in [4751.7, 4898.7]) {
       expect((await told(gaugeLevel(feet)))!.level!.feet, feet);
