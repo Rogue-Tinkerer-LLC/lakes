@@ -298,6 +298,8 @@ def test_surface_area_matches_the_storage_table(bundled, level_ft):
         # From the area tables in Reclamation's reports, in the gauge's own datum.
         ("shadow-mountain", 8365.0, 1257.93),
         ("shadow-mountain", 8367.0, 1304.65),
+        ("blue-mesa", 7430.0, 4413),
+        ("blue-mesa", 7519.4, 9219),
     ],
 )
 def test_surface_area_matches_the_report(lake_id, level_ft, table_acres):

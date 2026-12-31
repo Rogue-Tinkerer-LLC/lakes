@@ -243,6 +243,7 @@ def test_vectors_match_the_bundled_grid(lake, bundled):
     ("lake_id", "epsg", "easting", "northing"),
     [
         ("shadow-mountain", 6430, 2904234, 1326450),
+        ("blue-mesa", 6428, 2519802, 1231933),
     ],
 )
 def test_nad83_conversions_match_epsg(lake_id, epsg, easting, northing):
