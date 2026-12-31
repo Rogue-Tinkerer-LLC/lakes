@@ -40,6 +40,7 @@ class DepthScreen extends StatefulWidget {
     required this.lakes,
     required this.onOpenLake,
     required this.location,
+    this.awaitsBoat = true,
     required this.compass,
     required this.savedLevel,
     required this.onLevelChanged,
@@ -57,6 +58,9 @@ class DepthScreen extends StatefulWidget {
   final List<LakeInfo> lakes;
   final ValueChanged<String> onOpenLake;
   final Stream<LocationUpdate> location;
+
+  /// Whether the map starts empty, for the first good position to come.
+  final bool awaitsBoat;
   final Stream<double> compass;
 
   /// The level kept from the last run.
@@ -118,7 +122,7 @@ class _DepthScreenState extends State<DepthScreen> {
 
   /// Whether the map still waits for the first good position. The whole lake,
   /// shown only until then, would be a flash.
-  bool _awaitsBoat = true;
+  late bool _awaitsBoat = widget.awaitsBoat;
   Timer? _boatWait;
 
   /// Whether the heading is the GPS course, and not where the phone points.

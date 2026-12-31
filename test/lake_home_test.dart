@@ -525,6 +525,58 @@ void main() {
       expect(find.text(strings.locationOff), findsOneWidget);
     });
 
+    group('shows the new map', () {
+      setUp(() async {
+        await saveLevel('fern', level(4861));
+        await saveLevel('moss', level(4861));
+        await saveLevel('reed', level(4861));
+      });
+
+      final map = find.byKey(const ValueKey('scale bar'));
+
+      testWidgets('at once when no position has come', (tester) async {
+        await show(tester);
+        location.add(const NoFix(NoFixReason.waiting));
+        await settle(tester);
+        expect(map, findsNothing);
+        await tester.pump(firstFixWait);
+        await tester.pump();
+        expect(map, findsOneWidget);
+
+        for (final name in ['Moss Lake', 'Fern Lake']) {
+          await pick(tester, name);
+          expectOpen(tester, name);
+          expect(map, findsOneWidget);
+        }
+      });
+
+      testWidgets('at once when the positions have stopped', (tester) async {
+        await show(tester);
+        await phoneOn(tester, 0);
+        now = noon.add(maxFixAge + const Duration(seconds: 1));
+        await pick(tester, 'Moss Lake');
+
+        expect(map, findsOneWidget);
+      });
+
+      // Or the whole lake would flash before the boat.
+      testWidgets('with the next position while they come', (tester) async {
+        await show(tester);
+        await phoneOn(tester, 0);
+        await pick(tester, 'Moss Lake');
+        expect(map, findsNothing);
+        await phoneOn(tester, 0);
+        expect(map, findsOneWidget);
+
+        // By arriving, too.
+        await phoneOn(tester, 2);
+        expectOpen(tester, 'Reed Lake');
+        expect(map, findsNothing);
+        await phoneOn(tester, 2);
+        expect(map, findsOneWidget);
+      });
+    });
+
     testWidgets('ends the painter of the old lake', (tester) async {
       await saveLevel('fern', level(4861));
       await show(tester);

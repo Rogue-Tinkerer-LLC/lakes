@@ -62,8 +62,8 @@ class _LakeHomeState extends State<LakeHome> {
   /// The lake the phone was on last, by its position. Null on none of them.
   String? _phoneOn;
 
-  /// Whether a good position has come.
-  bool _located = false;
+  /// When the last good position came. Null until one has.
+  DateTime? _locatedAt;
 
   /// Whether the user has picked a map.
   bool _picked = false;
@@ -151,13 +151,21 @@ class _LakeHomeState extends State<LakeHome> {
             ?.id;
         // A first position that comes after a pick is no arrival. The phone may
         // have been there all along.
-        final arrived = _located || !_picked;
-        _located = true;
+        final arrived = _locatedAt != null || !_picked;
+        _locatedAt = widget.now();
         // Only on arrival, so that a map picked from the menu stays.
         if (on == _phoneOn) return;
         _phoneOn = on;
         if (on != null && arrived) _switchTo(on);
     }
+  }
+
+  /// Whether a position is likely to come soon. At the start one may, and after
+  /// that only while they keep coming.
+  bool get _expectsPosition {
+    final at = _locatedAt;
+    return !_picked ||
+        at != null && widget.now().difference(at).abs() <= maxFixAge;
   }
 
   /// The updates from now on, after [_noFix].
@@ -181,6 +189,7 @@ class _LakeHomeState extends State<LakeHome> {
       lakes: widget.lakes,
       onOpenLake: _pick,
       location: _locationFromNow(),
+      awaitsBoat: _expectsPosition,
       compass: widget.compass,
       savedLevel: opened.savedLevel,
       onLevelChanged: (level) => saveLevel(lake.id, level),
