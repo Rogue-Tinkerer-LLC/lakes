@@ -49,7 +49,11 @@ void main() {
   });
 
   test('keeps which source gave the gauge level', () async {
-    for (final source in [LevelSource.usgs, LevelSource.state]) {
+    for (final source in [
+      LevelSource.usgs,
+      LevelSource.state,
+      LevelSource.usace,
+    ]) {
       await saveGaugeLevel('pueblo', SavedLevel(4861.7, source, noon));
       expect((await loadGaugeLevel('pueblo'))!.source, source);
     }

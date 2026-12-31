@@ -66,6 +66,12 @@ String stateCredit(String station, {String? fromUsgs}) =>
 String stateStationUrl(String station) =>
     'https://dwr.state.co.us/Tools/Stations/$station';
 
+String usaceCredit(String location) =>
+    'Water level data: U.S. Army Corps of Engineers, $location.';
+String usaceLocationUrl(String office, String location) =>
+    'https://water.usace.army.mil/overview/${office.toLowerCase()}/locations/'
+    '${location.toLowerCase()}';
+
 /// The state's terms ask for these exact words.
 const stateDisclaimer =
     'The data presented here may have been modified, processed, or '
@@ -190,6 +196,7 @@ String levelOutOfRange(String min, String max) => 'Enter $min to $max ft.';
 String typedLevel(String age) => 'Entered $age';
 String usgsLevel(String age) => 'USGS gauge, $age';
 String stateLevel(String age) => 'State gauge, $age';
+String usaceLevel(String age) => 'Army Corps gauge, $age';
 
 // Help, along with the explanations above and below.
 const helpLevelTitle = 'Setting the water level';
@@ -202,6 +209,7 @@ const helpAnchor =
 const helpGaugeTitle = 'Lake gauge';
 const usgs = 'the U.S. Geological Survey';
 const state = 'the State of Colorado';
+const usace = 'the U.S. Army Corps of Engineers';
 String helpGauge(String agency, {String? backup}) =>
     'The app looks up the level when you open it or return to it. It asks our '
     'server, which gets the gauge readings from $agency'

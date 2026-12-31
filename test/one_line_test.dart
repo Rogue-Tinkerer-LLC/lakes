@@ -156,6 +156,7 @@ void main() {
   for (final (source, line) in [
     (LevelSource.usgs, 'USGS gauge, 59 minutes ago'),
     (LevelSource.state, 'State gauge, 59 minutes ago'),
+    (LevelSource.usace, 'Army Corps gauge, 59 minutes ago'),
   ]) {
     for (final scale in [1.0, 2.0]) {
       testWidgets('"$line" fits at scale $scale', (tester) async {

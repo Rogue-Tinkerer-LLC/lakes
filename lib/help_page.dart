@@ -19,6 +19,7 @@ class HelpPage extends StatelessWidget {
         switch (gauge) {
           UsgsGauge() => strings.usgs,
           StateGauge() => strings.state,
+          UsaceGauge() => strings.usace,
         },
     ];
     return Scaffold(

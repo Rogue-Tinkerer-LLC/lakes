@@ -701,6 +701,7 @@ String _describeLevel(LevelInUse level) {
     LevelSource.typed => strings.typedLevel(age),
     LevelSource.usgs => strings.usgsLevel(age),
     LevelSource.state => strings.stateLevel(age),
+    LevelSource.usace => strings.usaceLevel(age),
   };
 }
 

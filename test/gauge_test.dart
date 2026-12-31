@@ -86,6 +86,17 @@ void main() {
     expect(wait, const Duration(minutes: 15));
   });
 
+  test('knows every source the server can name', () async {
+    for (final (name, source) in [
+      ('usgs', LevelSource.usgs),
+      ('state', LevelSource.state),
+      ('usace', LevelSource.usace),
+    ]) {
+      final answer = await told(gaugeLevel(4861.7, source: name));
+      expect(answer!.level!.source, source, reason: name);
+    }
+  });
+
   group('a level that comes with trouble', () {
     for (final error in ['UPSTREAM_UNAVAILABLE', 'INTERNAL_ERROR', 'NEW']) {
       test('($error) is still used, and the wait is of the error', () async {

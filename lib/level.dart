@@ -48,6 +48,9 @@ enum LevelSource {
 
   /// The gauge, from the State of Colorado.
   state,
+
+  /// The gauge, from the U.S. Army Corps of Engineers.
+  usace,
 }
 
 /// A water level, and when it was set or read.

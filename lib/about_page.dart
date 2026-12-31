@@ -86,6 +86,12 @@ class _AboutPageState extends State<AboutPage> {
                         ),
                         Text(strings.stateDisclaimer, style: theme.bodySmall),
                       ],
+                      UsaceGauge(:final office, :final location) => [
+                        LinkTile(
+                          title: strings.usaceCredit(location),
+                          url: strings.usaceLocationUrl(office, location),
+                        ),
+                      ],
                     },
                 ],
               ),

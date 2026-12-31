@@ -244,6 +244,24 @@ void main() {
     });
   }
 
+  testWidgets('credits the Army Corps of Engineers for its gauge', (
+    tester,
+  ) async {
+    final lake = LakeInfo.decode(lakeJson(gauge: usaceGauge));
+    await show(tester, size: const Size(360, 3000), lake: lake);
+
+    final credit = tester.widgetList<LinkTile>(find.byType(LinkTile)).last;
+    expect(
+      (credit.title, credit.url),
+      (
+        'Water level data: U.S. Army Corps of Engineers, Navajo.',
+        'https://water.usace.army.mil/overview/spa/locations/navajo',
+      ),
+    );
+    expect(find.text(strings.usgsNote), findsNothing);
+    expect(find.text(strings.stateDisclaimer), findsNothing);
+  });
+
   for (final (id, name) in [
     ('pueblo', 'Pueblo Reservoir'),
     ('shadow-mountain', 'Shadow Mountain Lake'),

@@ -91,6 +91,7 @@ SavedLevel? _level(
     final source = switch (name) {
       'usgs' => LevelSource.usgs,
       'state' => LevelSource.state,
+      'usace' => LevelSource.usace,
       // Nothing true could be shown of where it came from.
       _ => null,
     };

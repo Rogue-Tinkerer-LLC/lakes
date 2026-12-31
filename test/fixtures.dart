@@ -44,6 +44,19 @@ const hourlyGauge = {
   ],
 };
 
+/// The Army Corps of Engineers' alone, as at Navajo.
+const usaceGauge = {
+  'min_readings': 48,
+  'max_jump_ft': 12.0,
+  'sources': [
+    {
+      'kind': 'usace',
+      'office': 'SPA',
+      'station': 'Navajo.Elev.Inst.1Hour.0.DCP-rev',
+    },
+  ],
+};
+
 String lakeJson({
   String id = 'test-lake',
   String name = 'Test Lake',

@@ -270,6 +270,7 @@ void main() {
         switch (source) {
           UsgsGauge(:final station) => 'usgs $station',
           StateGauge(:final station) => 'state $station',
+          UsaceGauge(:final office, :final station) => 'usace $office $station',
         },
     ];
 

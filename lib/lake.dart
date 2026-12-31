@@ -117,6 +117,7 @@ sealed class GaugeSource {
     return switch (source['kind']) {
       'usgs' => UsgsGauge(station),
       'state' => StateGauge(station, fromUsgs: source['from_usgs'] as String?),
+      'usace' => UsaceGauge(station, source['office'] as String),
       final kind => throw FormatException('Unknown kind of gauge: $kind'),
     };
   }
@@ -136,6 +137,17 @@ class StateGauge extends GaugeSource {
   /// The U.S. Geological Survey's gauge whose readings the state passes on, or
   /// null when the gauge is not theirs.
   final String? fromUsgs;
+}
+
+/// From the U.S. Army Corps of Engineers.
+class UsaceGauge extends GaugeSource {
+  const UsaceGauge(super.station, this.office);
+
+  /// The code of their office that keeps the readings.
+  final String office;
+
+  /// The lake, which the name of the readings starts with.
+  String get location => station.split('.').first;
 }
 
 /// Rows south and columns east of a grid's northwest corner.
