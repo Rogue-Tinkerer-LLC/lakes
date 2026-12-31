@@ -42,6 +42,18 @@ export function stateUrl(source: Source, since: number) {
 	return `https://dwr.state.co.us/Rest/GET/api/v2/telemetrystations/telemetrytimeseriesraw/?${query}`;
 }
 
+/** The Corps of Engineers' readings of a gauge from a time to now. */
+export function usaceUrl(source: Source, since: number) {
+	const query = new URLSearchParams({
+		office: source.office!,
+		name: source.station,
+		unit: 'ft',
+		begin: new Date(since * 1000).toISOString(),
+		end: new Date().toISOString(),
+	});
+	return `https://cwms-data.usace.army.mil/cwms-data/timeseries?${query}`;
+}
+
 /** Every well-formed reading in a USGS response, in the order given. */
 export function parseUsgs(body: string): Reading[] {
 	return rows(body, 'features').flatMap((row) => {
@@ -57,6 +69,19 @@ export function parseState(body: string): Reading[] {
 		const { measDateTime, measValue, measUnit } = Object(row);
 		if (typeof measUnit !== 'string' || measUnit.toLowerCase() !== 'ft') return [];
 		return reading(measDateTime, measValue);
+	});
+}
+
+/**
+ * Every well-formed reading in a response of the Corps of Engineers, in the order given. The datum
+ * offsets it comes with are left alone, since its values are in the survey's own datum already.
+ */
+export function parseUsace(body: string): Reading[] {
+	if (Object(JSON.parse(body)).units !== 'ft') return [];
+	return rows(body, 'values').flatMap((row) => {
+		const [ms, feet] = Array.isArray(row) ? row : [];
+		if (!Number.isFinite(ms) || !Number.isFinite(feet)) return [];
+		return [{ time: Math.floor(ms / 1000), feet }];
 	});
 }
 
@@ -86,7 +111,9 @@ export async function ask(
 	const [url, parse, header, key] =
 		source.kind === 'usgs'
 			? ([usgsUrl(source, since), parseUsgs, 'X-Api-Key', keys.USGS_API_KEY] as const)
-			: ([stateUrl(source, since), parseState, 'Token', keys.DWR_API_KEY] as const);
+			: source.kind === 'state'
+				? ([stateUrl(source, since), parseState, 'Token', keys.DWR_API_KEY] as const)
+				: ([usaceUrl(source, since), parseUsace, '', undefined] as const);
 	try {
 		const response = await fetch(url, {
 			headers: { 'User-Agent': userAgent, ...(key && { [header]: key }) },

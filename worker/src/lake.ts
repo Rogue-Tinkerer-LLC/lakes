@@ -1,9 +1,11 @@
 /** One service's record of a lake's level. */
 export interface Source {
-	kind: 'usgs' | 'state';
+	kind: 'usgs' | 'state' | 'usace';
 	station: string;
 	/** The USGS code for the lake's elevation in the survey's own datum. */
 	parameter?: string;
+	/** The Corps of Engineers' code for the office that keeps the gauge. */
+	office?: string;
 }
 
 /** The parts of a `lake.json` that decide its level. */

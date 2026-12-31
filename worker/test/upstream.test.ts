@@ -1,8 +1,10 @@
-import { describe, expect, test, vi } from 'vitest';
-import { ask, parseState, parseUsgs } from '../src/upstream';
-import { at, lake, stateBody, usgsBody } from './fixtures';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { ask, parseState, parseUsace, parseUsgs } from '../src/upstream';
+import { at, lake, stateBody, usaceBody, usaceLake, usgsBody } from './fixtures';
+import navajo from './navajo.json';
 
 const [usgs, state] = lake.gauge.sources;
+const [usace] = usaceLake.gauge.sources;
 const reading = { time: at('2027-06-01T11:45:00Z'), feet: 4861.75 };
 
 describe('parseState', () => {
@@ -94,12 +96,62 @@ describe('parseUsgs', () => {
 	});
 });
 
+describe('parseUsace', () => {
+	const row = [reading.time * 1000, 4861.75, 3];
+	const body = (changes = {}) => JSON.stringify({ units: 'ft', values: [row], ...changes });
+
+	test('reads every row of a real answer, with no datum offset', () => {
+		const offset = { 'to-datum': 'NAVD-88', value: 3.589 };
+		expect(navajo['vertical-datum-info'].offsets).toMatchObject([offset]);
+		const readings = parseUsace(JSON.stringify(navajo));
+
+		expect(readings).toHaveLength(navajo.total);
+		expect(readings[0]).toEqual({ time: at('2026-12-28T23:00:00Z'), feet: 6076.559999999999 });
+		expect(readings.at(-1)).toEqual({ time: at('2026-12-31T21:00:00Z'), feet: 6076.61 });
+	});
+
+	test('ignores the quality code', () => {
+		const values = [0, 3, 5, -2147480957, null].map((code) => [row[0], row[1], code]);
+		expect(parseUsace(body({ values }))).toEqual(values.map(() => reading));
+	});
+
+	test('skips malformed readings and keeps the rest', () => {
+		const values = [
+			null,
+			'text',
+			{},
+			[],
+			[row[0]],
+			[row[0], null, 5],
+			[row[0], '4861.7', 3],
+			[null, 4861.75, 3],
+			['2027-06-01T11:45:00Z', 4861.75, 3],
+			row,
+		];
+		expect(parseUsace(body({ values }))).toEqual([reading]);
+	});
+
+	test.each([
+		'[]',
+		'null',
+		'{}',
+		body({ units: 'm' }),
+		body({ units: undefined }),
+		body({ values: undefined }),
+		body({ values: {} }),
+	])('finds nothing in %s', (text) => {
+		expect(parseUsace(text)).toEqual([]);
+	});
+});
+
 describe('ask', () => {
 	function answer(make: () => Response | Promise<Response>) {
 		const fetch = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => make());
 		vi.stubGlobal('fetch', fetch);
 		return fetch;
 	}
+
+	afterEach(() => vi.useRealTimers());
 
 	const since = at('2026-12-25T05:50:00Z');
 
@@ -126,11 +178,25 @@ describe('ask', () => {
 		);
 	});
 
+	test('asks the Corps of Engineers for the time from then to now', async () => {
+		vi.useFakeTimers({ toFake: ['Date'], now: at('2026-12-28T05:50:00Z') * 1000 });
+		const fetch = answer(() => new Response(usaceBody([reading])));
+
+		expect(await ask(usace, since, {}, 1000)).toEqual([reading]);
+		expect(fetch.mock.calls[0][0]).toBe(
+			'https://cwms-data.usace.army.mil/cwms-data/timeseries' +
+				'?office=SPA&name=Navajo.Elev.Inst.1Hour.0.DCP-rev&unit=ft' +
+				'&begin=2026-12-25T05%3A50%3A00.000Z&end=2026-12-28T05%3A50%3A00.000Z',
+		);
+	});
+
 	test('says who asks, and nothing else, without a key', async () => {
 		const fetch = answer(() => new Response('{}'));
 		await ask(usgs, since, {}, 1000);
 		await ask(state, since, {}, 1000);
+		await ask(usace, since, { USGS_API_KEY: 'usgs-secret', DWR_API_KEY: 'dwr-secret' }, 1000);
 
+		expect(fetch).toHaveBeenCalledTimes(3);
 		for (const [, init] of fetch.mock.calls) {
 			expect(init.headers).toEqual({
 				'User-Agent': 'lakes-levels (+https://github.com/Rogue-Tinkerer-LLC/lakes)',
@@ -153,10 +219,11 @@ describe('ask', () => {
 		expect(usgsUrl + stateUrl).not.toContain('secret');
 	});
 
-	// Good for either service, so that only the status can refuse it.
+	// Good for any service, so that only the status can refuse it.
 	const good = JSON.stringify({
 		...JSON.parse(usgsBody([reading])),
 		...JSON.parse(stateBody([reading])),
+		...JSON.parse(usaceBody([reading])),
 	});
 	const unread = 'answered with nothing that can be read as readings';
 	test.each<[string, () => Response | Promise<Response>, string]>([
@@ -177,6 +244,7 @@ describe('ask', () => {
 
 		expect(await ask(usgs, since, {}, 1000)).toBe(why);
 		expect(await ask(state, since, {}, 1000)).toBe(why);
+		expect(await ask(usace, since, {}, 1000)).toBe(why);
 	});
 
 	test('gives up at the timeout', async () => {

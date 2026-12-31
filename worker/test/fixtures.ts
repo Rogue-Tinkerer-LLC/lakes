@@ -31,6 +31,18 @@ export const stateLake: Lake = {
 	gauge: { ...lake.gauge, sources: [{ kind: 'state', station: 'ANOTHER' }] },
 };
 
+/** With a gauge of the Corps of Engineers alone, read each hour. */
+export const usaceLake: Lake = {
+	id: 'usace-lake',
+	level_ft: { min: 5900, max: 6101 },
+	level_max_age_hours: 24,
+	gauge: {
+		min_readings: 48,
+		max_jump_ft: 4,
+		sources: [{ kind: 'usace', office: 'SPA', station: 'Navajo.Elev.Inst.1Hour.0.DCP-rev' }],
+	},
+};
+
 /** Three days of readings every 15 minutes, newest first in `newest`, and all earlier ones at `rest`. */
 export function readings({
 	newest = [] as number[],
@@ -64,4 +76,10 @@ export const stateBody = (readings: Reading[]) =>
 			measValue: feet,
 			measUnit: 'ft',
 		})),
+	});
+
+export const usaceBody = (readings: Reading[]) =>
+	JSON.stringify({
+		units: 'ft',
+		values: readings.map(({ time, feet }) => [time * 1000, feet, 3]),
 	});

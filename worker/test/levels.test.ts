@@ -22,8 +22,11 @@ import {
 	readings,
 	stateBody,
 	stateLake,
+	usaceBody,
+	usaceLake,
 	usgsBody,
 } from './fixtures';
+import navajo from './navajo.json';
 
 /** What a service answers when asked for its readings since a time. */
 type Answer = (since: number) => Response | Promise<Response>;
@@ -34,6 +37,7 @@ const quarter = 15 * minute;
 /** What each service does when it is asked. */
 let usgs: Answer;
 let state: Answer;
+let usace: Answer;
 let asked: URL[];
 
 /** What the notification server does, and what it was sent. */
@@ -57,11 +61,12 @@ const gives =
 	(since) =>
 		new Response(body(make().filter(({ time }) => time >= since)));
 
-/** Moves the clock, with both gauges at 4861.7 ft but for the `newest` readings. */
+/** Moves the clock, with every gauge at 4861.7 ft but for the `newest` readings. */
 function clock(time: number, newest?: number[]) {
 	vi.setSystemTime(time * 1000);
 	usgs = gives(usgsBody, () => feed(newest));
 	state = gives(stateBody, () => feed(newest));
+	usace = gives(usaceBody, () => feed(newest));
 }
 
 /**
@@ -93,6 +98,7 @@ beforeEach(() => {
 		if (hostname === 'api.waterdata.usgs.gov') {
 			return usgs(at(searchParams.get('datetime')!.replace('/..', '')));
 		}
+		if (hostname === 'cwms-data.usace.army.mil') return usace(at(searchParams.get('begin')!));
 		const [month, date, year] = searchParams.get('startDate')!.split('/').map(Number);
 		return state(Date.UTC(year, month - 1, date, 7) / 1000);
 	});
@@ -884,6 +890,137 @@ describe('notices', () => {
 				{ time: iso(noon + day + minute), served: false },
 				{ time: iso(noon + 2 * day + minute), served: false },
 			]);
+		});
+	});
+
+	describe('about a gauge of the Corps of Engineers', () => {
+		const hourly = (newest: number[] = []) =>
+			readings({ now: noon, age: 0, step: hour, count: 72, rest: 6076.6, newest });
+		const served = {
+			water: { level: 6076.6, unit: 'ft' },
+			read_at: iso(noon),
+			source: 'usace',
+			use_until: iso(noon + day),
+		};
+
+		beforeEach(() => {
+			usace = gives(usaceBody, hourly);
+		});
+
+		test('serves a level for 24 hours and asks again when the next reading is due', async () => {
+			const timeout = vi.spyOn(AbortSignal, 'timeout');
+
+			expect(await finish([usaceLake])).toEqual({
+				...served,
+				refresh_after: iso(noon + hour + minute),
+			});
+			expect(timeout.mock.calls).toEqual([[7000]]);
+			expect(asked[0].searchParams.get('begin')).toBe('2027-05-29T12:00:00.000Z');
+			expect(sent).toEqual([]);
+
+			vi.setSystemTime((noon + hour + minute - 1) * 1000);
+			await finish([usaceLake]);
+			expect(asked).toHaveLength(1);
+			vi.setSystemTime((noon + hour + minute) * 1000);
+			await finish([usaceLake]);
+			expect(asked).toHaveLength(2);
+		});
+
+		test('logs the readings under the source and its station', async () => {
+			await finish([usaceLake]);
+
+			const { results } = await env.DB.prepare(
+				'SELECT source, station, count(*) AS n FROM readings GROUP BY source, station',
+			).all();
+			expect(results).toEqual([
+				{ source: 'usace', station: 'Navajo.Elev.Inst.1Hour.0.DCP-rev', n: 72 },
+			]);
+		});
+
+		test('serves a real answer as it is, with no datum offset', async () => {
+			// When it was given. Its newest reading was from 21:00.
+			const now = at('2026-12-31T22:46:04Z');
+			vi.setSystemTime(now * 1000);
+			usace = () => Response.json(navajo);
+
+			expect(await finish([usaceLake])).toEqual({
+				water: { level: 6076.61, unit: 'ft' },
+				read_at: '2026-12-31T21:00:00Z',
+				source: 'usace',
+				use_until: '2027-01-01T21:00:00Z',
+				refresh_after: iso(now + quarter),
+			});
+		});
+
+		test('skips the hours that have no value', async () => {
+			usace = () => {
+				const values = hourly().map(({ time, feet }) => [time * 1000, feet, 3]);
+				const empty = [1, 2, 3].map((i) => [(noon + i * hour) * 1000, null, 5]);
+				return Response.json({ units: 'ft', values: [...values, ...empty] });
+			};
+
+			expect(await finish([usaceLake])).toMatchObject(served);
+			expect(sent).toEqual([]);
+		});
+
+		test('takes a change of up to 4 ft', async () => {
+			usace = gives(usaceBody, () => hourly(filled(8, 6080.5)));
+			expect(await finish([usaceLake])).toMatchObject({ water: { level: 6080.5, unit: 'ft' } });
+
+			await env.DB.prepare('DELETE FROM lakes').run();
+			usace = gives(usaceBody, () => hourly(filled(8, 6080.7)));
+			expect(await finish([usaceLake])).toEqual({
+				error: 'READINGS_NOT_TRUSTED',
+				try_again_after: iso(noon + hour),
+			});
+			expect(messages()).toEqual([
+				'The usace source (Navajo.Elev.Inst.1Hour.0.DCP-rev) of usace-lake ' +
+					'gave readings whose values failed the checks.',
+			]);
+		});
+
+		const unreadable = 'answered with nothing that can be read as readings';
+		const values = [[noon * 1000, 6076.6, 3]];
+		// The bodies of the 404 and the 400 are what the service gives.
+		test.each<[string, string, Answer]>([
+			['the units are wrong', unreadable, () => Response.json({ units: 'm', values })],
+			['there are no values', unreadable, () => Response.json({ units: 'ft' })],
+			['it is not JSON', unreadable, () => new Response('<html>')],
+			[
+				'the series is unknown',
+				'answered with HTTP status 404',
+				() => Response.json({ message: 'Not found.', details: {} }, { status: 404 }),
+			],
+			[
+				'the office is unknown',
+				'answered with HTTP status 400',
+				() => Response.json({ message: 'Bad Request.', details: {} }, { status: 400 }),
+			],
+			[
+				'the service fails',
+				'answered with HTTP status 500',
+				() => new Response('', { status: 500 }),
+			],
+			[
+				'it takes too long',
+				'took too long to answer',
+				() => Promise.reject(new DOMException('too slow', 'TimeoutError')),
+			],
+		])('warns and rests an hour when %s', async (_, what, answer) => {
+			usace = answer;
+			const failed = { error: 'UPSTREAM_UNAVAILABLE', try_again_after: iso(noon + hour) };
+
+			expect(await finish([usaceLake])).toEqual(failed);
+			vi.setSystemTime((noon + hour - 1) * 1000);
+			expect(await finish([usaceLake])).toEqual(failed);
+			expect(asked).toHaveLength(1);
+			expect(messages()).toEqual([
+				`The usace source (Navajo.Elev.Inst.1Hour.0.DCP-rev) of usace-lake ${what}.`,
+			]);
+
+			vi.setSystemTime((noon + hour) * 1000);
+			usace = gives(usaceBody, hourly);
+			expect(await finish([usaceLake])).toMatchObject(served);
 		});
 	});
 
