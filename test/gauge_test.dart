@@ -686,6 +686,40 @@ void main() {
     });
   });
 
+  test('fetchGaugeLevel needs 8 readings of a lake that asks for 4', () async {
+    final lake = lakeOf(
+      [
+        [0],
+      ],
+      gauge: {...hourlyGauge, 'min_readings': 4},
+    );
+    Future<SavedLevel?> fetch(int count) => fetchGaugeLevel(
+      lake,
+      now: () => noon,
+      newClient: () => MockClient(
+        (request) async => http.Response(
+          jsonEncode({
+            'ResultList': [
+              for (var i = 0; i < count; i++)
+                {
+                  'measDateTime': noon
+                      .subtract(Duration(hours: i))
+                      .toIso8601String(),
+                  'measValue': 4861.7,
+                  'measUnit': 'ft',
+                },
+            ],
+          }),
+          200,
+        ),
+      ),
+    );
+
+    expect(await fetch(5), isNull);
+    expect(await fetch(7), isNull);
+    expect((await fetch(8))!.feet, 4861.7);
+  });
+
   test('fetchGaugeLevel asks in the order the lake gives', () async {
     final lake = lakeOf(
       [

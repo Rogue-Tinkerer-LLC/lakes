@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -188,7 +189,8 @@ SavedLevel? chooseGaugeLevel(
           !reading.time.isBefore(earliest))
         reading,
   ]..sort((a, b) => a.time.compareTo(b.time));
-  if (usable.length < minReadings) return null;
+  // The lake can ask for more than the newest few, but never for fewer.
+  if (usable.length < max(minReadings, _recentCount)) return null;
   final recent = usable.sublist(usable.length - _recentCount);
   if (now.difference(recent.first.time) >= _maxRecentAge) return null;
   final feet = median([for (final reading in recent) reading.feet]);
