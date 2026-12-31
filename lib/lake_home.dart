@@ -57,6 +57,10 @@ class _LakeHomeState extends State<LakeHome> {
   /// The lake the phone was on last, by its position. Null on none of them.
   String? _phoneOn;
 
+  /// When each lake's gauge was last asked, by the lake's id. Kept here since
+  /// the limit on asking outlasts a lake's screen.
+  final _gaugeAsked = <String, DateTime>{};
+
   /// Shared, since each lake's screen listens anew.
   late final Stream<LocationUpdate> _location;
   late final StreamSubscription<LocationUpdate> _arrivals;
@@ -149,7 +153,11 @@ class _LakeHomeState extends State<LakeHome> {
       savedLevel: opened.savedLevel,
       onLevelChanged: (level) => saveLevel(lake.id, level),
       savedGaugeLevel: opened.savedGaugeLevel,
-      fetchGaugeLevel: () => widget.fetchGaugeLevel(lake),
+      gaugeAsked: _gaugeAsked[lake.id],
+      fetchGaugeLevel: () {
+        _gaugeAsked[lake.id] = widget.now();
+        return widget.fetchGaugeLevel(lake);
+      },
       onGaugeLevelChanged: (level) => saveGaugeLevel(lake.id, level),
       now: widget.now,
     );

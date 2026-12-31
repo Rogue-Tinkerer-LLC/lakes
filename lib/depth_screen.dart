@@ -40,6 +40,7 @@ class DepthScreen extends StatefulWidget {
     required this.savedLevel,
     required this.onLevelChanged,
     required this.savedGaugeLevel,
+    this.gaugeAsked,
     required this.fetchGaugeLevel,
     required this.onGaugeLevelChanged,
     this.now = DateTime.now,
@@ -59,6 +60,10 @@ class DepthScreen extends StatefulWidget {
 
   /// The last level the lake gauge gave.
   final SavedLevel? savedGaugeLevel;
+
+  /// When an earlier screen last asked this lake's gauge, answered or not. Null
+  /// when none has in this run.
+  final DateTime? gaugeAsked;
 
   /// Looks up the level now, or gives null when it cannot.
   final Future<SavedLevel?> Function() fetchGaugeLevel;
@@ -84,9 +89,10 @@ class _DepthScreenState extends State<DepthScreen> {
 
   SavedLevel? _saved;
   late SavedLevel? _gauge = widget.savedGaugeLevel;
-  DateTime? _gaugeAsked;
+  late DateTime? _gaugeAsked = widget.gaugeAsked;
 
-  /// Whether any lookup has ended. A later one that runs takes nothing back.
+  /// Whether any lookup has ended, or none runs since an earlier screen's was
+  /// too recent. A later one that runs takes nothing back.
   bool _lookedUp = false;
   String? _note;
   final _noteKey = GlobalKey();
@@ -143,6 +149,7 @@ class _DepthScreenState extends State<DepthScreen> {
       onHide: _stopCompass,
       onResume: _askGauge,
     );
+    _lookedUp = _askedLately;
     unawaited(_askGauge());
   }
 
@@ -160,12 +167,15 @@ class _DepthScreenState extends State<DepthScreen> {
     super.dispose();
   }
 
-  Future<void> _askGauge() async {
+  bool get _askedLately {
     final asked = _gaugeAsked;
     // Either way, since the clock can be set back.
-    if (asked != null && widget.now().difference(asked).abs() < gaugeInterval) {
-      return;
-    }
+    return asked != null &&
+        widget.now().difference(asked).abs() < gaugeInterval;
+  }
+
+  Future<void> _askGauge() async {
+    if (_askedLately) return;
     final started = _gaugeAsked = widget.now();
     final level = await widget.fetchGaugeLevel();
     // A later lookup knows better, whichever of them ends last.

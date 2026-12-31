@@ -49,6 +49,7 @@ void main() {
   late List<(String, Completer<SavedLevel?>)> lookups;
   late Map<String, Completer<void>> held;
   late List<Lake> opened;
+  late DateTime now;
 
   setUp(() {
     SharedPreferencesAsyncPlatform.instance =
@@ -60,6 +61,7 @@ void main() {
     lookups = [];
     held = {};
     opened = [];
+    now = noon;
   });
 
   Future<OpenedLake> open(String id) async {
@@ -103,7 +105,7 @@ void main() {
             lookups.add((lake.id, Completer()));
             return lookups.last.$2.future;
           },
-          now: () => noon,
+          now: () => now,
         ),
       ),
     );
@@ -494,6 +496,107 @@ void main() {
 
       expect(MapPainter.of(opened.first.floor), isNot(same(painter)));
       MapPainter.release(opened.first.floor);
+    });
+  });
+
+  group('the limit on asking a gauge', () {
+    List<String> asked() => [for (final (id, _) in lookups) id];
+
+    Future<void> comeBack(WidgetTester tester) async {
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await settle(tester);
+    }
+
+    testWidgets('holds for each lake across switches', (tester) async {
+      await show(tester);
+      expect(asked(), ['fern']);
+      await pick(tester, 'Moss Lake');
+      expect(asked(), ['fern', 'moss']);
+      await pick(tester, 'Fern Lake');
+      await pick(tester, 'Moss Lake');
+      await phoneOn(tester, 0);
+      expectOpen(tester, 'Fern Lake');
+      expect(asked(), ['fern', 'moss']);
+    });
+
+    testWidgets('counts from the last ask, not from the switch', (
+      tester,
+    ) async {
+      await show(tester);
+      now = noon.add(const Duration(minutes: 2));
+      await pick(tester, 'Moss Lake');
+      now = noon.add(const Duration(minutes: 4));
+      await pick(tester, 'Fern Lake');
+      now = noon.add(gaugeInterval - const Duration(seconds: 1));
+      await comeBack(tester);
+      expect(asked(), ['fern', 'moss']);
+
+      now = noon.add(gaugeInterval);
+      await comeBack(tester);
+      expect(asked(), ['fern', 'moss', 'fern']);
+
+      // That one counts for the next switch in turn.
+      now = noon.add(const Duration(minutes: 7));
+      await pick(tester, 'Moss Lake');
+      expect(asked(), ['fern', 'moss', 'fern', 'moss']);
+      now = noon.add(const Duration(minutes: 9));
+      await pick(tester, 'Fern Lake');
+      expect(asked(), ['fern', 'moss', 'fern', 'moss']);
+    });
+
+    testWidgets('lets a lake opened after the interval ask', (tester) async {
+      await show(tester);
+      await pick(tester, 'Moss Lake');
+      now = noon.add(gaugeInterval);
+      await pick(tester, 'Fern Lake');
+      expect(asked(), ['fern', 'moss', 'fern']);
+    });
+
+    testWidgets('shows the saved gauge level meanwhile', (tester) async {
+      await show(tester);
+      lookups.single.$2.complete(level(4861, LevelSource.usgs));
+      await settle(tester);
+      await pick(tester, 'Moss Lake');
+      await pick(tester, 'Fern Lake');
+      await phoneOn(tester, 0);
+
+      expect(asked(), ['fern', 'moss']);
+      expect(
+        find.descendant(
+          of: find.byType(MapReadout),
+          matching: find.text('21 ft'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('counts a failed ask, and still asks for a level', (
+      tester,
+    ) async {
+      await show(tester);
+      lookups.single.$2.complete(null);
+      await settle(tester);
+      await pick(tester, 'Moss Lake');
+      await pick(tester, 'Fern Lake');
+      expect(asked(), ['fern', 'moss']);
+
+      // Nothing is on its way, so the panel comes out by itself.
+      await tester.pump(const Duration(seconds: 1));
+      await settle(tester);
+      expect(find.byType(TextField), findsOneWidget);
+    });
+
+    testWidgets('ends with the run', (tester) async {
+      await show(tester);
+      await tester.pumpWidget(const SizedBox());
+      location = StreamController();
+      await show(tester);
+      expect(asked(), ['fern', 'fern']);
     });
   });
 
