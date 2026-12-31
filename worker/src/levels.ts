@@ -1,11 +1,12 @@
 import type { Lake, Source } from './lake';
 import { chooseLevel, history } from './level';
 import { append, logged } from './log';
+import { type Notice, notify, type NotifySettings } from './notify';
 import type { Reading } from './reading';
 import { defaultInterval, minInterval, nextAttempt } from './schedule';
 import { ask, type Keys } from './upstream';
 
-export interface Env extends Keys {
+export interface Env extends Keys, NotifySettings {
 	DB: D1Database;
 }
 
@@ -58,12 +59,13 @@ interface Row extends Origin {
 
 /**
  * Tries each lake that is due, then gives the level of every lake, or what is known of it when the
- * attempts take too long. Those go on, and `attempts` ends with them. Neither ever rejects: trouble
- * is told per lake. `maxAge` is null when the answer is not to be kept.
+ * attempts take too long. Those go on, and `attempts` ends with them and the notices about them.
+ * Neither ever rejects: trouble is told per lake. `maxAge` is null when the answer is not to be kept.
  */
 export async function levels(env: Env, lakes: Lake[]) {
 	const start = unixNow();
 	const failed = new Set<string>();
+	const warnings: Notice[] = [];
 	let rows: Row[] = [];
 	const read = async () => {
 		rows = await readRows(env.DB).catch(() => rows);
@@ -75,7 +77,7 @@ export async function levels(env: Env, lakes: Lake[]) {
 		rows = [...due.map(({ row }) => row), ...rows];
 		await Promise.all(
 			due.map(({ lake, row }) =>
-				refresh(env, lake, row).catch(async () => {
+				refresh(env, lake, row, warnings).catch(async () => {
 					failed.add(lake.id);
 					// So that later callers are told too, if the database still takes this much.
 					await settle(env.DB, lake, 'INTERNAL_ERROR', unixNow(), row.next_at).catch(() => {});
@@ -98,7 +100,10 @@ export async function levels(env: Env, lakes: Lake[]) {
 	});
 	const keepUntil = Math.min(...answers.map(({ keepUntil }) => keepUntil));
 	return {
-		attempts,
+		// Only now, since a slow notification server could hold the connections the gauges need.
+		attempts: attempts.then(async () => {
+			await Promise.all(warnings.map((warning) => notify(env, warning)));
+		}),
 		body: {
 			now: iso(now),
 			lakes: Object.fromEntries(answers.map(({ id, level }) => [id, level])),
@@ -163,9 +168,9 @@ async function noteAnswer(db: D1Database, lake: Lake, source: Source, now: numbe
 
 /**
  * Asks the lake's sources in turn, until one gives a level. One that failed in the last hour is
- * left to rest.
+ * left to rest. Adds a warning for each that fails.
  */
-async function refresh(env: Env, lake: Lake, held: Row) {
+async function refresh(env: Env, lake: Lake, held: Row, warnings: Notice[]) {
 	let now = unixNow();
 	const resting = await failedSince(env.DB, lake, now - defaultInterval);
 	const sources = lake.gauge.sources.filter(
@@ -177,6 +182,7 @@ async function refresh(env: Env, lake: Lake, held: Row) {
 		// A reading can come while we wait for it.
 		now = unixNow();
 		if (typeof readings === 'string') {
+			warnings.push(warn(lake, source, readings));
 			await noteFailure(env.DB, lake, source, now);
 			continue;
 		}
@@ -198,9 +204,17 @@ async function refresh(env: Env, lake: Lake, held: Row) {
 				: accept(env.DB, lake, source, level, now, next);
 		}
 		error = 'READINGS_NOT_TRUSTED';
+		warnings.push(warn(lake, source, 'gave readings that failed the checks'));
 	}
 	await settle(env.DB, lake, error, now, now + defaultInterval);
 }
+
+const warn = (lake: Lake, { kind, station }: Source, what: string): Notice => ({
+	title: `Gauge trouble at ${lake.id}`,
+	message: `The ${kind} source (${station}) of ${lake.id} ${what}.`,
+	priority: 3,
+	tags: ['warning'],
+});
 
 /** Ends an attempt that leaves the level as it was. */
 async function settle(

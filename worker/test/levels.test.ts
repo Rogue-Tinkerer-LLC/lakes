@@ -32,6 +32,10 @@ let usgs: Answer;
 let state: Answer;
 let asked: URL[];
 
+/** What the notification server does, and what it was sent. */
+let ntfy: (signal: AbortSignal) => Response | Promise<Response>;
+let sent: { url: string; method: string; headers: object; body: Record<string, unknown> }[];
+
 /** Three days up to now of a gauge read each quarter hour, whose readings are there at once. */
 function feed(newest: number[] = [], rest = 4861.7) {
 	const now = Math.floor(Date.now() / 1000);
@@ -60,8 +64,15 @@ beforeEach(() => {
 	vi.useFakeTimers({ toFake: ['Date'] });
 	clock(noon);
 	asked = [];
-	vi.stubGlobal('fetch', async (url: string) => {
+	ntfy = () => new Response('{}');
+	sent = [];
+	vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
 		const { hostname, searchParams } = new URL(url);
+		if (hostname === 'ntfy.example') {
+			const { method, headers, body, signal } = init;
+			sent.push({ url, method: method!, headers: headers!, body: JSON.parse(body as string) });
+			return ntfy(signal!);
+		}
 		asked.push(new URL(url));
 		if (hostname === 'api.waterdata.usgs.gov') {
 			return usgs(at(searchParams.get('datetime')!.replace('/..', '')));
@@ -77,6 +88,15 @@ const ask = async (...lakes: Lake[]) => (await levels(env, lakes)).body.lakes;
 const askOne = async (one = lake) => (await ask(one))[one.id];
 const hosts = () =>
 	asked.map(({ hostname }) => (hostname === 'dwr.state.co.us' ? 'state' : 'usgs'));
+
+/** The real database, but for the statements that match. */
+const failing = (pattern: RegExp, times = Infinity) => {
+	const prepare = (sql: string) => {
+		if (pattern.test(sql) && times-- > 0) throw new Error('D1_ERROR: overloaded');
+		return env.DB.prepare(sql);
+	};
+	return { ...env, DB: { prepare } as D1Database };
+};
 
 /** The same lake without the backup. */
 const usgsLake = { ...lake, gauge: { ...lake.gauge, sources: lake.gauge.sources.slice(0, 1) } };
@@ -582,15 +602,6 @@ describe('when every upstream is down', () => {
 });
 
 describe('when our database fails', () => {
-	/** The real database, but for the statements that match. */
-	const failing = (pattern: RegExp, times = Infinity) => {
-		const prepare = (sql: string) => {
-			if (pattern.test(sql) && times-- > 0) throw new Error('D1_ERROR: overloaded');
-			return env.DB.prepare(sql);
-		};
-		return { ...env, DB: { prepare } as D1Database };
-	};
-
 	test('for one lake, answers for the others and lets nobody keep it', async () => {
 		const broken = failing(/INSERT INTO readings/, 1);
 		const { body, maxAge } = await levels(broken, [lake, stateLake]);
@@ -771,6 +782,165 @@ test('answers for a lake it has not seen before', async () => {
 
 	expect(Object.keys(answer)).toEqual(['test-lake', 'new-lake']);
 	expect(answer['new-lake']).toMatchObject({ water: { level: 4861.7, unit: 'ft' } });
+});
+
+describe('notices', () => {
+	const settings = {
+		NTFY_URL: 'https://ntfy.example',
+		NTFY_TOPIC: 'made-up-topic',
+		NTFY_TOKEN: 'example-token',
+	};
+
+	/** The answer for the first lake, once the notices have gone out too. */
+	async function finish(lakes: Lake[] = [usgsLake], extra: object = settings) {
+		const { body, attempts } = await levels({ ...env, ...extra }, lakes);
+		await attempts;
+		return body.lakes[lakes[0].id];
+	}
+	const messages = () => sent.map(({ body }) => body.message);
+
+	const warning = {
+		topic: 'made-up-topic',
+		title: 'Gauge trouble at test-lake',
+		message: 'The usgs source (USGS-07099350) of test-lake answered with HTTP status 503.',
+		priority: 3,
+		tags: ['warning'],
+	};
+
+	test('sends one warning when a source fails', async () => {
+		usgs = down;
+		await finish();
+
+		expect(sent).toEqual([
+			{
+				url: 'https://ntfy.example',
+				method: 'POST',
+				headers: { Authorization: 'Bearer example-token' },
+				body: warning,
+			},
+		]);
+	});
+
+	test.each([undefined, ''])('sends no authorization when the token is %j', async (NTFY_TOKEN) => {
+		usgs = down;
+		await finish([usgsLake], { ...settings, NTFY_TOKEN });
+
+		expect(sent).toMatchObject([{ headers: {}, body: warning }]);
+		expect(sent[0].headers).not.toHaveProperty('Authorization');
+	});
+
+	test.each([
+		{ NTFY_URL: undefined },
+		{ NTFY_URL: '' },
+		{ NTFY_TOPIC: undefined },
+		{ NTFY_TOPIC: '' },
+	])('sends nothing with %j', async (missing) => {
+		await finish();
+		clock(noon + 2 * day);
+		usgs = down;
+		await finish([usgsLake], { ...settings, ...missing });
+
+		expect(asked).toHaveLength(2);
+		expect(sent).toEqual([]);
+	});
+
+	const timedOut = () => Promise.reject(new DOMException('too slow', 'TimeoutError'));
+	test.each<[string, Answer]>([
+		['gave no answer', () => Promise.reject(new TypeError('offline'))],
+		['took too long to answer', timedOut],
+		['answered with HTTP status 403', () => new Response('', { status: 403 })],
+		['answered with HTTP status 429', () => new Response('', { status: 429 })],
+		['answered with nothing that can be read as readings', () => new Response('<html>')],
+		['gave readings that failed the checks', gives(usgsBody, () => feed(filled(20, 4766.9)))],
+	])('says that a source %s', async (what, answer) => {
+		usgs = answer;
+		await finish();
+
+		expect(messages()).toEqual([`The usgs source (USGS-07099350) of test-lake ${what}.`]);
+	});
+
+	test('sends one warning for each source that fails', async () => {
+		usgs = state = down;
+		await finish([lake]);
+
+		expect(messages()).toEqual([
+			warning.message,
+			'The state source (PUERESCO) of test-lake answered with HTTP status 503.',
+		]);
+	});
+
+	test('sends nothing for a good answer, a late reading, or a source at rest', async () => {
+		await finish([lake]);
+		clock(attempt(1));
+		usgs = gives(usgsBody, () => feed().filter(({ time }) => time <= noon));
+		await finish([lake]);
+		expect(asked).toHaveLength(2);
+		expect(sent).toEqual([]);
+
+		clock(attempt(1) + quarter);
+		usgs = down;
+		await finish([lake]);
+		expect(sent).toHaveLength(1);
+		clock(attempt(1) + 2 * quarter + minute);
+		asked = [];
+		await finish([lake]);
+		expect(hosts()).toEqual(['state']);
+		expect(sent).toHaveLength(1);
+	});
+
+	test('warns of the source even when our database fails right after', async () => {
+		usgs = down;
+		await finish([usgsLake], { ...failing(/INSERT INTO sources/), ...settings });
+
+		expect(messages()).toEqual([warning.message]);
+	});
+
+	test('sends no warning for an error of our own database', async () => {
+		await finish([usgsLake], { ...failing(/INSERT INTO readings/), ...settings });
+
+		expect(sent).toEqual([]);
+	});
+
+	test('puts no key, token, or address in a message', async () => {
+		await finish([lake]);
+		clock(noon + 2 * day);
+		usgs = state = () => Promise.reject(new TypeError('https://gauge.example/?key=usgs-secret'));
+		await finish([lake], { ...settings, USGS_API_KEY: 'usgs-secret', DWR_API_KEY: 'dwr-secret' });
+
+		expect(sent.length).toBeGreaterThanOrEqual(2);
+		for (const { body } of sent) {
+			expect(JSON.stringify(body)).not.toMatch(/secret|example-token|https?:/);
+		}
+	});
+
+	const hangs = (signal: AbortSignal) =>
+		new Promise<Response>((_, reject) =>
+			signal.addEventListener('abort', () => reject(signal.reason)),
+		);
+	test.each<[string, typeof ntfy]>([
+		['refuses', () => new Response('', { status: 500 })],
+		['redirects', () => new Response(null, { status: 302 })],
+		['cannot be reached', () => Promise.reject(new TypeError('offline'))],
+		['never answers', hangs],
+	])('gives the same answer when the server %s', async (_, answer) => {
+		usgs = down;
+		ntfy = answer;
+		const stop = new AbortController();
+		const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(stop.signal);
+		// Comes while the server still has the notice.
+		const { body, maxAge, attempts } = await levels({ ...env, ...settings }, [usgsLake]);
+
+		expect(body.lakes['test-lake']).toEqual({
+			error: 'UPSTREAM_UNAVAILABLE',
+			try_again_after: iso(noon + hour),
+		});
+		expect(maxAge).toBe(hour);
+		while (sent.length === 0) await new Promise((resolve) => setTimeout(resolve, 1));
+		expect(timeout.mock.calls).toEqual([[7000], [5000]]);
+		stop.abort();
+		await attempts;
+	});
+	//CRITICAL
 });
 
 describe('the endpoint', () => {
@@ -960,7 +1130,9 @@ describe('the endpoint', () => {
 				}) as D1PreparedStatement;
 			const DB = { prepare: (sql: string) => wrap(sql, env.DB.prepare(sql)) } as D1Database;
 			const { fetch } = globalThis;
-			vi.stubGlobal('fetch', (url: string) => pass(url).then(() => fetch(url)));
+			vi.stubGlobal('fetch', (url: string, init: RequestInit) =>
+				pass(url).then(() => fetch(url, init)),
+			);
 
 			const ctx = createExecutionContext();
 			const waitUntil = vi.spyOn(ctx, 'waitUntil');
