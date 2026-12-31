@@ -28,9 +28,17 @@ GRID = {
 VALUES = np.array([[0, 100, 200], [300, 400, 65535]], dtype="<u2")
 
 
+PUEBLO = build.load_settings("pueblo")
+
+
+@pytest.fixture(scope="module", params=build.lake_ids())
+def lake(request):
+    return build.load_settings(request.param)
+
+
 @pytest.fixture(scope="module")
-def bundled():
-    return lakegrid.load(build.ASSETS)
+def bundled(lake):
+    return lakegrid.load(build.ASSETS / lake["id"])
 
 
 def read(lat, lon):
@@ -134,13 +142,13 @@ def test_outside_the_grid():
         assert np.isnan(read(lat, lon))
 
 
-def test_asset_is_cut_at_4900_ft_and_trimmed():
+def test_asset_is_cut_and_trimmed():
     floor_ft = np.full((5, 6), np.nan)
     floor_ft[0, 0] = 4900.01
     floor_ft[2, 1] = 4900.0
     floor_ft[3, 4] = 4751.96
 
-    header, values = build.make_asset(floor_ft, 1000.0, 9000.0)
+    header, values = build.make_asset(PUEBLO, floor_ft, 1000.0, 9000.0)
 
     grid = header["grid"]
     assert (grid["rows"], grid["cols"]) == values.shape == (2, 4)
@@ -151,53 +159,59 @@ def test_asset_is_cut_at_4900_ft_and_trimmed():
     assert header["level_ft"] == {"min": 4751.9, "max": 4898.7}
 
 
-def test_bundled_header(bundled):
-    header, _ = bundled
+def test_asset_takes_its_cells_and_base_from_the_settings():
+    lake = PUEBLO | {
+        "id": "other",
+        "cell_ft": 10.0,
+        "base_ft": 7100.0,
+        "highest_floor_ft": 7521.0,
+        "max_level_ft": 7520.0,
+    }
+    floor_ft = np.full((3, 3), np.nan)
+    floor_ft[0, 0] = 7521.5
+    floor_ft[2, 1] = 7200.0
 
-    assert list(header) == [
-        "format",
-        "id",
-        "name",
-        "source",
-        "horizontal_datum",
-        "vertical_datum",
-        "grid",
-        "level_ft",
-        "ellipsoid_to_datum_ft",
-        "msl_to_datum_ft",
-        "magnetic_declination_deg",
-        "magnetic_declination_date",
-    ]
-    assert header["format"] == 3
-    assert header["id"] == "pueblo"
+    header, values = build.make_asset(lake, floor_ft, 1000.0, 9000.0)
+
     grid = header["grid"]
-    assert grid["cell_ft"] == 5.0
-    assert (grid["base_ft"], grid["step_ft"]) == (4700.0, 0.1)
+    assert header["id"] == "other"
+    assert (grid["west_ft"], grid["north_ft"]) == (1010.0, 8980.0)
+    assert (grid["cell_ft"], grid["base_ft"]) == (10.0, 7100.0)
+    assert values.tolist() == [[1000]]
+    assert header["level_ft"] == {"min": 7200.0, "max": 7520.0}
 
 
-def test_declination_is_written_and_bundled(bundled):
-    written, _ = build.make_asset(np.array([[4800.0]]), 0.0, 0.0)
+def test_bundled_header_matches_the_settings(lake, bundled):
+    header, _ = bundled
+    # Built from one cell, so only the grid and the lowest level differ.
+    one_cell = np.array([[lake["base_ft"] + 1]])
+    written, _ = build.make_asset(lake, one_cell, 0.0, 0.0)
 
-    for header in (written, bundled[0]):
-        assert header["magnetic_declination_deg"] == 7.24  # east is positive
-        assert header["magnetic_declination_date"] == "2026-12-27"
+    assert list(header) == list(written)
+    for key in written.keys() - {"grid", "level_ft"}:
+        assert header[key] == written[key], key
+    assert header["level_ft"]["max"] == written["level_ft"]["max"]
+    for key in ("file", "cell_ft", "base_ft", "step_ft"):
+        assert header["grid"][key] == written["grid"][key], key
 
 
-def test_bundled_grid_agrees_with_its_header(bundled):
+def test_bundled_grid_agrees_with_its_header(lake, bundled):
     header, values = bundled
     grid = header["grid"]
     valid = values != lakegrid.NODATA
     floor_ft = grid["base_ft"] + values[valid] * grid["step_ft"]
 
     assert 0 <= floor_ft.min() - header["level_ft"]["min"] < 0.15
-    assert floor_ft.max() <= 4900.0
+    assert header["level_ft"]["max"] <= lake["highest_floor_ft"]
+    assert floor_ft.max() <= lake["highest_floor_ft"] + 1e-6
     for edge in (valid[0], valid[-1], valid[:, 0], valid[:, -1]):
         assert edge.any()
 
 
-def test_vectors_match_the_bundled_grid(bundled):
+def test_vectors_match_the_bundled_grid(lake, bundled):
     header, values = bundled
-    vectors = json.loads((build.HERE / "vectors.json").read_text())
+    path = build.LAKES / lake["id"] / "vectors.json"
+    vectors = json.loads(path.read_text())
 
     lat = [vector["lat"] for vector in vectors]
     lon = [vector["lon"] for vector in vectors]

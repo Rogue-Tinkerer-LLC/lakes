@@ -1,4 +1,4 @@
-"""Checks of the bundled grid against the published survey. Needs data/raw/."""
+"""Checks of the bundled grids against the published surveys. Needs data/raw/."""
 
 import csv
 import json
@@ -11,10 +11,16 @@ import pytest
 import build
 import lakegrid
 
+PUEBLO = build.load_settings("pueblo")
+SOUNDINGS = (
+    build.RAW
+    / "Pueblo Reservoir 2023 - Topobathymetric Data"
+    / "Original Bathymetric Data"
+)
 STORAGE_TABLE = build.RAW / "PuebloReservoir_PuebloDam_CO00299_2023_ACAP2_RISE.csv"
 
-pytestmark = pytest.mark.skipif(
-    not (build.SURFACE.exists() and STORAGE_TABLE.exists()),
+needs_pueblo = pytest.mark.skipif(
+    not (build.surface_path(PUEBLO).exists() and STORAGE_TABLE.exists()),
     reason="survey files are not in data/raw/ (see tools/grid/README.md)",
 )
 
@@ -23,8 +29,8 @@ NAVD88_TO_NGVD29_FT = -2.73
 US_SURVEY_FT_PER_M = 3937 / 1200
 SQ_FT_PER_ACRE = 43560
 
-GRID_TO_WGS84 = (build.HERE / "grid_to_wgs84.pipeline").read_text().strip()
-WGS84_TO_GRID = (build.HERE / "wgs84_to_grid.pipeline").read_text().strip()
+GRID_TO_WGS84 = (build.LAKES / "pueblo/grid_to_wgs84.pipeline").read_text().strip()
+WGS84_TO_GRID = (build.LAKES / "pueblo/wgs84_to_grid.pipeline").read_text().strip()
 
 NAD27_STATE_PLANE_TO_DEGREES = (
     GRID_TO_WGS84.split(" +step +proj=gridshift")[0]
@@ -50,15 +56,28 @@ def proj_grids():
     pyproj.datadir.append_data_dir(str(build.PROJ_GRIDS))
 
 
+@pytest.fixture(scope="module", params=build.lake_ids())
+def lake(request):
+    settings = build.load_settings(request.param)
+    if not build.surface_path(settings).exists():
+        pytest.skip("survey is not in data/raw/ (see tools/grid/README.md)")
+    return settings
+
+
+@pytest.fixture(scope="module")
+def any_bundled(lake):
+    return lakegrid.load(build.ASSETS / lake["id"])
+
+
 @pytest.fixture(scope="module")
 def bundled():
-    return lakegrid.load(build.ASSETS)
+    return lakegrid.load(build.ASSETS / "pueblo")
 
 
 @pytest.fixture(scope="module")
 def sonar():
     """A fixed sample of raw soundings: longitude, latitude, NAVD88 feet."""
-    files = sorted((build.SURVEY / "Original Bathymetric Data").glob("*.csv"))
+    files = sorted(SOUNDINGS.glob("*.csv"))
     points = np.concatenate([np.loadtxt(file, delimiter=",") for file in files])
     rng = np.random.default_rng(2023)
     x, y, z = points[rng.choice(len(points), 250_000, replace=False)].T
@@ -72,9 +91,9 @@ def offset_m(lon, lat, other_lon, other_lat):
     return pyproj.Geod(ellps="WGS84").inv(lon, lat, other_lon, other_lat)[2]
 
 
-def cells_to_wgs84(grid, row, col):
+def cells_to_wgs84(lake, grid, row, col):
     """Accurate longitude and latitude of points in cells. Whole numbers are edges."""
-    return pyproj.Transformer.from_pipeline(GRID_TO_WGS84).transform(
+    return build.pipeline(lake, "grid_to_wgs84").transform(
         grid["west_ft"] + col * grid["cell_ft"],
         grid["north_ft"] - row * grid["cell_ft"],
         errcheck=True,
@@ -87,7 +106,7 @@ def lake_points(bundled, count):
     grid = header["grid"]
     row, col = np.nonzero(values < (4880 - grid["base_ft"]) / grid["step_ft"])
     pick = np.random.default_rng(2023).choice(len(row), count, replace=False)
-    return cells_to_wgs84(grid, row[pick] + 0.5, col[pick] + 0.5)
+    return cells_to_wgs84(PUEBLO, grid, row[pick] + 0.5, col[pick] + 0.5)
 
 
 def misplaced(lon, lat):
@@ -106,6 +125,7 @@ def misplaced(lon, lat):
     return (nad27_lon, nad27_lat), (fallback_lon, fallback_lat)
 
 
+@needs_pueblo
 def test_accurate_datum_shift_is_not_the_fallback(bundled):
     lon, lat = lake_points(bundled, 1000)
     x, y = pyproj.Transformer.from_pipeline(WGS84_TO_GRID).transform(
@@ -127,14 +147,15 @@ def test_accurate_datum_shift_is_not_the_fallback(bundled):
     assert from_fallback == pytest.approx(1.0, abs=0.2)
 
 
-def test_source_cells_are_read_back_unchanged(bundled):
-    dx, _, _, dy, west, north = np.loadtxt(build.SURFACE.with_suffix(".tfw"))
-    info = subprocess.check_output(["gdalinfo", "-json", str(build.SURFACE)])
-    cols, rows = json.loads(info)["size"]
+def test_source_cells_are_read_back_unchanged(lake, any_bundled):
+    surface = str(build.surface_path(lake))
+    info = json.loads(subprocess.check_output(["gdalinfo", "-json", surface]))
+    west, dx, _, north, _, dy = info["geoTransform"]
+    cols, rows = info["size"]
     rng = np.random.default_rng(2023)
     col, row = rng.integers(cols, size=400_000), rng.integers(rows, size=400_000)
     lines = subprocess.run(
-        ["gdallocationinfo", "-valonly", str(build.SURFACE)],
+        ["gdallocationinfo", "-valonly", surface],
         input="\n".join(f"{c} {r}" for c, r in zip(col, row, strict=True)),
         stdout=subprocess.PIPE,
         text=True,
@@ -142,12 +163,12 @@ def test_source_cells_are_read_back_unchanged(bundled):
     ).stdout.splitlines()
     # A blank line is a cell with no data.
     source_ft = np.array([float(line) if line else np.nan for line in lines])
-    below = source_ft <= build.HIGHEST_FLOOR_FT
-    lon, lat = pyproj.Transformer.from_pipeline(GRID_TO_WGS84).transform(
-        west + col[below] * dx, north + row[below] * dy, errcheck=True
+    below = source_ft <= lake["highest_floor_ft"]
+    lon, lat = build.pipeline(lake, "grid_to_wgs84").transform(
+        west + (col[below] + 0.5) * dx, north + (row[below] + 0.5) * dy, errcheck=True
     )
 
-    header, values = bundled
+    header, values = any_bundled
     found = lakegrid.read_floor(header["grid"], values, lat, lon)
     # Half a step is the rounding, and the source is stored to 32 bits.
     same = np.abs(found - source_ft[below]) <= header["grid"]["step_ft"] / 2 + 0.001
@@ -157,9 +178,9 @@ def test_source_cells_are_read_back_unchanged(bundled):
     assert same.all()
 
 
-def test_fitted_formula_matches_the_accurate_pipeline(bundled):
-    grid = bundled[0]["grid"]
-    lon, lat, easting, northing = build.points_over(grid, 701)  # fitted on 60
+def test_fitted_formula_matches_the_accurate_pipeline(lake, any_bundled):
+    grid = any_bundled[0]["grid"]
+    lon, lat, easting, northing = build.points_over(lake, grid, 701)  # fitted on 60
     fitted_easting, fitted_northing = lakegrid.to_grid_ft(grid, lat, lon)
     misfit_ft = np.hypot(fitted_easting - easting, fitted_northing - northing)
     print(
@@ -170,15 +191,15 @@ def test_fitted_formula_matches_the_accurate_pipeline(bundled):
     assert misfit_ft.max() <= 0.2
 
 
-def test_points_away_from_the_center_find_their_cell(bundled):
-    header, values = bundled
+def test_points_away_from_the_center_find_their_cell(lake, any_bundled):
+    header, values = any_bundled
     grid = header["grid"]
     rng = np.random.default_rng(2023)
     row, col = np.nonzero(values != lakegrid.NODATA)
     pick = rng.choice(len(row), 1_000_000, replace=False)
     row, col = row[pick], col[pick]
     lon, lat = cells_to_wgs84(
-        grid, row + rng.random(len(row)), col + rng.random(len(col))
+        lake, grid, row + rng.random(len(row)), col + rng.random(len(col))
     )
     easting, northing = lakegrid.to_grid_ft(grid, lat, lon)
     found_row = np.floor((grid["north_ft"] - northing) / grid["cell_ft"])
@@ -189,6 +210,7 @@ def test_points_away_from_the_center_find_their_cell(bundled):
     assert right.mean() >= 0.99
 
 
+@needs_pueblo
 @pytest.mark.parametrize(
     ("lat", "lon", "crest_ft"),
     [
@@ -211,6 +233,7 @@ def test_crests_read_at_their_surveyed_height(bundled, lat, lon, crest_ft):
     assert np.nanmax(found) == pytest.approx(crest_ft, abs=0.01)
 
 
+@needs_pueblo
 def test_sonar_agrees_with_the_bundled_floor(bundled, sonar):
     header, values = bundled
     lon, lat, navd88_ft = sonar
@@ -234,6 +257,7 @@ def test_sonar_agrees_with_the_bundled_floor(bundled, sonar):
     assert without_datum.mean() == pytest.approx(2.73, abs=0.1)
 
 
+@needs_pueblo
 def test_sonar_rules_out_a_grid_built_with_the_fallback(bundled, sonar):
     header, values = bundled
     lon, lat, navd88_ft = sonar
@@ -250,6 +274,7 @@ def test_sonar_rules_out_a_grid_built_with_the_fallback(bundled, sonar):
     assert fallback_ft > 1.2 * accurate_ft
 
 
+@needs_pueblo
 @pytest.mark.parametrize("level_ft", [4800.0, 4861.72, 4880.32])
 def test_surface_area_matches_the_storage_table(bundled, level_ft):
     with STORAGE_TABLE.open(newline="", encoding="utf-8") as file:
@@ -267,6 +292,7 @@ def test_surface_area_matches_the_storage_table(bundled, level_ft):
     assert acres == pytest.approx(expected, rel=0.01)
 
 
+@needs_pueblo
 def test_height_offset_plane_matches_the_full_chain(bundled):
     plane = bundled[0]["ellipsoid_to_datum_ft"]
     lon, lat = lake_points(bundled, 5000)

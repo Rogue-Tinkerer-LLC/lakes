@@ -1,6 +1,8 @@
 # Lake floor grid
 
-This tool turns the Bureau of Reclamation's 2023 survey of Pueblo Reservoir into the two small files the app bundles in `assets/lakes/pueblo/`. You only need it to regenerate those files.
+This tool turns a Bureau of Reclamation survey of a lake into the two small files the app bundles in `assets/lakes/<lake>/`. You only need it to regenerate those files.
+
+Each lake has a folder in `lakes/` with its settings, its coordinate conversions, and its sample points.
 
 ## Regenerate the files
 
@@ -9,12 +11,18 @@ You need Python 3.11 or later and the GDAL command line tools (`gdalinfo`, `gdal
 ```
 python3 -m venv data/raw/work/venv
 data/raw/work/venv/bin/pip install -r tools/grid/requirements.txt
-data/raw/work/venv/bin/python tools/grid/build.py
+data/raw/work/venv/bin/python tools/grid/build.py pueblo
 ```
 
-The first run downloads about 250 MB into `data/raw/`, which git ignores. That folder grows to about 1 GB once unpacked. Every download is checked against a known SHA-256. Files that are already there are not downloaded again.
+The argument is the name of a folder in `lakes/`.
 
-The tool writes `lake.json`, `floor.gz`, and `tools/grid/vectors.json`. A second run on the same machine writes identical bytes. Another zlib version may compress `floor.gz` differently, but the unpacked contents should match.
+The first run downloads the survey into `data/raw/`, which git ignores. Pueblo takes about 250 MB with its correction grids, and about 1 GB once unpacked. Every download is checked against a known SHA-256. Files that are already there are not downloaded again.
+
+| Lake | Survey download | Bytes | SHA-256 |
+| --- | --- | --- | --- |
+| `pueblo` | <https://data.usbr.gov/rise/content-rise-public/rise/catalog-item/binary/Pueblo%20Reservoir%202023%20-%20Topobathymetric%20Data_0.zip> | 132,520,661 | `72343da95f8a63f99de1d1b3acf5a4c75726e798f76eae144fdcefad8ea3c9a2` |
+
+The tool writes `lake.json`, `floor.gz`, and the lake's `vectors.json`. A second run on the same machine writes identical bytes. Another zlib version may compress `floor.gz` differently, but the unpacked contents should match.
 
 ## Run the tests
 
@@ -23,20 +31,28 @@ cd tools/grid
 ../../data/raw/work/venv/bin/python -m pytest -rs
 ```
 
-The tests in `test_lakegrid.py` need only the repository. The tests in `test_survey.py` compare the bundled grid with the raw survey, and are skipped when the survey is missing. They also need the storage table, which the tool does not download. Save `PuebloReservoir_PuebloDam_CO00299_2023_ACAP2_RISE.csv` from <https://data.usbr.gov/catalog/4596/item/133866> into `data/raw/`. Add `-s` to see the measured errors.
+The tests in `test_lakegrid.py` need only the repository. The tests in `test_survey.py` compare the bundled grids with the raw surveys, and are skipped when a survey is missing. Pueblo's also need the storage table, which the tool does not download. Save `PuebloReservoir_PuebloDam_CO00299_2023_ACAP2_RISE.csv` from <https://data.usbr.gov/catalog/4596/item/133866> into `data/raw/`. Add `-s` to see the measured errors.
 
 ## What the tool does
 
-1. It reads the survey surface as it is, in the survey's own 5 ft cells. Nothing is resampled, moved, or averaged.
-2. It drops every cell with a floor above 4900 ft and trims the grid to what is left.
+1. It reads the survey surface as it is, in the survey's own cells. Nothing is resampled, moved, or averaged.
+2. It drops every cell with a floor above the lake's `highest_floor_ft` and trims the grid to what is left.
 3. It stores each floor elevation as a 16-bit integer, rounded to 0.1 ft.
 4. It fits the formula that turns a WGS84 position into the survey's own coordinates.
 
-The survey's coordinates are NAD27 Colorado South State Plane in US survey feet (EPSG:26755). NAD27 positions are about 48 m from WGS84 ones here. `grid_to_wgs84.pipeline` holds the exact conversion, and `wgs84_to_grid.pipeline` is its inverse. Both need the correction grids that the tool downloads from `cdn.proj.org`. If a grid is missing, the conversion stops with an error.
+`grid_to_wgs84.pipeline` holds the exact conversion from the survey's coordinates, and `wgs84_to_grid.pipeline` is its inverse.
+
+| Lake | Cells | Cut above | Coordinates | Vertical datum |
+| --- | --- | --- | --- | --- |
+| `pueblo` | 5 ft | 4900 ft | NAD27 Colorado South State Plane (EPSG:26755) | NGVD29 |
+
+Pueblo's coordinates are NAD27 Colorado South State Plane in US survey feet (EPSG:26755). NAD27 positions are about 48 m from WGS84 ones here. Its conversions need the correction grids that the tool downloads from `cdn.proj.org`. If a grid is missing, the conversion stops with an error.
 
 ### The fitted formula
 
 A phone cannot run the exact conversion, so the tool fits a second-degree polynomial in latitude and longitude to `wgs84_to_grid.pipeline`, one for easting and one for northing. It is fitted on 3,600 points and checked on 491,401 others. It is valid over the grid and 200 m past its edges. Nothing beyond that has a reading anyway.
+
+For Pueblo:
 
 | Measured against the exact conversion | Result |
 | --- | --- |
@@ -124,4 +140,4 @@ col = floor((easting - west_ft) / cell_ft)
 
 If that cell is outside the grid or has no data, there is no reading.
 
-`read_floor` in `lakegrid.py` is the reference version. `vectors.json` lists sample points with the coordinates and the floor it gives, so that a reader in another language can be checked against it. A `floor_ft` of `null` means no reading.
+`read_floor` in `lakegrid.py` is the reference version. Each lake's `vectors.json` lists sample points with the coordinates and the floor it gives, so that a reader in another language can be checked against it. A `floor_ft` of `null` means no reading.

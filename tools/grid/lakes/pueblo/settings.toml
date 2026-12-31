@@ -1,0 +1,51 @@
+name = "Pueblo Reservoir"
+vertical_datum = "NGVD29"
+# Relative to data/raw/, like the paths under download.
+surface = "Pueblo Reservoir 2023 - Topobathymetric Data/Topobathymetric Surface/Topobathymetric_CO_2023_PuebloReservoir_SurfaceDEM_NGVD29.tif"
+cell_ft = 5.0
+base_ft = 4700.0
+highest_floor_ft = 4900.0
+# Sample points called deep are below this.
+deep_ft = 4790.0
+# The design elevation of the spillway crest.
+max_level_ft = 4898.7
+
+# How far magnetic north is east of true north at 38.27 N, 104.78 W on this date, by
+# the World Magnetic Model WMM2025. It changes by -0.08 degrees a year, and the model
+# is good through 2029. Worked out from the coefficients NOAA publishes at
+# https://www.ncei.noaa.gov/products/world-magnetic-model/wmm-coefficients
+# To update it, choose the WMM model in NOAA's calculator:
+# https://www.ngdc.noaa.gov/geomag/calculators/magcalc.shtml#declination
+magnetic_declination_deg = 7.24
+magnetic_declination_date = "2026-12-27"
+
+msl_to_datum_ft = -0.6
+
+[ellipsoid_to_datum_ft]
+c = 60.980
+lon0 = -104.78
+lat0 = 38.27
+per_deg_lon = 14.551
+per_deg_lat = -0.440
+
+[source]
+publisher = "Bureau of Reclamation"
+title = "Pueblo Reservoir (Colorado) Sedimentation Survey Geospatial Data 2023"
+url = "https://data.usbr.gov/catalog/4596/item/133939"
+survey_year = 2023
+license = "CC0-1.0"
+
+[download]
+url = "https://data.usbr.gov/rise/content-rise-public/rise/catalog-item/binary/Pueblo%20Reservoir%202023%20-%20Topobathymetric%20Data_0.zip"
+sha256 = "72343da95f8a63f99de1d1b3acf5a4c75726e798f76eae144fdcefad8ea3c9a2"
+file = "pueblo_2023_topobathy.zip"
+unpack_to = "."
+
+# Correction grids for the pipelines and the tests, with their SHA-256.
+[proj_grids]
+"us_noaa_g2018u0.tif" = "fa9a407ac7ee3f5a3694008e4bcd09ce9cc250452f0c3b11700a4960340abce2"
+"us_noaa_nadcon5_nad27_nad83_1986_conus.tif" = "c7d587e0d0b39b9f46c7de850b9a6a468c17b7139f82a313aa43aa4a64d94fa8"
+"us_noaa_nadcon5_nad83_1986_nad83_harn_conus.tif" = "e12ac2e886edafe616e0994c610ad3daa01db17c00d0e9938145d956f249fc2f"
+"us_noaa_nadcon5_nad83_2007_nad83_2011_conus.tif" = "560d65e871afdcfed3d736074f5b3b82cb2fd74d25f988cc556824eceeafce96"
+"us_noaa_nadcon5_nad83_fbn_nad83_2007_conus.tif" = "73ea6609fcdbc971771dc0481be19f4d6aa5118ddbd3e0734ff1cf0facf0f40a"
+"us_noaa_nadcon5_nad83_harn_nad83_fbn_conus.tif" = "703434db8e87dd5c35579151410a9e5892d5769f4f2f9c6b0e2b700ae537e2ff"

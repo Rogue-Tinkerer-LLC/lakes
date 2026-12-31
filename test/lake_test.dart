@@ -195,7 +195,7 @@ void main() {
       File('$folder/${Lake.gridFile(json)}').readAsBytesSync(),
     );
     final vectors = jsonDecode(
-      File('tools/grid/vectors.json').readAsStringSync(),
+      File('tools/grid/lakes/pueblo/vectors.json').readAsStringSync(),
     ) as List<Object?>;
 
     expect(vectors, isNotEmpty);
@@ -221,7 +221,7 @@ String? _missingAssets() {
   final missing = [
     'assets/lakes/pueblo/lake.json',
     'assets/lakes/pueblo/floor.gz',
-    'tools/grid/vectors.json',
+    'tools/grid/lakes/pueblo/vectors.json',
   ].where((path) => !File(path).existsSync());
   return missing.isEmpty ? null : 'Not generated yet: ${missing.join(', ')}';
 }

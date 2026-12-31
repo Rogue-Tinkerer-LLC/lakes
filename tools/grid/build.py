@@ -1,11 +1,13 @@
-"""Build the bundled Pueblo Reservoir floor grid from the published survey."""
+"""Build the bundled floor grid of one lake from its published survey."""
 
+import argparse
 import hashlib
 import itertools
 import json
 import math
 import shutil
 import subprocess
+import tomllib
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -19,60 +21,24 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 RAW = REPO / "data/raw"
 PROJ_GRIDS = RAW / "work/proj"
-ASSETS = REPO / "assets/lakes/pueblo"
-
-SURVEY = RAW / "Pueblo Reservoir 2023 - Topobathymetric Data"
-SURFACE = (
-    SURVEY
-    / "Topobathymetric Surface"
-    / "Topobathymetric_CO_2023_PuebloReservoir_SurfaceDEM_NGVD29.tif"
-)
-
-SURVEY_ZIP = RAW / "pueblo_2023_topobathy.zip"
-SURVEY_ZIP_URL = (
-    "https://data.usbr.gov/rise/content-rise-public/rise/catalog-item/binary/"
-    "Pueblo%20Reservoir%202023%20-%20Topobathymetric%20Data_0.zip"
-)
-SURVEY_ZIP_SHA256 = "72343da95f8a63f99de1d1b3acf5a4c75726e798f76eae144fdcefad8ea3c9a2"
+ASSETS = REPO / "assets/lakes"
+LAKES = HERE / "lakes"
 
 PROJ_GRID_URL = "https://cdn.proj.org/"
-PROJ_GRID_SHA256 = {
-    "us_noaa_g2018u0.tif": (
-        "fa9a407ac7ee3f5a3694008e4bcd09ce9cc250452f0c3b11700a4960340abce2"
-    ),
-    "us_noaa_nadcon5_nad27_nad83_1986_conus.tif": (
-        "c7d587e0d0b39b9f46c7de850b9a6a468c17b7139f82a313aa43aa4a64d94fa8"
-    ),
-    "us_noaa_nadcon5_nad83_1986_nad83_harn_conus.tif": (
-        "e12ac2e886edafe616e0994c610ad3daa01db17c00d0e9938145d956f249fc2f"
-    ),
-    "us_noaa_nadcon5_nad83_2007_nad83_2011_conus.tif": (
-        "560d65e871afdcfed3d736074f5b3b82cb2fd74d25f988cc556824eceeafce96"
-    ),
-    "us_noaa_nadcon5_nad83_fbn_nad83_2007_conus.tif": (
-        "73ea6609fcdbc971771dc0481be19f4d6aa5118ddbd3e0734ff1cf0facf0f40a"
-    ),
-    "us_noaa_nadcon5_nad83_harn_nad83_fbn_conus.tif": (
-        "703434db8e87dd5c35579151410a9e5892d5769f4f2f9c6b0e2b700ae537e2ff"
-    ),
-}
 
 # How far past the grid the coordinate formula is fitted: 200 m.
 FIT_MARGIN_FT = 656
 
-CELL_FT = 5.0
-HIGHEST_FLOOR_FT = 4900.0
-BASE_FT = 4700.0
 STEP_FT = 0.1
 
-# How far magnetic north is east of true north at 38.27 N, 104.78 W on this date, by
-# the World Magnetic Model WMM2025. It changes by -0.08 degrees a year, and the model
-# is good through 2029. Worked out from the coefficients NOAA publishes at
-# https://www.ncei.noaa.gov/products/world-magnetic-model/wmm-coefficients
-# To update it, choose the WMM model in NOAA's calculator:
-# https://www.ngdc.noaa.gov/geomag/calculators/magcalc.shtml#declination
-MAGNETIC_DECLINATION_DEG = 7.24
-MAGNETIC_DECLINATION_DATE = "2026-12-27"
+
+def lake_ids():
+    return sorted(path.parent.name for path in LAKES.glob("*/settings.toml"))
+
+
+def load_settings(lake_id):
+    text = (LAKES / lake_id / "settings.toml").read_text(encoding="utf-8")
+    return {"id": lake_id, **tomllib.loads(text)}
 
 
 def download(url, path, sha256):
@@ -90,62 +56,73 @@ def download(url, path, sha256):
     partial.rename(path)
 
 
-def fetch():
-    download(SURVEY_ZIP_URL, SURVEY_ZIP, SURVEY_ZIP_SHA256)
-    for name, sha256 in PROJ_GRID_SHA256.items():
+def surface_path(lake):
+    return RAW / lake["surface"]
+
+
+def fetch(lake):
+    survey = lake["download"]
+    archive_path = RAW / survey["file"]
+    if not surface_path(lake).exists():
+        download(survey["url"], archive_path, survey["sha256"])
+        print(f"Unpacking {archive_path}")
+        with zipfile.ZipFile(archive_path) as archive:
+            archive.extractall(RAW / survey["unpack_to"])
+    for name, sha256 in lake.get("proj_grids", {}).items():
         download(PROJ_GRID_URL + name, PROJ_GRIDS / name, sha256)
-    if not SURFACE.exists():
-        print(f"Unpacking {SURVEY_ZIP}")
-        with zipfile.ZipFile(SURVEY_ZIP) as archive:
-            archive.extractall(RAW)
 
 
-def pipeline(name):
+def pipeline(lake, name):
     # An explicit pipeline, because PROJ left to choose silently picks an operation
     # rated at 7 m when the accurate grids are missing. This fails instead.
-    return pyproj.Transformer.from_pipeline((HERE / name).read_text().strip())
+    path = LAKES / lake["id"] / f"{name}.pipeline"
+    return pyproj.Transformer.from_pipeline(path.read_text().strip())
 
 
-def read_survey():
+def read_survey(lake):
     """The survey surface in feet, NaN for no data, and its west and north edges."""
-    info = json.loads(subprocess.check_output(["gdalinfo", "-json", str(SURFACE)]))
-    west_ft, _, _, north_ft, _, _ = info["geoTransform"]
+    surface = surface_path(lake)
+    info = json.loads(subprocess.check_output(["gdalinfo", "-json", str(surface)]))
+    west_ft, width_ft, _, north_ft, _, height_ft = info["geoTransform"]
+    if not width_ft == -height_ft == lake["cell_ft"]:
+        raise SystemExit(f"{surface} has cells of {width_ft} by {-height_ft} ft")
     cols, rows = info["size"]
     output = RAW / "work/survey.bin"
+    output.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(
-        ["gdal_translate", "-q", "-of", "ENVI", str(SURFACE), str(output)], check=True
+        ["gdal_translate", "-q", "-of", "ENVI", str(surface), str(output)], check=True
     )
     floor_ft = np.fromfile(output, dtype="<f4").reshape(rows, cols)
     floor_ft[floor_ft == np.finfo("f4").min] = np.nan
     return floor_ft, west_ft, north_ft
 
 
-def points_over(grid, count):
+def points_over(lake, grid, count):
     """A count by count lattice over the grid and its margin.
 
     Returns WGS84 longitude and latitude, then survey easting and northing.
     """
     west_ft, north_ft = grid["west_ft"], grid["north_ft"]
-    east_ft = west_ft + grid["cols"] * CELL_FT
-    south_ft = north_ft - grid["rows"] * CELL_FT
+    east_ft = west_ft + grid["cols"] * grid["cell_ft"]
+    south_ft = north_ft - grid["rows"] * grid["cell_ft"]
     x, y = np.meshgrid(
         np.linspace(west_ft - FIT_MARGIN_FT, east_ft + FIT_MARGIN_FT, count),
         np.linspace(south_ft - FIT_MARGIN_FT, north_ft + FIT_MARGIN_FT, count),
     )
-    lon, lat = pipeline("grid_to_wgs84.pipeline").transform(
+    lon, lat = pipeline(lake, "grid_to_wgs84").transform(
         x.ravel(), y.ravel(), errcheck=True
     )
-    # Back again, because the two pipelines differ by up to 0.3 ft in a few places
+    # Back again, because Pueblo's two pipelines differ by up to 0.3 ft in a few places
     # and the phone goes in this direction.
-    easting, northing = pipeline("wgs84_to_grid.pipeline").transform(
+    easting, northing = pipeline(lake, "wgs84_to_grid").transform(
         lon, lat, errcheck=True
     )
     return lon, lat, easting, northing
 
 
-def fit_from_wgs84(grid):
+def fit_from_wgs84(lake, grid):
     """Fit the formula the phone uses to get from WGS84 to the survey's grid."""
-    lon, lat, easting, northing = points_over(grid, 60)
+    lon, lat, easting, northing = points_over(lake, grid, 60)
     lon0 = round((lon.min() + lon.max()) / 2, 3)
     lat0 = round((lat.min() + lat.max()) / 2, 3)
     terms = lakegrid.polynomial_terms(lon - lon0, lat - lat0)
@@ -161,75 +138,67 @@ def fit_from_wgs84(grid):
     }
 
 
-def make_asset(floor_ft, west_ft, north_ft):
+def make_asset(lake, floor_ft, west_ft, north_ft):
     """Cut, trim, and encode a grid with its northwest corner at these feet.
 
     Returns the lake.json contents and the full grid of integers.
     """
-    floor_ft = np.where(floor_ft > HIGHEST_FLOOR_FT, np.nan, floor_ft)
+    cell_ft, base_ft = lake["cell_ft"], lake["base_ft"]
+    floor_ft = np.where(floor_ft > lake["highest_floor_ft"], np.nan, floor_ft)
     valid = ~np.isnan(floor_ft)
     rows = np.flatnonzero(valid.any(axis=1))
     cols = np.flatnonzero(valid.any(axis=0))
     floor_ft = floor_ft[rows[0] : rows[-1] + 1, cols[0] : cols[-1] + 1]
     header = {
         "format": 3,
-        "id": "pueblo",
-        "name": "Pueblo Reservoir",
-        "source": {
-            "publisher": "Bureau of Reclamation",
-            "title": (
-                "Pueblo Reservoir (Colorado) Sedimentation Survey Geospatial Data 2023"
-            ),
-            "url": "https://data.usbr.gov/catalog/4596/item/133939",
-            "survey_year": 2023,
-            "license": "CC0-1.0",
-        },
+        "id": lake["id"],
+        "name": lake["name"],
+        "source": lake["source"],
         "horizontal_datum": "WGS84",
-        "vertical_datum": "NGVD29",
+        "vertical_datum": lake["vertical_datum"],
         "grid": {
             "file": "floor.gz",
             "rows": floor_ft.shape[0],
             "cols": floor_ft.shape[1],
-            "west_ft": round(west_ft + int(cols[0]) * CELL_FT, 6),
-            "north_ft": round(north_ft - int(rows[0]) * CELL_FT, 6),
-            "cell_ft": CELL_FT,
-            "base_ft": BASE_FT,
+            "west_ft": round(west_ft + int(cols[0]) * cell_ft, 6),
+            "north_ft": round(north_ft - int(rows[0]) * cell_ft, 6),
+            "cell_ft": cell_ft,
+            "base_ft": base_ft,
             "step_ft": STEP_FT,
         },
         "level_ft": {
             "min": math.floor(float(np.nanmin(floor_ft)) * 10) / 10,
-            "max": 4898.7,
+            "max": lake["max_level_ft"],
         },
-        "ellipsoid_to_datum_ft": {
-            "c": 60.980,
-            "lon0": -104.78,
-            "lat0": 38.27,
-            "per_deg_lon": 14.551,
-            "per_deg_lat": -0.440,
-        },
-        "msl_to_datum_ft": -0.6,
-        "magnetic_declination_deg": MAGNETIC_DECLINATION_DEG,
-        "magnetic_declination_date": MAGNETIC_DECLINATION_DATE,
     }
-    return header, lakegrid.encode_floor(floor_ft, BASE_FT, STEP_FT)
+    for key in (
+        "ellipsoid_to_datum_ft",
+        "msl_to_datum_ft",
+        "magnetic_declination_deg",
+        "magnetic_declination_date",
+    ):
+        if key in lake:
+            header[key] = lake[key]
+    return header, lakegrid.encode_floor(floor_ft, base_ft, STEP_FT)
 
 
-def make_vectors(grid, values):
+def make_vectors(lake, grid, values):
     """Sample points for checking other readers of the format against this one."""
+    cell_ft, highest_floor_ft = grid["cell_ft"], lake["highest_floor_ft"]
     rng = np.random.default_rng(2023)
     valid = values != lakegrid.NODATA
-    floor_ft = np.where(valid, BASE_FT + values * STEP_FT, np.nan)
+    floor_ft = np.where(valid, grid["base_ft"] + values * STEP_FT, np.nan)
     edges = np.diff(valid.astype("i1"), axis=1, prepend=0, append=0)
     starts, ends = edges[:, :-1] == 1, edges[:, 1:] == -1
     # NaN beside a no data cell, so the comparison below is then false.
     drop = np.abs(np.diff(floor_ft, axis=1, append=np.nan))
-    to_wgs84 = pipeline("grid_to_wgs84.pipeline")
+    to_wgs84 = pipeline(lake, "grid_to_wgs84")
     points = []
 
     def add(row, col):
         """The center of a cell, or a point off center for a fractional one."""
-        easting = grid["west_ft"] + (col + 0.5) * CELL_FT
-        northing = grid["north_ft"] - (row + 0.5) * CELL_FT
+        easting = grid["west_ft"] + (col + 0.5) * cell_ft
+        northing = grid["north_ft"] - (row + 0.5) * cell_ft
         lon, lat = to_wgs84.transform(easting, northing, errcheck=True)
         points.append((lat, lon))
 
@@ -240,14 +209,14 @@ def make_vectors(grid, values):
             down, right = rng.choice([-0.45, -0.3, 0, 0.3, 0.45], 2)
             add(row + down, col + beside + right)
 
-    add_cells(floor_ft < 4790, 8)  # deep
+    add_cells(floor_ft < lake["deep_ft"], 8)  # deep
     add_cells(drop > 5, 10)  # steep
     add_cells(starts, 6)
     add_cells(starts, 6, beside=-1)
     add_cells(ends, 6)
     add_cells(ends, 6, beside=1)
-    add_cells(floor_ft > HIGHEST_FLOOR_FT - STEP_FT / 2, 4)  # at the cutoff
-    add_cells(ends & (floor_ft > HIGHEST_FLOOR_FT - 1), 4, beside=1)  # past it
+    add_cells(floor_ft > highest_floor_ft - STEP_FT / 2, 4)  # at the cutoff
+    add_cells(ends & (floor_ft > highest_floor_ft - 1), 4, beside=1)  # past it
 
     run_row, run_start = np.nonzero(starts)
     run_end = np.nonzero(ends)[1]
@@ -291,19 +260,24 @@ def make_vectors(grid, values):
 
 
 def main():
-    fetch()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("lake", choices=lake_ids())
+    lake = load_settings(parser.parse_args().lake)
+    fetch(lake)
     pyproj.datadir.append_data_dir(str(PROJ_GRIDS))
-    header, values = make_asset(*read_survey())
-    header["grid"]["from_wgs84"] = fit_from_wgs84(header["grid"])
-    ASSETS.mkdir(parents=True, exist_ok=True)
-    (ASSETS / header["grid"]["file"]).write_bytes(lakegrid.pack(values))
-    (ASSETS / "lake.json").write_text(
+    header, values = make_asset(lake, *read_survey(lake))
+    header["grid"]["from_wgs84"] = fit_from_wgs84(lake, header["grid"])
+    assets = ASSETS / lake["id"]
+    assets.mkdir(parents=True, exist_ok=True)
+    (assets / header["grid"]["file"]).write_bytes(lakegrid.pack(values))
+    (assets / "lake.json").write_text(
         json.dumps(header, indent=2) + "\n", encoding="utf-8"
     )
-    vectors = make_vectors(header["grid"], values)
+    vectors = make_vectors(lake, header["grid"], values)
     lines = ",\n".join("  " + json.dumps(vector) for vector in vectors)
-    (HERE / "vectors.json").write_text(f"[\n{lines}\n]\n", encoding="utf-8")
-    print(f"Wrote {ASSETS} and {HERE / 'vectors.json'}")
+    vectors_path = LAKES / lake["id"] / "vectors.json"
+    vectors_path.write_text(f"[\n{lines}\n]\n", encoding="utf-8")
+    print(f"Wrote {assets} and {vectors_path}")
 
 
 if __name__ == "__main__":
