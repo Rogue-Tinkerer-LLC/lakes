@@ -46,7 +46,7 @@ enum LevelSource {
   /// The gauge, from the U.S. Geological Survey.
   usgs,
 
-  /// The same gauge, from the State of Colorado.
+  /// The gauge, from the State of Colorado.
   state,
 }
 

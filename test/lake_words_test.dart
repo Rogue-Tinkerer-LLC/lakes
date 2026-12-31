@@ -1,0 +1,138 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lakes/format.dart';
+import 'package:lakes/help_page.dart';
+import 'package:lakes/licenses.dart';
+import 'package:lakes/strings.dart' as strings;
+import 'package:material_ui/material_ui.dart';
+
+import 'fixtures.dart';
+
+/// The sentences that differ by lake, word for word.
+void main() {
+  test('a limit is in days, or in hours up to a day', () {
+    expect(formatLimit(const Duration(days: 7)), '7 days');
+    expect(formatLimit(const Duration(hours: 48)), '2 days');
+    expect(formatLimit(const Duration(hours: 24)), '24 hours');
+    expect(formatLimit(const Duration(hours: 36)), '36 hours');
+  });
+
+  for (final (name, lake, limit, year, asks) in [
+    (
+      'Pueblo',
+      bundledInfo('pueblo'),
+      '7 days',
+      2023,
+      'the U.S. Geological Survey, with the State of Colorado as backup, and '
+          'uses',
+    ),
+    (
+      'Shadow Mountain',
+      bundledInfo('shadow-mountain'),
+      '7 days',
+      2019,
+      'the State of Colorado and uses',
+    ),
+    (
+      'an hourly lake',
+      hourlyInfo,
+      '24 hours',
+      2023,
+      'the State of Colorado and uses',
+    ),
+  ]) {
+    testWidgets('Help is right for $name', (tester) async {
+      tester.view.physicalSize = const Size(360, 100000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(home: HelpPage(lake: lake)));
+
+      for (final text in [
+        'The app looks up the level when you open it or return to it. It asks '
+            '$asks the middle of several recent readings. Tap the anchor to '
+            'see the level. When the field is empty, the fainter text in it is '
+            'the level in use. The line under it says where the level came '
+            'from and how old it is.',
+        'The app uses the last gauge level for up to $limit. It does not use '
+            'new readings that look wrong. It also cannot use them if the '
+            "phone's clock is far off.",
+        'A level you enter replaces the gauge level. It is used for $limit, or '
+            'until you enter another. Enter the elevation of the lake surface '
+            'in feet, as the gauge pages give it. The X only clears the field '
+            'so you can type. It does not bring the gauge level back. A typing '
+            'mistake or an old level makes every depth wrong.',
+        'The survey is from $year. The app does not know about silt, rocks, '
+            'trees, or anything else that has moved or built up since. The '
+            'real depth can be much less than shown.',
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+    });
+
+    test('the level is explained for $name', () {
+      expect(
+        strings.levelInfo(formatLimit(lake.maxLevelAge)),
+        'The app looks up the lake gauge and shows its level in fainter text. '
+        'A level you enter replaces it for $limit. The line under the field '
+        'says where the level came from and how old it is. Without a level '
+        'there is no depth.',
+      );
+    });
+  }
+
+  test('a survey with no known license is not called public domain', () {
+    expect(
+      strings.surveyLicense(
+        publisher: 'Someone',
+        title: 'A Survey',
+        license: 'No license stated',
+        highestFloorFt: '10',
+      ),
+      startsWith('Lake floor data: Someone, "A Survey". No license stated.\n'),
+    );
+  });
+
+  test('the licenses credit every bundled lake, each source once', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    LicenseRegistry.reset();
+    addTearDown(LicenseRegistry.reset);
+    addTearDown(rootBundle.clear);
+    registerLicenses();
+    final entries = await LicenseRegistry.licenses.take(4).toList();
+    String survey(String title, int feet) =>
+        'Lake floor data: Bureau of Reclamation, "$title". CC0 1.0, a public '
+        'domain dedication.\n\n'
+        "This app keeps the survey's own cells. Elevations are rounded to 0.1 "
+        'ft, and ground above $feet ft is left out. Reclamation provides the '
+        'data "as is" and is not responsible for any mistake made in preparing '
+        'it.';
+
+    expect(
+      [
+        for (final entry in entries)
+          entry.paragraphs.map((paragraph) => paragraph.text).join('\n\n'),
+      ],
+      [
+        survey(
+          'Pueblo Reservoir (Colorado) Sedimentation Survey Geospatial Data '
+          '2023',
+          4900,
+        ),
+        survey(
+          'Shadow Mountain Lake (Colorado) Sedimentation Survey Geospatial '
+          'Data 2019',
+          8370,
+        ),
+        'Water level data: gauge 07099350. Credit: U.S. Geological Survey.\n\n'
+            'Recent USGS readings are provisional. They have not received '
+            'final approval and may be revised. You use them at your own risk.',
+        'Water level data: Colorado Division of Water Resources, station '
+            'PUERESCO, from U.S. Geological Survey gauge 07099350.\n\n'
+            'Water level data: Colorado Division of Water Resources, station '
+            'SHARESCO.\n\n'
+            '${strings.stateDisclaimer}',
+      ],
+    );
+  });
+}

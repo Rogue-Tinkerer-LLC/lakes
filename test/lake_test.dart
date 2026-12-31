@@ -307,9 +307,7 @@ void main() {
 
       test('grid matches the converter at every check point', () {
         // What tells where the phone is has no grid.
-        final info = LakeInfo.decode(
-          File('assets/lakes/$id/lake.json').readAsStringSync(),
-        );
+        final info = bundledInfo(id);
         final vectors = jsonDecode(
           File('tools/grid/lakes/$id/vectors.json').readAsStringSync(),
         ) as List<Object?>;

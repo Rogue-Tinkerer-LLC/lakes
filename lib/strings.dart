@@ -9,8 +9,8 @@ const caution = 'Estimate only. Not for navigation.';
 
 // About.
 String version(String name, String build) => 'Version $name ($build)';
-const disclaimer =
-    'Estimated depth from a 2023 survey. Not a depth sounder and not for '
+String disclaimer(int year) =>
+    'Estimated depth from a $year survey. Not a depth sounder and not for '
     'navigation. Water level, silt, rocks, trees, and GPS error can make the '
     'real depth much less than shown.';
 const notAffiliated =
@@ -20,26 +20,35 @@ const notAffiliated =
 
 String credit(String publisher, int year, String license) =>
     'Survey data: $publisher, $year. $license.';
-const surveyLicense =
-    'Lake floor data: Bureau of Reclamation, "Pueblo Reservoir (Colorado) '
-    'Sedimentation Survey Geospatial Data 2023". CC0 1.0, a public domain '
-    'dedication.\n\n'
+String surveyLicense({
+  required String publisher,
+  required String title,
+  required String license,
+  required String highestFloorFt,
+}) =>
+    'Lake floor data: $publisher, "$title". '
+    '${license == 'CC0-1.0' ? 'CC0 1.0, a public domain dedication' : license}.'
+    '\n\n'
     'This app keeps the survey\'s own cells. Elevations are rounded to 0.1 ft, '
-    'and ground above 4900 ft is left out. Reclamation provides the data "as '
-    'is" and is not responsible for any mistake made in preparing it.';
+    'and ground above $highestFloorFt ft is left out. Reclamation '
+    'provides the data "as is" and is not responsible for any mistake made in preparing it.';
 
-const usgsCredit =
-    'Water level data: gauge 07099350. Credit: U.S. Geological Survey.';
-const usgsStationUrl =
-    'https://waterdata.usgs.gov/monitoring-location/USGS-07099350/';
+/// The number alone, as the survey's own pages show it.
+String _gaugeNumber(String station) => station.replaceFirst('USGS-', '');
+String usgsCredit(String station) =>
+    'Water level data: gauge ${_gaugeNumber(station)}. Credit: U.S. Geological '
+    'Survey.';
+String usgsStationUrl(String station) =>
+    'https://waterdata.usgs.gov/monitoring-location/$station/';
 const usgsNote =
     'Recent USGS readings are provisional. They have not received final '
     'approval and may be revised. You use them at your own risk.';
-const usgsLicense = '$usgsCredit\n\n$usgsNote';
-const stateCredit =
-    'Water level data: Colorado Division of Water Resources, station PUERESCO, '
-    'from U.S. Geological Survey gauge 07099350.';
-const stateStationUrl = 'https://dwr.state.co.us/Tools/Stations/PUERESCO';
+String stateCredit(String station, {String? fromUsgs}) =>
+    'Water level data: Colorado Division of Water Resources, station $station'
+    '${fromUsgs == null ? '' : ', from U.S. Geological Survey gauge '
+              '${_gaugeNumber(fromUsgs)}'}.';
+String stateStationUrl(String station) =>
+    'https://dwr.state.co.us/Tools/Stations/$station';
 
 /// The state's terms ask for these exact words.
 const stateDisclaimer =
@@ -55,7 +64,6 @@ const stateDisclaimer =
     'MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE. The source data is '
     'subject to change as corrections, modifications, and updates are made. '
     "Use of the data is at one's own risk.";
-const stateLicense = '$stateCredit\n\n$stateDisclaimer';
 
 // The menu.
 const aboutTitle = 'About';
@@ -146,9 +154,9 @@ const levelNeeded = 'Water level needed';
 
 // Setting the level.
 const levelLabel = 'Water level';
-const levelInfo =
+String levelInfo(String limit) =>
     'The app looks up the lake gauge and shows its level in fainter text. A '
-    'level you enter replaces it for 7 days. The line under the field says '
+    'level you enter replaces it for $limit. The line under the field says '
     'where the level came from and how old it is. Without a level there is no '
     'depth.';
 const ft = 'ft';
@@ -169,20 +177,22 @@ const helpAnchor =
     'field open once, to tell you why. When the app has no water level, the '
     'anchor flashes and shows a !, and the field opens by itself once.';
 const helpGaugeTitle = 'Lake gauge';
-const helpGauge =
-    'The app looks up the level when you open it or return to it. It asks the '
-    'U.S. Geological Survey, with the State of Colorado as backup, and uses the '
+const usgs = 'the U.S. Geological Survey';
+const state = 'the State of Colorado';
+String helpGauge(String asked, {String? backup}) =>
+    'The app looks up the level when you open it or return to it. It asks '
+    '$asked${backup == null ? '' : ', with $backup as backup,'} and uses the '
     'middle of several recent readings. Tap the anchor to see the level. When '
     'the field is empty, the fainter text in it is the level in use. The line '
     'under it says where the level came from and how old it is.';
 const helpLookupTitle = 'If the lookup fails';
-const helpLookup =
-    'The app uses the last gauge level for up to 7 days. It does not use new '
+String helpLookup(String limit) =>
+    'The app uses the last gauge level for up to $limit. It does not use new '
     'readings that look wrong. It also cannot use them if the phone\'s clock is '
     'far off.';
 const helpTypeTitle = 'Your own level';
-const helpType =
-    'A level you enter replaces the gauge level. It is used for 7 days, or until '
+String helpType(String limit) =>
+    'A level you enter replaces the gauge level. It is used for $limit, or until '
     'you enter another. Enter the elevation of the lake surface in feet, as the '
     'gauge pages give it. The X only clears the field so you can type. It does '
     'not bring the gauge level back. A typing mistake or an old level makes '
@@ -235,8 +245,8 @@ const helpMapWrong =
     'wider area, and small features run together.';
 const helpUnknownTitle = 'What the app cannot know';
 const helpBottomTitle = 'What is on the bottom now';
-const helpBottom =
-    'The survey is from 2023. The app does not know about silt, rocks, trees, '
+String helpBottom(int year) =>
+    'The survey is from $year. The app does not know about silt, rocks, trees, '
     'or anything else that has moved or built up since. The real depth can be '
     'much less than shown.';
 const helpPositionTitle = 'Exactly where you are';

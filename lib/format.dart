@@ -18,6 +18,12 @@ String formatAge(Duration age) {
   return _ago(age.inDays, 'day');
 }
 
+/// How long a level is good for.
+String formatLimit(Duration limit) =>
+    limit.inDays > 1 && limit == Duration(days: limit.inDays)
+    ? '${limit.inDays} days'
+    : '${limit.inHours} hours';
+
 /// Like [formatAge], but counts the seconds too.
 String formatFixAge(Duration age) =>
     age.inMinutes < 1 ? _ago(age.inSeconds, 'second') : formatAge(age);

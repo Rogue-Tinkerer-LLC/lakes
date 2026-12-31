@@ -11,13 +11,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 import 'fake_launcher.dart';
+import 'fixtures.dart';
 
-/// The Help entries, in order.
-const entries = [
+/// The Help entries for Pueblo, in order.
+final entries = [
   (strings.helpAnchorTitle, strings.helpAnchor),
-  (strings.helpGaugeTitle, strings.helpGauge),
-  (strings.helpLookupTitle, strings.helpLookup),
-  (strings.helpTypeTitle, strings.helpType),
+  (
+    strings.helpGaugeTitle,
+    strings.helpGauge(strings.usgs, backup: strings.state),
+  ),
+  (strings.helpLookupTitle, strings.helpLookup('7 days')),
+  (strings.helpTypeTitle, strings.helpType('7 days')),
   (strings.helpNoLevelTitle, strings.helpNoLevel),
   (strings.helpDepthTitle, strings.helpDepth),
   (strings.shallowestLabel, strings.shallowestInfo),
@@ -26,7 +30,7 @@ const entries = [
   (strings.helpMapMarksTitle, strings.helpMapMarks),
   (strings.helpMapBoatTitle, strings.helpMapBoat),
   (strings.helpMapWrongTitle, strings.helpMapWrong),
-  (strings.helpBottomTitle, strings.helpBottom),
+  (strings.helpBottomTitle, strings.helpBottom(2023)),
   (strings.helpPositionTitle, strings.helpPosition),
   (strings.helpWrongLevelTitle, strings.helpWrongLevel),
 ];
@@ -38,7 +42,9 @@ void main() {
     tester.view.physicalSize = const Size(360, 740);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(const MaterialApp(home: HelpPage()));
+    await tester.pumpWidget(
+      MaterialApp(home: HelpPage(lake: bundledInfo('pueblo'))),
+    );
   }
 
   Future<void> scrollTo(WidgetTester tester, String text) =>
@@ -100,12 +106,12 @@ void main() {
 
   // The dialogs behind the circled i are not on the Help page.
   test('no info dialog names a removed feature', () {
-    const dialogs = {
-      'levelInfo': strings.levelInfo,
+    final dialogs = {
+      'levelInfo': strings.levelInfo('7 days'),
       'shallowestInfo': strings.shallowestInfo,
     };
     // A new one must be added above.
-    final declared = RegExp(r'const (\w+Info) =')
+    final declared = RegExp(r'(?:const|String) (\w+Info)\b')
         .allMatches(File('lib/strings.dart').readAsStringSync())
         .map((match) => match.group(1));
 

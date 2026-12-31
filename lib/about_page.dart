@@ -9,7 +9,7 @@ import 'strings.dart' as strings;
 class AboutPage extends StatefulWidget {
   const AboutPage({super.key, required this.lake});
 
-  final Lake lake;
+  final LakeInfo lake;
 
   @override
   State<AboutPage> createState() => _AboutPageState();
@@ -49,7 +49,10 @@ class _AboutPageState extends State<AboutPage> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Text(strings.disclaimer, style: theme.bodyLarge),
+                  Text(
+                    strings.disclaimer(lake.surveyYear),
+                    style: theme.bodyLarge,
+                  ),
                   const Divider(height: 32),
                   const LinkTile(
                     title: strings.sourceCodeLabel,
@@ -63,16 +66,26 @@ class _AboutPageState extends State<AboutPage> {
                     ),
                     url: lake.sourceUrl,
                   ),
-                  const LinkTile(
-                    title: strings.usgsCredit,
-                    url: strings.usgsStationUrl,
-                  ),
-                  Text(strings.usgsNote, style: theme.bodySmall),
-                  const LinkTile(
-                    title: strings.stateCredit,
-                    url: strings.stateStationUrl,
-                  ),
-                  Text(strings.stateDisclaimer, style: theme.bodySmall),
+                  for (final gauge in lake.gaugeSources)
+                    ...switch (gauge) {
+                      UsgsGauge(:final station) => [
+                        LinkTile(
+                          title: strings.usgsCredit(station),
+                          url: strings.usgsStationUrl(station),
+                        ),
+                        Text(strings.usgsNote, style: theme.bodySmall),
+                      ],
+                      StateGauge(:final station, :final fromUsgs) => [
+                        LinkTile(
+                          title: strings.stateCredit(
+                            station,
+                            fromUsgs: fromUsgs,
+                          ),
+                          url: strings.stateStationUrl(station),
+                        ),
+                        Text(strings.stateDisclaimer, style: theme.bodySmall),
+                      ],
+                    },
                 ],
               ),
             ),

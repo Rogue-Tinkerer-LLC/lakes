@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lakes/about_page.dart';
+import 'package:lakes/lake.dart';
+import 'package:lakes/link_tile.dart';
 import 'package:lakes/strings.dart' as strings;
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -22,18 +24,13 @@ void main() {
   Future<void> show(
     WidgetTester tester, {
     Size size = const Size(360, 740),
+    LakeInfo? lake,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      MaterialApp(
-        home: AboutPage(
-          lake: lakeOf([
-            [1400],
-          ]),
-        ),
-      ),
+      MaterialApp(home: AboutPage(lake: lake ?? bundledInfo('pueblo'))),
     );
     await tester.pumpAndSettle();
   }
@@ -166,9 +163,9 @@ void main() {
       for (final text in [
         strings.sourceCodeLabel,
         'Survey data: Bureau of Reclamation, 2023. CC0-1.0.',
-        strings.usgsCredit,
+        strings.usgsCredit('USGS-07099350'),
         strings.usgsNote,
-        strings.stateCredit,
+        strings.stateCredit('PUERESCO', fromUsgs: 'USGS-07099350'),
         strings.stateDisclaimer,
       ])
         tester.getTopLeft(find.text(text)).dy,
@@ -184,7 +181,10 @@ void main() {
     await tap(tester, 'Source code');
     await tap(tester, 'Survey data: Bureau of Reclamation, 2023. CC0-1.0.');
     // Checked before the list scrolls it away.
-    expect(find.text('https://example.com/survey'), findsOneWidget);
+    expect(
+      find.text('https://data.usbr.gov/catalog/4596/item/133939'),
+      findsOneWidget,
+    );
     await tap(
       tester,
       'Water level data: gauge 07099350. Credit: U.S. Geological Survey.',
@@ -197,11 +197,50 @@ void main() {
 
     expect(launcher.launched, [
       'https://github.com/Rogue-Tinkerer-LLC/lakes',
-      'https://example.com/survey',
+      'https://data.usbr.gov/catalog/4596/item/133939',
       'https://waterdata.usgs.gov/monitoring-location/USGS-07099350/',
       'https://dwr.state.co.us/Tools/Stations/PUERESCO',
     ]);
   });
+
+  for (final (name, lake, survey, station) in [
+    (
+      'Shadow Mountain',
+      bundledInfo('shadow-mountain'),
+      'https://data.usbr.gov/catalog/8066/item/134218',
+      'SHARESCO',
+    ),
+    ('an hourly lake', hourlyInfo, 'https://example.com/survey', 'HOURLY'),
+  ]) {
+    testWidgets('credits only the sources of $name', (tester) async {
+      await show(tester, size: const Size(360, 3000), lake: lake);
+
+      expect(
+        [
+          for (final tile in tester.widgetList<LinkTile>(find.byType(LinkTile)))
+            (tile.title, tile.url),
+        ],
+        [
+          ('Source code', 'https://github.com/Rogue-Tinkerer-LLC/lakes'),
+          (
+            'Survey data: Bureau of Reclamation, ${lake.surveyYear}. CC0-1.0.',
+            survey,
+          ),
+          (
+            'Water level data: Colorado Division of Water Resources, station '
+                '$station.',
+            'https://dwr.state.co.us/Tools/Stations/$station',
+          ),
+        ],
+      );
+      expect(find.text(strings.usgsNote), findsNothing);
+      expect(find.text(strings.stateDisclaimer), findsOneWidget);
+      expect(
+        find.textContaining('from a ${lake.surveyYear} survey.'),
+        findsOneWidget,
+      );
+    });
+  }
 
   testWidgets('fits a narrow phone with large text', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;

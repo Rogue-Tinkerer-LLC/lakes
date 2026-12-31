@@ -28,7 +28,7 @@ const puebloGauge = {
   'max_jump_ft': 3.0,
   'sources': [
     {'kind': 'usgs', 'station': 'USGS-07099350', 'parameter': '62614'},
-    {'kind': 'state', 'station': 'PUERESCO'},
+    {'kind': 'state', 'station': 'PUERESCO', 'from_usgs': 'USGS-07099350'},
   ],
 };
 
@@ -70,6 +70,7 @@ String lakeJson({
     'cell_ft': cellFt,
     'base_ft': 4700.0,
     'step_ft': 0.1,
+    'highest_floor_ft': 4900.0,
     'from_wgs84': {
       'lon0': west,
       'lat0': north,
@@ -122,6 +123,15 @@ Lake lakeOf(
     gauge: gauge,
   ),
   gzipGrid(rows),
+);
+
+/// What the app knows of a lake it ships with before its map is opened.
+LakeInfo bundledInfo(String id) =>
+    LakeInfo.decode(File('assets/lakes/$id/lake.json').readAsStringSync());
+
+/// A lake whose level is good for a day, from the state's gauge alone.
+final hourlyInfo = LakeInfo.decode(
+  lakeJson(maxLevelAgeHours: 24, gauge: hourlyGauge),
 );
 
 /// A lake the app ships with.

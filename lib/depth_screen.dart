@@ -3,7 +3,6 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
-import 'about_page.dart';
 import 'depth_map.dart';
 import 'drop_panel.dart';
 import 'format.dart';
@@ -470,7 +469,7 @@ class _DepthScreenState extends State<DepthScreen> {
             ),
           ],
         ),
-        drawer: MenuDrawer(about: (_) => AboutPage(lake: widget.lake)),
+        drawer: MenuDrawer(lake: widget.lake),
         drawerEdgeDragWidth: menuEdge + MediaQuery.paddingOf(context).left,
         onDrawerChanged: (isOpen) {
           setState(() => _menuOpen = isOpen);
@@ -532,7 +531,7 @@ class _DepthScreenState extends State<DepthScreen> {
         children: [
           LabeledRow(
             label: strings.levelLabel,
-            info: strings.levelInfo,
+            info: strings.levelInfo(formatLimit(widget.lake.maxLevelAge)),
             labelWidth: labelWidth,
             note: level == null
                 ? null

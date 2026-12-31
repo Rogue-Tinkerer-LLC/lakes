@@ -1,15 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'about_page.dart';
 import 'app_version.dart';
 import 'help_page.dart';
+import 'lake.dart';
 import 'legal_page.dart';
 import 'strings.dart' as strings;
 
 /// The menu that slides out from the top left corner.
 class MenuDrawer extends StatelessWidget {
-  const MenuDrawer({super.key, required this.about});
+  const MenuDrawer({super.key, required this.lake});
 
-  final WidgetBuilder about;
+  /// The one whose map is open.
+  final LakeInfo lake;
 
   /// Closes the drawer first, so the way back does not lead to an open one.
   void _open(BuildContext context, WidgetBuilder page) {
@@ -40,12 +43,12 @@ class MenuDrawer extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.info_outline),
             title: const Text(strings.aboutTitle),
-            onTap: () => _open(context, about),
+            onTap: () => _open(context, (_) => AboutPage(lake: lake)),
           ),
           ListTile(
             leading: const Icon(Icons.help_outline),
             title: const Text(strings.helpTitle),
-            onTap: () => _open(context, (_) => const HelpPage()),
+            onTap: () => _open(context, (_) => HelpPage(lake: lake)),
           ),
           const Divider(),
           ListTile(

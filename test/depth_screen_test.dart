@@ -1872,18 +1872,21 @@ void main() {
       expect(find.text('Version 1.2.3 (45)'), findsOneWidget);
       await tester.tap(find.widgetWithText(ListTile, 'Lake Pueblo'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Sedimentation Survey'), findsOneWidget);
+      // Tall enough that the list builds all of ours at once.
+      tester.view.physicalSize = const Size(360, 3000);
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Pueblo Reservoir (Colorado)'),
+        findsOneWidget,
+      );
       for (final text in [
-        strings.usgsCredit,
+        strings.usgsCredit('USGS-07099350'),
         strings.usgsNote,
-        strings.stateCredit,
+        strings.stateCredit('PUERESCO', fromUsgs: 'USGS-07099350'),
+        strings.stateCredit('SHARESCO'),
         strings.stateDisclaimer,
       ]) {
-        await tester.scrollUntilVisible(
-          find.text(text),
-          200,
-          scrollable: find.byType(Scrollable).last,
-        );
+        expect(find.text(text), findsOneWidget);
       }
       await tester.scrollUntilVisible(
         find.textContaining('Mozilla Public License Version 2.0'),
@@ -2016,10 +2019,10 @@ void main() {
   testWidgets('the circled i explains the level', (tester) async {
     await show(tester, savedLevel: typed);
     expect(find.byType(InfoButton), findsOneWidget);
-    expect(find.text(strings.levelInfo), findsNothing);
+    expect(find.text(strings.levelInfo('7 days')), findsNothing);
     await tester.tap(find.byTooltip('Explain ${strings.levelLabel}'));
     await tester.pumpAndSettle();
-    expect(find.text(strings.levelInfo), findsOneWidget);
+    expect(find.text(strings.levelInfo('7 days')), findsOneWidget);
   });
 
   testWidgets('buttons and fields are large and labeled', (tester) async {

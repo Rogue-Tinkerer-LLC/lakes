@@ -42,6 +42,7 @@ class LakeInfo {
        minReadings = gauge['min_readings'] as int,
        maxJumpFt = (gauge['max_jump_ft'] as num).toDouble(),
        declinationDeg = (lake['magnetic_declination_deg'] as num).toDouble(),
+       highestFloorFt = (grid['highest_floor_ft'] as num).toDouble(),
        area = GridArea.decode(grid);
 
   static const supportedFormat = 3;
@@ -87,6 +88,9 @@ class LakeInfo {
   /// How far magnetic north is east of true north.
   final double declinationDeg;
 
+  /// Ground above this is not in the grid.
+  final double highestFloorFt;
+
   /// Where the lake is.
   final GridArea area;
 }
@@ -121,7 +125,7 @@ sealed class GaugeSource {
     final station = source['station'] as String;
     return switch (source['kind']) {
       'usgs' => UsgsGauge(station, source['parameter'] as String),
-      'state' => StateGauge(station),
+      'state' => StateGauge(station, fromUsgs: source['from_usgs'] as String?),
       final kind => throw FormatException('Unknown kind of gauge: $kind'),
     };
   }
@@ -139,7 +143,11 @@ class UsgsGauge extends GaugeSource {
 
 /// From the State of Colorado.
 class StateGauge extends GaugeSource {
-  const StateGauge(super.station);
+  const StateGauge(super.station, {this.fromUsgs});
+
+  /// The U.S. Geological Survey's gauge whose readings the state passes on, or
+  /// null when the gauge is not theirs.
+  final String? fromUsgs;
 }
 
 /// Rows south and columns east of a grid's northwest corner.
