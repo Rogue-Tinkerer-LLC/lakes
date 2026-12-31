@@ -82,20 +82,25 @@ Stream<LocationUpdate> locationUpdates({String fakeFix = _fakeFix}) async* {
       yield NoFix(_failureReason(e));
     }
     await Future<void>.delayed(_retry);
-    await _inView();
+    await inView();
   }
 }
 
-/// Ends at once with the app on screen, or else as soon as it is back.
-Future<void> _inView() async {
+/// True at once with the app on screen, or else as soon as it is back. False if
+/// [closed] ends before that.
+Future<bool> inView({Future<void>? closed}) async {
   final state = WidgetsBinding.instance.lifecycleState;
   if (state != AppLifecycleState.hidden && state != AppLifecycleState.paused) {
-    return;
+    return true;
   }
-  final shown = Completer<void>();
-  final lifecycle = AppLifecycleListener(onShow: shown.complete);
-  await shown.future;
+  final shown = Completer<bool>();
+  final lifecycle = AppLifecycleListener(onShow: () => shown.complete(true));
+  final back = await Future.any([
+    shown.future,
+    if (closed != null) closed.then((_) => false),
+  ]);
   lifecycle.dispose();
+  return back;
 }
 
 /// The codes are the ones `MainActivity` sends. An error that names no cause

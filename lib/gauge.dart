@@ -66,13 +66,15 @@ Uri stateUrl(StateGauge gauge, DateTime now) {
 /// Looks up the water level from each of the lake's sources in turn, until one
 /// gives something usable or shows that the phone's clock is slow. Null when
 /// all fail in any way at all, since there is always another way to get a
-/// level.
+/// level. Each source is asked once [inView] says true, and none after a false.
 Future<SavedLevel?> fetchGaugeLevel(
   Lake lake, {
   http.Client Function() newClient = http.Client.new,
   DateTime Function() now = DateTime.now,
+  Future<bool> Function() inView = _always,
 }) async {
   for (final gauge in lake.gaugeSources) {
+    if (!await inView()) return null;
     final (source, url, parse) = switch (gauge) {
       UsgsGauge() => (LevelSource.usgs, usgsUrl(gauge, now()), parseUsgs),
       StateGauge() => (LevelSource.state, stateUrl(gauge, now()), parseState),
@@ -99,6 +101,8 @@ Future<SavedLevel?> fetchGaugeLevel(
   }
   return null;
 }
+
+Future<bool> _always() async => true;
 
 Future<String?> _get(Uri url, http.Client Function() newClient) async {
   http.Client? client;

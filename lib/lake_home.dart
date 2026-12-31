@@ -43,7 +43,11 @@ class LakeHome extends StatefulWidget {
 
   /// Listened to again for each lake.
   final Stream<double> compass;
-  final Future<SavedLevel?> Function(Lake lake) fetchGaugeLevel;
+  final Future<SavedLevel?> Function(
+    Lake lake, {
+    required Future<bool> Function() inView,
+  })
+  fetchGaugeLevel;
 
   /// For the menu, and disposed of with this widget.
   final KeepScreenOn keepScreenOn;
@@ -72,6 +76,9 @@ class _LakeHomeState extends State<LakeHome> {
   /// since the limit on asking outlasts a lake's screen.
   final _gaugeAsks = <String, GaugeAsk>{};
 
+  /// Ends when the open lake makes way for another, or for good.
+  var _closed = Completer<void>();
+
   /// Shared, since each lake's screen listens anew.
   late final Stream<LocationUpdate> _location;
   late final StreamSubscription<LocationUpdate> _arrivals;
@@ -93,6 +100,7 @@ class _LakeHomeState extends State<LakeHome> {
   @override
   void dispose() {
     _arrivals.cancel();
+    _closed.complete();
     widget.keepScreenOn.dispose();
     _releasePainter();
     super.dispose();
@@ -116,6 +124,8 @@ class _LakeHomeState extends State<LakeHome> {
   void _switchTo(String id) {
     if (id == _id) return;
     _releasePainter();
+    _closed.complete();
+    _closed = Completer();
     setState(() => _opened = null);
     unawaited(_open(id));
   }
@@ -196,7 +206,16 @@ class _LakeHomeState extends State<LakeHome> {
       savedGaugeLevel: opened.savedGaugeLevel,
       gaugeAsk: _gaugeAsks[lake.id],
       fetchGaugeLevel: () {
-        final answer = widget.fetchGaugeLevel(lake);
+        final closed = _closed.future;
+        final answer = widget.fetchGaugeLevel(
+          lake,
+          inView: () async {
+            final shown = await inView(closed: closed);
+            // Cut short, so it does not count toward the limit.
+            if (!shown) _gaugeAsks.remove(lake.id);
+            return shown;
+          },
+        );
         _gaugeAsks[lake.id] = (at: widget.now(), answer: answer);
         return answer;
       },

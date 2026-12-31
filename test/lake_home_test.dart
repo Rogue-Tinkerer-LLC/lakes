@@ -3,8 +3,11 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:lakes/about_page.dart';
 import 'package:lakes/depth_screen.dart';
+import 'package:lakes/gauge.dart';
 import 'package:lakes/lake.dart';
 import 'package:lakes/lake_home.dart';
 import 'package:lakes/level.dart';
@@ -108,6 +111,11 @@ void main() {
     WidgetTester tester, {
     String first = 'fern',
     Stream<LocationUpdate>? updates,
+    Future<SavedLevel?> Function(
+      Lake lake, {
+      required Future<bool> Function() inView,
+    })?
+    fetch,
   }) async {
     tester.view.physicalSize = const Size(360, 740);
     tester.view.devicePixelRatio = 1;
@@ -126,10 +134,12 @@ void main() {
           openLake: open,
           location: updates ?? location.stream,
           compass: compass.stream,
-          fetchGaugeLevel: (lake) {
-            lookups.add((lake.id, Completer()));
-            return lookups.last.$2.future;
-          },
+          fetchGaugeLevel:
+              fetch ??
+              (lake, {required inView}) {
+                lookups.add((lake.id, Completer()));
+                return lookups.last.$2.future;
+              },
           now: () => now,
         ),
       ),
@@ -167,6 +177,24 @@ void main() {
     );
     await settle(tester);
   }
+
+  void go(WidgetTester tester, List<AppLifecycleState> states) {
+    for (final state in states) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+  }
+
+  void leave(WidgetTester tester) => go(tester, [
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+    AppLifecycleState.paused,
+  ]);
+
+  void comeBack(WidgetTester tester) => go(tester, [
+    AppLifecycleState.hidden,
+    AppLifecycleState.inactive,
+    AppLifecycleState.resumed,
+  ]);
 
   void expectOpen(WidgetTester tester, String name) {
     expect(
@@ -790,27 +818,94 @@ void main() {
     });
   });
 
+  group('while the app is hidden, a gauge lookup', () {
+    late List<(String, Completer<http.Response>)> requests;
+    setUp(() => requests = []);
+
+    Future<SavedLevel?> fetch(
+      Lake lake, {
+      required Future<bool> Function() inView,
+    }) => fetchGaugeLevel(
+      lake,
+      inView: inView,
+      now: () => now,
+      newClient: () => MockClient((request) {
+        requests.add((request.url.host, Completer()));
+        return requests.last.$2.future;
+      }),
+    );
+
+    List<String> hosts() => [for (final (host, _) in requests) host];
+    const usgs = 'api.waterdata.usgs.gov';
+    const state = 'dwr.state.co.us';
+
+    /// Leaves the app in the middle of a lookup, whose first source then fails.
+    Future<void> leaveAndFail(WidgetTester tester) async {
+      await show(tester, fetch: fetch);
+      leave(tester);
+      requests.single.$2.complete(http.Response('', 500));
+      await tester.pump(const Duration(minutes: 1));
+    }
+
+    testWidgets('asks the backup only once back in view', (tester) async {
+      await leaveAndFail(tester);
+      expect(hosts(), [usgs]);
+
+      comeBack(tester);
+      await settle(tester);
+      expect(hosts(), [usgs, state]);
+
+      final readings = [
+        for (var i = 0; i < 288; i++)
+          {
+            'measDateTime': noon
+                .subtract(Duration(minutes: 15 * i))
+                .toIso8601String(),
+            'measValue': 4861.7,
+            'measUnit': 'ft',
+          },
+      ];
+      requests.last.$2.complete(
+        http.Response(jsonEncode({'ResultList': readings}), 200),
+      );
+      await settle(tester);
+      expect((await loadGaugeLevel('fern'))?.feet, 4861.7);
+    });
+
+    testWidgets('ends with its map, which asks again when next open', (
+      tester,
+    ) async {
+      await leaveAndFail(tester);
+      await phoneOn(tester, 1);
+      comeBack(tester);
+      await settle(tester);
+      expectOpen(tester, 'Moss Lake');
+      // Nothing more for Fern Lake, and the first for Moss Lake.
+      expect(hosts(), [usgs, usgs]);
+
+      await pick(tester, 'Fern Lake');
+      expect(hosts(), [usgs, usgs, usgs]);
+      // Lets the requests time out.
+      await tester.pump(gaugeTimeout);
+      await tester.pump(gaugeTimeout);
+    });
+
+    testWidgets('ends with the app', (tester) async {
+      await leaveAndFail(tester);
+      await tester.pumpWidget(const SizedBox());
+      // A hidden app draws no frame of its own.
+      tester.binding.scheduleForcedFrame();
+      await tester.pump();
+      expect(find.byType(LakeHome), findsNothing);
+      comeBack(tester);
+      await settle(tester);
+      expect(hosts(), [usgs]);
+    });
+  });
+
   group('while there is no location to read', () {
     late _FakeGeolocator phone;
     setUp(() => GeolocatorPlatform.instance = phone = _FakeGeolocator());
-
-    void go(WidgetTester tester, List<AppLifecycleState> states) {
-      for (final state in states) {
-        tester.binding.handleAppLifecycleStateChanged(state);
-      }
-    }
-
-    void leave(WidgetTester tester) => go(tester, [
-      AppLifecycleState.inactive,
-      AppLifecycleState.hidden,
-      AppLifecycleState.paused,
-    ]);
-
-    void comeBack(WidgetTester tester) => go(tester, [
-      AppLifecycleState.hidden,
-      AppLifecycleState.inactive,
-      AppLifecycleState.resumed,
-    ]);
 
     /// Lets the last wait run out.
     Future<void> close(WidgetTester tester) async {
