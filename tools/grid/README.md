@@ -37,7 +37,7 @@ The tests in `test_lakegrid.py` need only the repository. The tests in `test_sur
 
 ## What the tool does
 
-1. It reads the survey surface as it is, in the survey's own cells. Nothing is resampled, moved, or averaged.
+1. It reads the survey surface as it is, in the survey's own cells. Nothing is resampled, moved, or averaged. Where a lake sets `survey_cell_ft` smaller than its `cell_ft`, the survey's cells that fill one of the lake's are merged into it, with the highest floor in it, rounded up to 0.1 ft. So no cell is deeper than any part of the survey it covers.
 2. It drops every cell with a floor above the lake's `highest_floor_ft` and trims the grid to what is left.
 3. It stores each floor elevation as a 16-bit integer, rounded to 0.1 ft.
 4. It fits the formula that turns a WGS84 position into the survey's own coordinates.
@@ -116,6 +116,7 @@ Its tables are `row_runs` = 0, 2, 3, `run_col` = 1, 4, 0, `run_values` = 0, 2, 3
 | `grid.rows`, `grid.cols` | Size of the grid |
 | `grid.west_ft`, `grid.north_ft` | Easting of the west edge and northing of the north edge of the grid, in the survey's own coordinates |
 | `grid.cell_ft` | Width and height of a cell |
+| `grid.survey_cell_ft` | Width and height of the survey's own cells, where they were merged. Left out where they were not |
 | `grid.base_ft`, `grid.step_ft` | How to turn a stored value into feet |
 | `grid.highest_floor_ft` | Ground above this elevation is left out |
 | `grid.from_wgs84` | Converts a latitude and longitude to the survey's own coordinates, see below |

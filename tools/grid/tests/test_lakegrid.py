@@ -182,6 +182,53 @@ def test_asset_takes_its_cells_and_base_from_the_settings():
     assert header["level_ft"] == {"min": 7200.0, "max": 7520.0}
 
 
+def test_merged_cells_take_the_highest_floor():
+    none = np.nan
+    floor_ft = np.array(
+        [
+            [1.0, 2.0, 7.0, none, 5.0],
+            [4.0, 3.0, none, none, 6.0],
+            [8.0, 8.5, none, none, 9.0],
+        ],
+        dtype="<f4",
+    )
+
+    merged = build.merge_cells(floor_ft, 2)
+
+    # The last row and column have only part of a block.
+    assert merged == pytest.approx(
+        np.array([[4.0, 7.0, 6.0], [8.5, none, 9.0]]), nan_ok=True
+    )
+
+
+def test_merged_cells_are_rounded_up_to_the_step():
+    floor_ft = np.array([[5731.51, 5731.0], [5731.0, 5731.0]])
+    exact = np.full((2, 2), 6085.3)
+
+    assert build.merge_cells(floor_ft, 2).item() == 5731.6
+    assert build.merge_cells(exact, 2).item() == 6085.3
+
+
+def test_asset_tells_of_merged_cells_only():
+    floor_ft = np.array([[4800.0]])
+    merged = PUEBLO | {"cell_ft": 10.0, "survey_cell_ft": 5.0}
+
+    header, _ = build.make_asset(merged, floor_ft, 0.0, 0.0)
+    assert header["grid"]["survey_cell_ft"] == 5.0
+
+    header, _ = build.make_asset(PUEBLO, floor_ft, 0.0, 0.0)
+    assert "survey_cell_ft" not in header["grid"]
+
+    with pytest.raises(SystemExit):
+        build.merged_cells(PUEBLO | {"cell_ft": 10.0, "survey_cell_ft": 4.0})
+
+
+def test_one_cell_to_a_cell_changes_nothing():
+    floor_ft = np.array([[5731.51]])
+
+    assert build.merge_cells(floor_ft, 1) is floor_ft
+
+
 def test_bundled_header_matches_the_settings(lake, bundled):
     header, _ = bundled
     # Built from one cell, so only the grid and the lowest level differ.
@@ -192,6 +239,7 @@ def test_bundled_header_matches_the_settings(lake, bundled):
     for key in written.keys() - {"grid", "level_ft"}:
         assert header[key] == written[key], key
     assert header["level_ft"]["max"] == written["level_ft"]["max"]
+    assert header["grid"].get("survey_cell_ft") == written["grid"].get("survey_cell_ft")
     for key in ("file", "cell_ft", "base_ft", "step_ft", "highest_floor_ft"):
         assert header["grid"][key] == written["grid"][key], key
 

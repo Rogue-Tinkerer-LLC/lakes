@@ -80,11 +80,14 @@ def pipeline(lake, name):
 
 
 def read_survey(lake):
-    """The survey surface in feet, NaN for no data, and its west and north edges."""
+    """The survey surface in feet, NaN for no data, and its west and north edges.
+
+    The cells are the survey's own, before any are merged.
+    """
     surface = surface_path(lake)
     info = json.loads(subprocess.check_output(["gdalinfo", "-json", str(surface)]))
     west_ft, width_ft, _, north_ft, _, height_ft = info["geoTransform"]
-    if not width_ft == -height_ft == lake["cell_ft"]:
+    if not width_ft == -height_ft == lake.get("survey_cell_ft", lake["cell_ft"]):
         raise SystemExit(f"{surface} has cells of {width_ft} by {-height_ft} ft")
     cols, rows = info["size"]
     output = RAW / "work/survey.bin"
@@ -95,6 +98,33 @@ def read_survey(lake):
     floor_ft = np.fromfile(output, dtype="<f4").reshape(rows, cols)
     floor_ft[floor_ft == np.finfo("f4").min] = np.nan
     return floor_ft, west_ft, north_ft
+
+
+def merged_cells(lake):
+    """How many of the survey's cells go into one of the lake's, in each direction."""
+    count, rest = divmod(lake["cell_ft"], lake.get("survey_cell_ft", lake["cell_ft"]))
+    if rest:
+        raise SystemExit("cell_ft must be a multiple of survey_cell_ft")
+    return int(count)
+
+
+def merge_cells(floor_ft, count):
+    """Merge each count by count block of cells into one, from the northwest corner.
+
+    Each takes the highest floor in its block, rounded up to the step of the format, so
+    that none is deeper than any part of the survey it covers.
+    """
+    if count == 1:
+        return floor_ft
+    rows, cols = floor_ft.shape
+    whole = np.pad(
+        floor_ft, ((0, -rows % count), (0, -cols % count)), constant_values=np.nan
+    )
+    blocks = whole.reshape(-1, count, whole.shape[1] // count, count)
+    # Leaves out cells with no data, unless the whole block has none.
+    highest = np.fmax.reduce(np.fmax.reduce(blocks, axis=3), axis=1).astype("f8")
+    steps_per_ft = round(1 / STEP_FT)
+    return np.ceil(highest * steps_per_ft) / steps_per_ft
 
 
 def points_over(lake, grid, count):
@@ -163,6 +193,11 @@ def make_asset(lake, floor_ft, west_ft, north_ft):
             "west_ft": round(west_ft + int(cols[0]) * cell_ft, 6),
             "north_ft": round(north_ft - int(rows[0]) * cell_ft, 6),
             "cell_ft": cell_ft,
+            **(
+                {"survey_cell_ft": lake["survey_cell_ft"]}
+                if merged_cells(lake) > 1
+                else {}
+            ),
             "base_ft": base_ft,
             "step_ft": STEP_FT,
             "highest_floor_ft": lake["highest_floor_ft"],
@@ -269,7 +304,9 @@ def main():
     lake = load_settings(parser.parse_args().lake)
     fetch(lake)
     pyproj.datadir.append_data_dir(str(PROJ_GRIDS))
-    header, values = make_asset(lake, *read_survey(lake))
+    floor_ft, west_ft, north_ft = read_survey(lake)
+    floor_ft = merge_cells(floor_ft, merged_cells(lake))
+    header, values = make_asset(lake, floor_ft, west_ft, north_ft)
     header["grid"]["from_wgs84"] = fit_from_wgs84(lake, header["grid"])
     assets = ASSETS / lake["id"]
     assets.mkdir(parents=True, exist_ok=True)

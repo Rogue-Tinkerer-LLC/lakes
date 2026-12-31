@@ -147,7 +147,48 @@ def test_accurate_datum_shift_is_not_the_fallback(bundled):
     assert from_fallback == pytest.approx(1.0, abs=0.2)
 
 
+def test_merged_cells_are_never_deeper_than_the_survey(lake, any_bundled):
+    count = build.merged_cells(lake)
+    if count == 1:
+        pytest.skip("cells are the survey's own")
+    source_ft, west_ft, north_ft = build.read_survey(lake)
+    header, values = any_bundled
+    grid = header["grid"]
+    top = round((north_ft - grid["north_ft"]) / grid["cell_ft"] * count)
+    left = round((grid["west_ft"] - west_ft) / grid["cell_ft"] * count)
+    assert top % count == left % count == 0
+
+    has_data = values != lakegrid.NODATA
+    stored_ft = np.where(has_data, grid["base_ft"] + values * grid["step_ft"], np.nan)
+    covered = np.zeros(values.shape, dtype=bool)
+    least_ft = np.full(values.shape, np.inf)
+    cut = np.zeros(values.shape, dtype=bool)
+    for down in range(count):
+        for right in range(count):
+            part = np.full(values.shape, np.nan, dtype="f4")
+            found = source_ft[top + down :: count, left + right :: count]
+            found = found[: values.shape[0], : values.shape[1]]
+            part[: found.shape[0], : found.shape[1]] = found
+            covered |= ~np.isnan(part)
+            cut |= part > lake["highest_floor_ft"]
+            # How far the map is above this part of the survey. Below zero is deeper.
+            least_ft = np.fmin(least_ft, stored_ft - part)
+    above_ft = least_ft[has_data]
+    print(
+        f"\n{has_data.sum()} merged cells are {above_ft.min():.4f} to "
+        f"{above_ft.max():.4f} ft above the highest survey cell in them"
+    )
+
+    # The sum of a base and steps has a residue of its own.
+    assert above_ft.min() > -1e-6
+    assert above_ft.max() < grid["step_ft"] + 1e-6
+    # All of the survey is there, but for blocks that reach ground above the cut.
+    assert np.array_equal(has_data, covered & ~cut)
+
+
 def test_source_cells_are_read_back_unchanged(lake, any_bundled):
+    if build.merged_cells(lake) > 1:
+        pytest.skip("cells are merged")
     surface = str(build.surface_path(lake))
     info = json.loads(subprocess.check_output(["gdalinfo", "-json", surface]))
     west, dx, _, north, _, dy = info["geoTransform"]
