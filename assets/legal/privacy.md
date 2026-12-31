@@ -1,10 +1,10 @@
 # Lake Pueblo Depth Map: Privacy Policy
 
-2027-01-01
+2027-01-02
 
 ## The short version
 
-The app collects nothing. There are no accounts, no ads, no analytics, and no tracking. We have no server, so nothing you do in the app reaches us. The app uses the internet only to look up water levels. The server it asks can see your phone's IP address, the number that identifies your internet connection.
+The app collects nothing. There are no accounts, no ads, no analytics, and no tracking. The app gets water levels from our own small server. That server keeps no record of who asked. The app uses the internet only to look up water levels. The server runs on Cloudflare, which sees your phone's IP address, the number that identifies your internet connection.
 
 ## Your location
 
@@ -14,18 +14,22 @@ You do not have to allow location. Without it, you can still move the map and ta
 
 ## Looking up the water level
 
-To find the water level, the app asks a government server about the lake on your screen. It asks the U.S. Geological Survey, the Colorado Division of Water Resources, or both. The connection is encrypted. The app asks when a map opens and when you come back to the app. It asks even if you typed your own level. It never asks before you agree to the terms of service.
+To find the water level, the app asks our own server, at lakes.roguetinkerer.com. Our server gets the gauge readings from the U.S. Geological Survey and the Colorado Division of Water Resources. Those agencies see our server, not your phone.
 
-The server can see your IP address, the time, and which lake's gauge you asked for. It also sees the usual details that come with any web request. If your location opened that map, the server can work out that you are at or near that lake.
+One request gets every lake, so it does not say which lake you are looking at or are at. The connection is encrypted. The app asks when you open it. It asks again when a map opens or you come back to the app, once a new reading is due. It asks even if you typed your own level. It never asks before you agree to the terms of service.
 
-The app does not send your position, an account or device ID, or anything you typed. Each agency's own privacy policy says what it does with what it sees. It may keep it.
+The app does not send your position, an account or device ID, or anything you typed.
+
+Our server runs on Cloudflare. Cloudflare handles every request, so it sees your IP address, the time, and the usual details that come with any web request. Our server keeps gauge readings and nothing about who asked, and its request logging is off. Cloudflare still counts requests and records security events, which can include your IP address. We can see those. Cloudflare's own privacy policy says what it does with what it sees.
+
+Versions before 1.2.0 do not use our server. They ask the U.S. Geological Survey and the Colorado Division of Water Resources directly. Each agency they ask sees your phone's IP address and which lake's gauge was asked for. If your location opened that map, the agency can work out that you are at or near that lake. Its own privacy policy says what it does with what it sees. It may keep it.
 
 ## What stays on your phone
 
 The app saves these in its private storage on your phone:
 
-- **The water level you typed** for each lake, and when. The app stops using it after 7 days at most, and deletes it the next time that lake's map is open. A new level you type replaces it.
-- **The last gauge level** for each lake, with where it came from and its time. The app uses it for up to 7 days. It stays until a newer one replaces it.
+- **The water level you typed** for each lake, and when. The app stops using it after 7 days at most, or 24 hours at some lakes, and deletes it the next time that lake's map is open. A new level you type replaces it.
+- **The last gauge level** for each lake, with where it came from and its time. The app uses it for up to 7 days, or 24 hours at some lakes. It stays until a newer one replaces it.
 - **The map you opened last.**
 - **Your settings.**
 - **Your agreement to the terms of service**, as the date of the terms, a fingerprint of their exact text (a SHA-256 hash), and the time you agreed.

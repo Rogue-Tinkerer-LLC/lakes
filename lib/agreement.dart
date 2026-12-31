@@ -9,13 +9,13 @@ import 'strings.dart' as strings;
 
 /// The date at the top of the bundled terms. A new date asks everyone to agree
 /// again, so change it only when the terms change in substance.
-const termsVersion = '2027-01-01';
+const termsVersion = '2027-01-02';
 
 /// The SHA-256 of the bytes of the bundled terms, kept as the record of the
 /// exact text a user agreed to. A new hash asks everyone to agree again, so any
 /// edit to the file does, even under the same date.
 const termsSha256 =
-    'efe5abd6019fd1ae203cada08946d699683b8e4b80674d576c6632c9366d8794';
+    '12c49d32f6122c45fd56479247cfd36a9e85f31fb62ac992f8505b6aeedf8aca';
 
 const _key = 'terms_agreement';
 
