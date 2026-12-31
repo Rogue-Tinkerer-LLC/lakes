@@ -63,7 +63,7 @@ To try a debug build away from the lake, give it a position:
 flutter run --dart-define=FAKE_FIX=38.2700,-104.7800
 ```
 
-The survey grid is already in `assets/lakes/pueblo/`. The tool in `tools/grid` rebuilds it from
+The survey grids are already in `assets/lakes/`. The tool in `tools/grid` rebuilds them from
 Reclamation's data. See [its README](tools/grid/README.md).
 
 ## Support
