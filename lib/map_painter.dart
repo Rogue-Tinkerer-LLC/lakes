@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:isolate';
 
+import 'package:flutter/foundation.dart';
+
 import 'lake.dart';
 import 'map_bands.dart';
 import 'map_floor.dart';
@@ -20,14 +22,24 @@ typedef _Reply = ({int id, TransferableTypedData pixels, DepthBands? bands});
 class MapPainter {
   MapPainter._(FloorGrid floor) {
     _replies.handler = _onReply;
-    unawaited(Isolate.spawn(_serve, (floor, _replies.sendPort)));
+    isolate = Isolate.spawn(_serve, (floor, _replies.sendPort));
   }
 
   /// Started once for each lake, when first asked for.
   factory MapPainter.of(FloorGrid floor) =>
       _painters[floor] ??= MapPainter._(floor);
 
+  /// Ends the one for a lake that is no longer shown, with its copy of the grid.
+  /// A picture still on its way never comes.
+  static void release(FloorGrid floor) {
+    _painters[floor]?._close();
+    _painters[floor] = null;
+  }
+
   static final _painters = Expando<MapPainter>();
+
+  @visibleForTesting
+  late final Future<Isolate> isolate;
 
   final _replies = RawReceivePort();
   final _requests = Completer<SendPort>();
@@ -49,6 +61,11 @@ class MapPainter {
       keepBands: keepBands,
     ));
     return done.future;
+  }
+
+  void _close() {
+    _replies.close();
+    unawaited(isolate.then((isolate) => isolate.kill()));
   }
 
   void _onReply(Object? message) {
