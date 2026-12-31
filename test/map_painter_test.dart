@@ -110,6 +110,37 @@ void main() {
 
     await show(4860);
     expect(shownLevelFt(), 4860);
-    expect(errors, [isA<RemoteError>()]);
+    expect(errors, isEmpty);
+  });
+
+  testWidgets('a frame that fails leaves no uncaught error', (tester) async {
+    final lake = lakeOf([
+      [1400],
+    ]);
+    addTearDown(() => MapPainter.release(lake.floor));
+    final heading = ValueNotifier<double?>(null);
+    addTearDown(heading.dispose);
+    final errors = <Object>[];
+
+    await runZonedGuarded(() async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DepthMap(
+            lake: lake,
+            fix: null,
+            levelFt: badLevelFt,
+            heading: heading,
+          ),
+        ),
+      );
+      for (var i = 0; i < 10; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+    }, (error, _) => errors.add(error));
+
+    expect(errors, isEmpty);
   });
 }

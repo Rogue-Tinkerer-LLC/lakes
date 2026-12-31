@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:isolate';
 import 'dart:math';
 import 'dart:ui' as ui;
 
@@ -452,6 +453,8 @@ class _DepthMapState extends State<DepthMap>
           _legend = _legendOf(_bands, stippled: stippled);
         }
       });
+    } on RemoteError catch (e) {
+      debugPrint('Could not paint the map: $e');
     } finally {
       _painting = false;
     }
