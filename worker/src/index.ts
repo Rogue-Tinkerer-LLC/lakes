@@ -8,8 +8,8 @@ export default {
 			return new Response(null, { status: 405, headers: { Allow: 'GET' } });
 		}
 		const answer = levels(env, lakes);
-		// Finishes the attempt even when the caller hangs up, since the next is a while away.
-		ctx.waitUntil(answer);
+		// Finishes the attempts even when the caller is gone, since the next are a while away.
+		ctx.waitUntil(answer.then(({ attempts }) => attempts));
 		const { body, maxAge } = await answer;
 		const keep = maxAge === null ? 'no-store' : `public, max-age=${maxAge}`;
 		return Response.json(body, { headers: { 'Cache-Control': keep } });

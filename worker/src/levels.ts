@@ -14,8 +14,11 @@ const hour = 3600;
 /** How long to wait before asking again about an attempt that is still under way. */
 const minute = 60;
 
-/** For all of a lake's sources together, since the app gives up after 10 seconds. */
+/** For all of a lake's sources together. */
 const upstreamBudgetMs = 7000;
+
+/** For all that a caller waits for, the database too, since the app gives up after 10 seconds. */
+const answerBudgetMs = 8000;
 
 type Trouble =
 	/** No source gave any reading. */
@@ -54,24 +57,38 @@ interface Row extends Origin {
 }
 
 /**
- * Tries each lake that is due, then gives the level of every lake. It never rejects: trouble is
- * told per lake. `maxAge` is null when the answer is not to be kept.
+ * Tries each lake that is due, then gives the level of every lake, or what is known of it when the
+ * attempts take too long. Those go on, and `attempts` ends with them. Neither ever rejects: trouble
+ * is told per lake. `maxAge` is null when the answer is not to be kept.
  */
 export async function levels(env: Env, lakes: Lake[]) {
 	const start = unixNow();
-	const due = await claim(env.DB, lakes, start).catch(() => []);
 	const failed = new Set<string>();
-	await Promise.all(
-		due.map(({ lake, row }) =>
-			refresh(env, lake, row).catch(async () => {
-				failed.add(lake.id);
-				// So that later callers are told too, if the database still takes this much.
-				await settle(env.DB, lake, 'INTERNAL_ERROR', unixNow(), row.next_at).catch(() => {});
-			}),
-		),
-	);
+	let rows: Row[] = [];
+	const read = async () => {
+		rows = await readRows(env.DB).catch(() => rows);
+	};
+	const attempts = (async () => {
+		// Read at once too, to have the last levels if time runs out.
+		const [due] = await Promise.all([claim(env.DB, lakes, start).catch(() => []), read()]);
+		// The read can have come before the claim.
+		rows = [...due.map(({ row }) => row), ...rows];
+		await Promise.all(
+			due.map(({ lake, row }) =>
+				refresh(env, lake, row).catch(async () => {
+					failed.add(lake.id);
+					// So that later callers are told too, if the database still takes this much.
+					await settle(env.DB, lake, 'INTERNAL_ERROR', unixNow(), row.next_at).catch(() => {});
+				}),
+			),
+		);
+		await read();
+	})();
+	const late = Promise.withResolvers<void>();
+	const timer = setTimeout(late.resolve, answerBudgetMs);
+	await Promise.race([attempts, late.promise]);
+	clearTimeout(timer);
 
-	const rows = await readRows(env.DB).catch(() => []);
 	const now = unixNow();
 	const answers = lakes.map((lake) => {
 		const row = rows.find((row) => row.lake === lake.id);
@@ -81,6 +98,7 @@ export async function levels(env: Env, lakes: Lake[]) {
 	});
 	const keepUntil = Math.min(...answers.map(({ keepUntil }) => keepUntil));
 	return {
+		attempts,
 		body: {
 			now: iso(now),
 			lakes: Object.fromEntries(answers.map(({ id, level }) => [id, level])),

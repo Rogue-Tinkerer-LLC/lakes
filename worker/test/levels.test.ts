@@ -871,7 +871,7 @@ describe('the endpoint', () => {
 			{ ...env, DB: { prepare } as unknown as D1Database },
 			ctx,
 		);
-		await expect(waitUntil.mock.calls[0][0]).resolves.toBeDefined();
+		await waitUntil.mock.calls[0][0];
 
 		expect(response.status).toBe(200);
 		expect(response.headers.get('Cache-Control')).toBe('no-store');
@@ -879,6 +879,68 @@ describe('the endpoint', () => {
 		expect(await response.json()).toEqual({
 			now: '2027-06-01T12:00:00Z',
 			lakes: { pueblo: trouble, 'shadow-mountain': trouble },
+		});
+	});
+
+	describe('when something takes too long', () => {
+		const soon = { refresh_after: iso(attempt(1) + minute) };
+		const broken = {
+			error: 'INTERNAL_ERROR',
+			try_again_after: iso(attempt(1) + 8 + minute),
+		};
+
+		test.each<[string, RegExp, object, string]>([
+			['the claim', /INSERT INTO lakes/, { ...trusted, ...broken }, 'no-store'],
+			['a gauge', /^https/, { ...trusted, ...soon }, 'public, max-age=60'],
+			['the log write', /INSERT INTO readings/, { ...trusted, ...soon }, 'public, max-age=60'],
+			['the end of the attempt', /UPDATE lakes/, { ...trusted, ...soon }, 'public, max-age=60'],
+			['every read', /SELECT \* FROM lakes/, broken, 'no-store'],
+		])('answers after 8 seconds of %s, and lets it finish', async (_, slow, answer, keep) => {
+			clock(noon);
+			await request();
+
+			const realTimeout = setTimeout;
+			vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+			clock(attempt(1));
+			let reached = false;
+			let release!: () => void;
+			const released = new Promise<void>((resolve) => (release = resolve));
+			const pass = async (text: string) => {
+				if (!slow.test(text)) return;
+				reached = true;
+				await released;
+			};
+			const wrap = (sql: string, statement: D1PreparedStatement): D1PreparedStatement =>
+				({
+					bind: (...values: unknown[]) => wrap(sql, statement.bind(...values)),
+					all: () => pass(sql).then(() => statement.all()),
+					run: () => pass(sql).then(() => statement.run()),
+				}) as D1PreparedStatement;
+			const DB = { prepare: (sql: string) => wrap(sql, env.DB.prepare(sql)) } as D1Database;
+			const { fetch } = globalThis;
+			vi.stubGlobal('fetch', (url: string) => pass(url).then(() => fetch(url)));
+
+			const ctx = createExecutionContext();
+			const waitUntil = vi.spyOn(ctx, 'waitUntil');
+			const answered = vi.fn();
+			const coming = worker.fetch(incoming('/v1/levels'), { ...env, DB }, ctx);
+			void coming.then(answered);
+			const pause = () => new Promise((resolve) => realTimeout(resolve, 20));
+			while (!reached) await pause();
+			vi.advanceTimersByTime(7999);
+			await pause();
+			expect(answered).not.toHaveBeenCalled();
+			vi.advanceTimersByTime(1);
+			const response = await coming;
+
+			expect(response.headers.get('Cache-Control')).toBe(keep);
+			const { lakes: answers } = await response.json<{ lakes: Record<string, object> }>();
+			expect(answers.pueblo).toEqual(answer);
+
+			release();
+			await waitUntil.mock.calls[0][0];
+			const row = "SELECT read_at FROM lakes WHERE lake = 'pueblo' AND settled_at IS NOT NULL";
+			expect(await env.DB.prepare(row).first('read_at')).toBe(noon + quarter);
 		});
 	});
 
