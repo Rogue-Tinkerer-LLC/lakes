@@ -15,9 +15,9 @@ how accurate any depth is, or that any water is safe.
   <a href="https://play.google.com/store/apps/details?id=com.roguetinkerer.lakes"><img alt="Get it on Google Play" src="docs/badges/google-play.png" width="181"></a>
 </p>
 
-Not affiliated with Lake Pueblo State Park, Colorado Parks and Wildlife, the State of Colorado, the
-Bureau of Reclamation, the U.S. Geological Survey, the National Park Service, or the U.S. Forest
-Service.
+Not affiliated with Lake Pueblo State Park, Colorado Parks and Wildlife, the State of Colorado, New
+Mexico State Parks, the State of New Mexico, the Bureau of Reclamation, the U.S. Geological Survey,
+the U.S. Army Corps of Engineers, the National Park Service, or the U.S. Forest Service.
 
 ## What it shows
 

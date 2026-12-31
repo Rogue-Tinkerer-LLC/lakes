@@ -57,9 +57,10 @@ void main() {
     expect(
       find.text(
         'Not affiliated with Lake Pueblo State Park, Colorado Parks and '
-        'Wildlife, the State of Colorado, the Bureau of Reclamation, the '
-        'U.S. Geological Survey, the National Park Service, or the U.S. '
-        'Forest Service.',
+        'Wildlife, the State of Colorado, New Mexico State Parks, the State '
+        'of New Mexico, the Bureau of Reclamation, the U.S. Geological '
+        'Survey, the U.S. Army Corps of Engineers, the National Park '
+        'Service, or the U.S. Forest Service.',
       ),
       findsOneWidget,
     );
