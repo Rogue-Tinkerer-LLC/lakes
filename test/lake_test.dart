@@ -276,15 +276,24 @@ void main() {
         },
     ];
 
-    for (final (id, name, asked, minReadings, maxJumpFt) in [
+    for (final (id, name, asked, minReadings, maxJumpFt, hours) in [
       (
         'pueblo',
         'Pueblo Reservoir',
         ['usgs USGS-07099350 62614', 'state PUERESCO'],
         192,
         3.0,
+        168,
       ),
-      ('shadow-mountain', 'Shadow Mountain Lake', ['state SHARESCO'], 192, 2.5),
+      (
+        'shadow-mountain',
+        'Shadow Mountain Lake',
+        ['state SHARESCO'],
+        192,
+        2.5,
+        168,
+      ),
+      ('blue-mesa', 'Blue Mesa Reservoir', ['state BLMRESCO'], 48, 4.0, 24),
     ]) {
       test('$asked for $id', () {
         final lake = bundledLake(id);
@@ -294,12 +303,12 @@ void main() {
         expect(sources(lake), asked);
         expect(lake.minReadings, minReadings);
         expect(lake.maxJumpFt, maxJumpFt);
-        expect(lake.maxLevelAge, const Duration(days: 7));
+        expect(lake.maxLevelAge, Duration(hours: hours));
       });
     }
   });
 
-  for (final id in ['pueblo', 'shadow-mountain']) {
+  for (final id in ['blue-mesa', 'pueblo', 'shadow-mountain']) {
     group('the bundled $id', () {
       late Lake lake;
 
