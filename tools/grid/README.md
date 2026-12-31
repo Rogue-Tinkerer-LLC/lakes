@@ -21,6 +21,7 @@ The first run downloads the survey into `data/raw/`, which git ignores. Pueblo t
 | Lake | Survey download | Bytes | SHA-256 |
 | --- | --- | --- | --- |
 | `pueblo` | <https://data.usbr.gov/rise/content-rise-public/rise/catalog-item/binary/Pueblo%20Reservoir%202023%20-%20Topobathymetric%20Data_0.zip> | 132,520,661 | `72343da95f8a63f99de1d1b3acf5a4c75726e798f76eae144fdcefad8ea3c9a2` |
+| `shadow-mountain` | <https://data.usbr.gov/rise/content-rise-public/rise/catalog-item/binary/Shadow%20Mountain%20Lake%202019%20-%20Topobathymetric%20Data.zip> | 4,976,349 | `a7a4daf8c52dd6c88fde79ae3e590c6583a56123cfe2cab260124a760170c7a8` |
 
 The tool writes `lake.json`, `floor.gz`, and the lake's `vectors.json`. A second run on the same machine writes identical bytes. Another zlib version may compress `floor.gz` differently, but the unpacked contents should match.
 
@@ -45,6 +46,11 @@ The tests in `test_lakegrid.py` need only the repository. The tests in `test_sur
 | Lake | Cells | Cut above | Coordinates | Vertical datum |
 | --- | --- | --- | --- | --- |
 | `pueblo` | 5 ft | 4900 ft | NAD27 Colorado South State Plane (EPSG:26755) | NGVD29 |
+| `shadow-mountain` | 5 ft | 8370 ft | NAD83(2011) Colorado North State Plane (EPSG:6430) | RPVD, 6.22 ft lower than NAVD88 |
+
+RPVD is the Reclamation Project Vertical Datum, which the gauge at each dam reads in.
+
+Shadow Mountain's survey says only NAD83. The tool takes it as NAD83(2011), since the survey's base station came from the National Geodetic Survey's online positioning service in 2019. The oldest NAD83 is 0.26 m from it at the lake, so that is the most this could be wrong by.
 
 Pueblo's coordinates are NAD27 Colorado South State Plane in US survey feet (EPSG:26755). NAD27 positions are about 48 m from WGS84 ones here. Its conversions need the correction grids that the tool downloads from `cdn.proj.org`. If a grid is missing, the conversion stops with an error.
 
@@ -63,7 +69,9 @@ For Pueblo:
 
 The points that miss are within about 0.15 ft of a cell edge, and read the cell next door.
 
-The exact conversion jumps by about 0.24 ft at longitude -104.875 and by about 0.08 ft at latitude 38.325, because of how the correction grids are read there. A smooth formula has to split each jump, and a higher degree does not lower the largest misfit.
+Shadow Mountain's largest misfit is 0.0002 ft, since its conversion needs no correction grids.
+
+Pueblo's exact conversion jumps by about 0.24 ft at longitude -104.875 and by about 0.08 ft at latitude 38.325, because of how the correction grids are read there. A smooth formula has to split each jump, and a higher degree does not lower the largest misfit.
 
 ## File format
 

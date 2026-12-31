@@ -70,6 +70,7 @@ flutter:
 
   assets:
     - assets/lakes/pueblo/
+    - assets/lakes/shadow-mountain/
     - assets/legal/
     - LICENSE
     - assets/fonts/Inter-LICENSE.txt

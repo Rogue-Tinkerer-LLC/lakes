@@ -1,0 +1,44 @@
+name = "Shadow Mountain Lake"
+# Reclamation Project Vertical Datum, 6.22 ft lower than NAVD88 at this lake. It was
+# set by the gauge at the dam, which is the one the state reports.
+vertical_datum = "RPVD"
+# Relative to data/raw/, like the paths under download.
+surface = "shadow-mountain/unpacked/Shadow Mountain Lake 2019 - Topobathymetric Data/Topobathymetric Surface/Topobathymetric_CO_2019_ShadowMountainLake_SurfaceDEM_RPVD.tif"
+cell_ft = 5.0
+base_ft = 8300.0
+# The survey left out points above this.
+highest_floor_ft = 8370.0
+# Sample points called deep are below this.
+deep_ft = 8345.0
+# Full is 8367.0 ft. The gauge read 8367.01 in 2020, and up to 8368.82 in 1990.
+max_level_ft = 8369.0
+level_max_age_hours = 168
+
+# How far magnetic north is east of true north at 40.23 N, 105.84 W on this date. See
+# Pueblo's settings for the model and how to update it.
+magnetic_declination_deg = 7.95
+magnetic_declination_date = "2026-12-27"
+
+[gauge]
+# Two days of the readings it takes every 15 minutes.
+min_readings = 192
+# The largest real difference from 2014 to 2026 was 0.73 ft. The lake was once drawn
+# down 2.0 ft in a day, in January 2011.
+max_jump_ft = 2.5
+
+[[gauge.sources]]
+kind = "state"
+station = "SHARESCO"
+
+[source]
+publisher = "Bureau of Reclamation"
+title = "Shadow Mountain Lake (Colorado) Sedimentation Survey Geospatial Data 2019"
+url = "https://data.usbr.gov/catalog/8066/item/134218"
+survey_year = 2019
+license = "CC0-1.0"
+
+[download]
+url = "https://data.usbr.gov/rise/content-rise-public/rise/catalog-item/binary/Shadow%20Mountain%20Lake%202019%20-%20Topobathymetric%20Data.zip"
+sha256 = "a7a4daf8c52dd6c88fde79ae3e590c6583a56123cfe2cab260124a760170c7a8"
+file = "shadow-mountain/shadow_2019.zip"
+unpack_to = "shadow-mountain/unpacked"

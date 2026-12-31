@@ -1,0 +1,61 @@
+{
+  "format": 3,
+  "id": "shadow-mountain",
+  "name": "Shadow Mountain Lake",
+  "source": {
+    "publisher": "Bureau of Reclamation",
+    "title": "Shadow Mountain Lake (Colorado) Sedimentation Survey Geospatial Data 2019",
+    "url": "https://data.usbr.gov/catalog/8066/item/134218",
+    "survey_year": 2019,
+    "license": "CC0-1.0"
+  },
+  "horizontal_datum": "WGS84",
+  "vertical_datum": "RPVD",
+  "grid": {
+    "file": "floor.gz",
+    "rows": 3200,
+    "cols": 1749,
+    "west_ft": 2899867.857114,
+    "north_ft": 1334322.055711,
+    "cell_ft": 5.0,
+    "base_ft": 8300.0,
+    "step_ft": 0.1,
+    "from_wgs84": {
+      "lon0": -105.843,
+      "lat0": 40.229,
+      "easting_ft": [
+        2904234.715352,
+        279210.725024,
+        1409.092171,
+        6.089005,
+        -4108.065343,
+        0.118136
+      ],
+      "northing_ft": [
+        1326450.247763,
+        -1080.024568,
+        364282.108208,
+        1574.359097,
+        15.888384,
+        30.349439
+      ]
+    }
+  },
+  "level_ft": {
+    "min": 8333.0,
+    "max": 8369.0
+  },
+  "level_max_age_hours": 168,
+  "gauge": {
+    "min_readings": 192,
+    "max_jump_ft": 2.5,
+    "sources": [
+      {
+        "kind": "state",
+        "station": "SHARESCO"
+      }
+    ]
+  },
+  "magnetic_declination_deg": 7.95,
+  "magnetic_declination_date": "2026-12-27"
+}
