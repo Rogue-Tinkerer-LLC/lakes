@@ -14,6 +14,7 @@ import 'package:lakes/gauge.dart';
 import 'package:lakes/heading.dart';
 import 'package:lakes/help_page.dart';
 import 'package:lakes/info_button.dart';
+import 'package:lakes/lake.dart';
 import 'package:lakes/level.dart';
 import 'package:lakes/licenses.dart';
 import 'package:lakes/location.dart';
@@ -68,6 +69,7 @@ void main() {
     SavedLevel? savedGaugeLevel,
     Future<SavedLevel?> Function()? fetch,
     ThemeData? theme,
+    Lake? onLake,
   }) async {
     tester.view.physicalSize = const Size(360, 740);
     tester.view.devicePixelRatio = 1;
@@ -80,7 +82,7 @@ void main() {
       MaterialApp(
         theme: theme ?? darkTheme,
         home: DepthScreen(
-          lake: lake,
+          lake: onLake ?? lake,
           location: location.stream,
           compass: compass.stream,
           savedLevel: savedLevel,
@@ -1724,6 +1726,35 @@ void main() {
     });
   });
 
+  testWidgets('drops every level at the age the lake gives', (tester) async {
+    await show(
+      tester,
+      onLake: lakeOf([
+        [1400],
+      ], maxLevelAgeHours: 24),
+      savedLevel: SavedLevel(4861.7, LevelSource.typed, noon),
+      savedGaugeLevel: SavedLevel(
+        4860.2,
+        LevelSource.state,
+        noon.add(const Duration(hours: 1)),
+      ),
+    );
+
+    now = noon.add(const Duration(hours: 24));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Entered 1 day ago'), findsOneWidget);
+    expect(stored, isEmpty);
+
+    now = noon.add(const Duration(hours: 24, seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('State gauge, 23 hours ago'), findsOneWidget);
+    expect(stored, [null]);
+
+    now = noon.add(const Duration(hours: 25, seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('gauge, '), findsNothing);
+  });
+
   // With a gauge level 10 ft over the floor, and with none.
   for (final (name, gauge, after) in [
     ('the gauge takes over', 4870.0, readout('10 ft')),
@@ -1737,7 +1768,7 @@ void main() {
         savedLevel: SavedLevel(
           4861,
           LevelSource.typed,
-          noon.subtract(maxLevelAge - const Duration(seconds: 5)),
+          noon.subtract(lake.maxLevelAge - const Duration(seconds: 5)),
         ),
         savedGaugeLevel: gauge == null
             ? null

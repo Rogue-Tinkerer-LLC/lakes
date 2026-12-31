@@ -6,12 +6,19 @@ import 'fixtures.dart';
 Fix fixAt(num row, num col, {double? accuracyM = 1}) =>
     Fix(time: noon, lat: latOf(row), lon: lonOf(col), accuracyM: accuracyM);
 
+const week = Duration(days: 7);
+
 void main() {
   group('levelInUse', () {
     final saved = SavedLevel(4861.7, LevelSource.typed, noon);
 
     test('prefers the saved level and says how old it is', () {
-      final level = levelInUse(saved, null, noon.add(const Duration(days: 2)))!;
+      final level = levelInUse(
+        saved,
+        null,
+        noon.add(const Duration(days: 2)),
+        week,
+      )!;
 
       expect(level.feet, 4861.7);
       expect(level.source, LevelSource.typed);
@@ -19,36 +26,34 @@ void main() {
     });
 
     test('uses a saved level for 7 days and no longer', () {
-      const life = Duration(days: 7);
       const second = Duration(seconds: 1);
 
-      expect(levelInUse(saved, null, noon.add(life))!.feet, 4861.7);
-      expect(levelInUse(saved, null, noon.add(life + second)), isNull);
+      expect(levelInUse(saved, null, noon.add(week), week)!.feet, 4861.7);
+      expect(levelInUse(saved, null, noon.add(week + second), week), isNull);
     });
 
     test('is null with neither', () {
-      expect(levelInUse(null, null, noon), isNull);
+      expect(levelInUse(null, null, noon, week), isNull);
     });
   });
 
   group('a level dated in the future', () {
-    const life = Duration(days: 7);
     const second = Duration(seconds: 1);
     final saved = SavedLevel(4870, LevelSource.typed, noon);
     DateTime ahead(Duration by) => noon.subtract(by);
 
     test('is fresh up to 7 days ahead and no further', () {
-      expect(saved.isFresh(noon.add(life)), isTrue);
-      expect(saved.isFresh(noon.add(life + second)), isFalse);
-      expect(saved.isFresh(ahead(life)), isTrue);
-      expect(saved.isFresh(ahead(life + second)), isFalse);
+      expect(saved.isFresh(noon.add(week), week), isTrue);
+      expect(saved.isFresh(noon.add(week + second), week), isFalse);
+      expect(saved.isFresh(ahead(week), week), isTrue);
+      expect(saved.isFresh(ahead(week + second), week), isFalse);
     });
 
     test('is not used when over 7 days ahead', () {
       const year = Duration(days: 365);
 
-      expect(levelInUse(saved, null, ahead(year)), isNull);
-      expect(levelInUse(null, saved, ahead(year)), isNull);
+      expect(levelInUse(saved, null, ahead(year), week), isNull);
+      expect(levelInUse(null, saved, ahead(year), week), isNull);
     });
   });
 
@@ -57,12 +62,12 @@ void main() {
     final entered = SavedLevel(4861.7, LevelSource.typed, noon);
 
     test('prefers an entered level', () {
-      expect(levelInUse(entered, gauge, noon)!.source, LevelSource.typed);
+      expect(levelInUse(entered, gauge, noon, week)!.source, LevelSource.typed);
     });
 
     test('says how old the reading is', () {
       final now = noon.add(const Duration(days: 2));
-      final level = levelInUse(null, gauge, now)!;
+      final level = levelInUse(null, gauge, now, week)!;
 
       expect(level.feet, 4860.2);
       expect(level.source, LevelSource.usgs);
@@ -76,16 +81,33 @@ void main() {
         noon.subtract(const Duration(days: 8)),
       );
 
-      expect(levelInUse(old, gauge, noon)!.source, LevelSource.usgs);
+      expect(levelInUse(old, gauge, noon, week)!.source, LevelSource.usgs);
     });
 
     test('is good for 7 days from the reading', () {
-      const life = Duration(days: 7);
       const second = Duration(seconds: 1);
 
-      expect(levelInUse(null, gauge, noon.add(life - second))!.feet, 4860.2);
-      expect(levelInUse(null, gauge, noon.add(life + second)), isNull);
+      expect(
+        levelInUse(null, gauge, noon.add(week - second), week)!.feet,
+        4860.2,
+      );
+      expect(levelInUse(null, gauge, noon.add(week + second), week), isNull);
     });
+  });
+
+  test('a limit of 24 hours holds for every kind of level', () {
+    const day = Duration(hours: 24);
+    const second = Duration(seconds: 1);
+    for (final source in LevelSource.values) {
+      final level = SavedLevel(4861.7, source, noon);
+
+      expect(level.isFresh(noon.add(day), day), isTrue);
+      expect(level.isFresh(noon.add(day + second), day), isFalse);
+      expect(levelInUse(level, null, noon.add(day), day), isNotNull);
+      expect(levelInUse(level, null, noon.add(day + second), day), isNull);
+      expect(levelInUse(null, level, noon.add(day), day), isNotNull);
+      expect(levelInUse(null, level, noon.add(day + second), day), isNull);
+    }
   });
 
   group('SavedLevel', () {

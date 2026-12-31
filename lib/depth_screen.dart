@@ -284,9 +284,12 @@ class _DepthScreenState extends State<DepthScreen> {
 
   /// The gauge level while it is good to use.
   SavedLevel? get _freshGauge =>
-      (_gauge?.isFresh(widget.now()) ?? false) ? _gauge : null;
+      (_gauge?.isFresh(widget.now(), widget.lake.maxLevelAge) ?? false)
+      ? _gauge
+      : null;
 
-  LevelInUse? get _level => levelInUse(_saved, _gauge, widget.now());
+  LevelInUse? get _level =>
+      levelInUse(_saved, _gauge, widget.now(), widget.lake.maxLevelAge);
 
   /// Whether there can be no depth until the user gives a level. Not while the
   /// first lookup may still bring one.
@@ -296,7 +299,9 @@ class _DepthScreenState extends State<DepthScreen> {
 
   /// The entered level while it is good to use.
   SavedLevel? get _freshSaved =>
-      (_saved?.isFresh(widget.now()) ?? false) ? _saved : null;
+      (_saved?.isFresh(widget.now(), widget.lake.maxLevelAge) ?? false)
+      ? _saved
+      : null;
 
   void _useLevel(SavedLevel level) {
     setState(() {

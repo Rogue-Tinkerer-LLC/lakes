@@ -8,7 +8,6 @@ const mphPerMps = feetPerMetre * 3600 / feetPerMile;
 
 // Provisional: every number in this block is a first guess to be tuned on the
 // water.
-const maxLevelAge = Duration(days: 7);
 const maxNearbyRadiusM = 30.0;
 const afloatMph = 10.0;
 const afloatMinDepthFt = 2.0;
@@ -51,7 +50,7 @@ enum LevelSource {
   state,
 }
 
-/// A water level that lasts [maxLevelAge], and when it was set or read.
+/// A water level, and when it was set or read.
 class SavedLevel {
   const SavedLevel(this.feet, this.source, this.setAt);
 
@@ -78,7 +77,8 @@ class SavedLevel {
 
   /// The age counts in either direction: a date far ahead was set by a wrong
   /// clock, and a small clock correction must not drop a level.
-  bool isFresh(DateTime now) => now.difference(setAt).abs() <= maxLevelAge;
+  bool isFresh(DateTime now, Duration maxAge) =>
+      now.difference(setAt).abs() <= maxAge;
 
   String toJson() => jsonEncode({
     'feet': feet,
@@ -112,9 +112,14 @@ double? parseFeet(String text, double min, double max) {
 typedef LevelInUse = ({double feet, LevelSource source, Duration age});
 
 /// The level the user set wins, then the [gauge].
-LevelInUse? levelInUse(SavedLevel? saved, SavedLevel? gauge, DateTime now) {
+LevelInUse? levelInUse(
+  SavedLevel? saved,
+  SavedLevel? gauge,
+  DateTime now,
+  Duration maxAge,
+) {
   for (final level in [saved, gauge]) {
-    if (level != null && level.isFresh(now)) {
+    if (level != null && level.isFresh(now, maxAge)) {
       return (
         feet: level.feet,
         source: level.source,
