@@ -1,9 +1,13 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lakes/about_page.dart';
 import 'package:lakes/format.dart';
 import 'package:lakes/help_page.dart';
 import 'package:lakes/licenses.dart';
+import 'package:lakes/link_tile.dart';
 import 'package:lakes/strings.dart' as strings;
 import 'package:material_ui/material_ui.dart';
 
@@ -92,6 +96,42 @@ void main() {
       startsWith('Lake floor data: Someone, "A Survey". No license stated.\n'),
     );
   });
+
+  for (final folder in Directory('assets/lakes').listSync()) {
+    final id = folder.uri.pathSegments.lastWhere((part) => part.isNotEmpty);
+
+    testWidgets('$id has its source on the About and licenses pages', (
+      tester,
+    ) async {
+      final lake = bundledInfo(id);
+      for (final fact in [lake.publisher, lake.surveyTitle, lake.license]) {
+        expect(fact.trim(), isNotEmpty);
+      }
+      expect(Uri.parse(lake.sourceUrl).isScheme('https'), isTrue);
+
+      tester.view.physicalSize = const Size(360, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(home: AboutPage(lake: lake)));
+      final credit = tester
+          .widgetList<LinkTile>(find.byType(LinkTile))
+          .singleWhere((tile) => tile.url == lake.sourceUrl);
+      expect(credit.title, contains(lake.publisher));
+      expect(credit.title, contains('${lake.surveyYear}'));
+      expect(credit.title, contains(lake.license));
+
+      LicenseRegistry.reset();
+      addTearDown(LicenseRegistry.reset);
+      addTearDown(rootBundle.clear);
+      registerLicenses();
+      final entries = await tester.runAsync(LicenseRegistry.licenses.toList);
+      expect(
+        [for (final entry in entries!) entry.paragraphs.first.text]
+            .where((text) => text.contains('"${lake.surveyTitle}"')),
+        hasLength(1),
+      );
+    });
+  }
 
   test('the licenses credit every bundled lake, each source once', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
