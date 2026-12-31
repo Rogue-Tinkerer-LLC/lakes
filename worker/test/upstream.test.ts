@@ -153,11 +153,15 @@ describe('ask', () => {
 		expect(usgsUrl + stateUrl).not.toContain('secret');
 	});
 
-	const good = usgsBody([reading]);
+	// Good for either service, so that only the status can refuse it.
+	const good = JSON.stringify({
+		...JSON.parse(usgsBody([reading])),
+		...JSON.parse(stateBody([reading])),
+	});
 	test.each<[string, () => Response | Promise<Response>]>([
 		['no connection', () => Promise.reject(new TypeError('offline'))],
-		['a spent limit at the state', () => new Response(good, { status: 403 })],
-		['a spent limit at the USGS', () => new Response(good, { status: 429 })],
+		['a status of 403', () => new Response(good, { status: 403 })],
+		['a status of 429', () => new Response(good, { status: 429 })],
 		['no records', () => new Response('returns zero records', { status: 404 })],
 		['a redirect', () => new Response(null, { status: 302 })],
 		['a server error', () => new Response(good, { status: 500 })],
@@ -167,15 +171,17 @@ describe('ask', () => {
 		answer(make);
 
 		expect(await ask(usgs, since, {}, 1000)).toEqual([]);
+		expect(await ask(state, since, {}, 1000)).toEqual([]);
 	});
 
 	test('gives up at the timeout', async () => {
-		vi.stubGlobal(
-			'fetch',
+		const fetch = vi.fn(
 			(_: string, { signal }: RequestInit) =>
 				new Promise((_, reject) => signal!.addEventListener('abort', () => reject(signal!.reason))),
 		);
+		vi.stubGlobal('fetch', fetch);
 
 		expect(await ask(usgs, since, {}, 20)).toEqual([]);
+		expect(fetch.mock.calls[0][1].signal?.reason).toMatchObject({ name: 'TimeoutError' });
 	});
 });

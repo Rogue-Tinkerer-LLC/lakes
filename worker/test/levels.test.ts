@@ -413,7 +413,7 @@ describe('the order of sources', () => {
 			expect(answer).not.toHaveProperty('error');
 		});
 
-		test('takes the older level once the newer is too old', async () => {
+		test('takes the level of the backup once the held one is too old', async () => {
 			await askOne();
 			clock(noon + 7 * day + 1);
 			usgs = down;
@@ -729,7 +729,7 @@ test('stops asking and serving a source taken out of the lake file', async () =>
 	expect(hosts()).toEqual(['usgs']);
 });
 
-test('answers for a new lake file with no other change', async () => {
+test('answers for a lake it has not seen before', async () => {
 	await ask(lake);
 	const answer = await ask(lake, { ...lake, id: 'new-lake' });
 
@@ -755,6 +755,12 @@ describe('the endpoint', () => {
 		state = gives(stateBody, () => feed([], 8366.02));
 	});
 
+	/** Matches an answer for every bundled lake, with these for the ones given. */
+	const withEvery = (known: Record<string, unknown>) => ({
+		...Object.fromEntries(lakes.map(({ id }) => [id, expect.any(Object)])),
+		...known,
+	});
+
 	test('answers for every lake in one shape', async () => {
 		const response = await request();
 
@@ -765,7 +771,7 @@ describe('the endpoint', () => {
 		});
 		expect(await response.json()).toEqual({
 			now: '2027-06-01T12:00:00Z',
-			lakes: {
+			lakes: withEvery({
 				pueblo: {
 					level_ft: 4862.13,
 					read_at: '2027-06-01T12:00:00Z',
@@ -780,7 +786,7 @@ describe('the endpoint', () => {
 					use_until: '2027-06-08T12:00:00Z',
 					refresh_after: '2027-06-01T12:16:00Z',
 				},
-			},
+			}),
 		});
 	});
 
@@ -793,7 +799,7 @@ describe('the endpoint', () => {
 		expect(response.status).toBe(200);
 		expect(await response.json()).toEqual({
 			now: '2027-06-01T12:16:00Z',
-			lakes: {
+			lakes: withEvery({
 				pueblo: {
 					level_ft: 4862.13,
 					read_at: '2027-06-01T12:15:00Z',
@@ -809,7 +815,7 @@ describe('the endpoint', () => {
 					error: 'UPSTREAM_UNAVAILABLE',
 					try_again_after: '2027-06-01T13:16:00Z',
 				},
-			},
+			}),
 		});
 		expect(response.headers.get('Cache-Control')).toBe('public, max-age=960');
 	});
@@ -878,7 +884,7 @@ describe('the endpoint', () => {
 		const trouble = { error: 'INTERNAL_ERROR', try_again_after: '2027-06-01T12:01:00Z' };
 		expect(await response.json()).toEqual({
 			now: '2027-06-01T12:00:00Z',
-			lakes: { pueblo: trouble, 'shadow-mountain': trouble },
+			lakes: Object.fromEntries(lakes.map(({ id }) => [id, trouble])),
 		});
 	});
 
