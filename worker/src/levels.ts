@@ -62,7 +62,13 @@ export async function levels(env: Env, lakes: Lake[]) {
 	const due = await claim(env.DB, lakes, start).catch(() => []);
 	const failed = new Set<string>();
 	await Promise.all(
-		due.map(({ lake, row }) => refresh(env, lake, row).catch(() => failed.add(lake.id))),
+		due.map(({ lake, row }) =>
+			refresh(env, lake, row).catch(async () => {
+				failed.add(lake.id);
+				// So that later callers are told too, if the database still takes this much.
+				await settle(env.DB, lake, 'INTERNAL_ERROR', unixNow(), row.next_at).catch(() => {});
+			}),
+		),
 	);
 
 	const rows = await readRows(env.DB).catch(() => []);

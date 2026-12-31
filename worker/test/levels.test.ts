@@ -583,6 +583,29 @@ describe('when our database fails', () => {
 		expect(await askOne()).toMatchObject({ level_ft: 4861.7, read_at: iso(noon + quarter) });
 	});
 
+	test('says so to every caller until the next attempt', async () => {
+		await askOne();
+		clock(attempt(1));
+		const trouble = {
+			...trusted,
+			error: 'INTERNAL_ERROR',
+			try_again_after: iso(attempt(1) + quarter),
+		};
+		const broken = failing(/INSERT INTO readings/);
+		expect((await levels(broken, [lake])).body.lakes['test-lake']).toEqual(trouble);
+
+		for (const after of [0, 10, minute, quarter - 1]) {
+			vi.setSystemTime((attempt(1) + after) * 1000);
+			const { body, maxAge } = await levels(env, [lake]);
+			expect(body.lakes['test-lake'], `${after} s later`).toEqual(trouble);
+			expect(maxAge).toBeNull();
+		}
+		expect(asked).toHaveLength(2);
+
+		clock(attempt(1) + quarter);
+		expect(await askOne()).not.toHaveProperty('error');
+	});
+
 	test('keeps serving the last level beside the error', async () => {
 		await askOne();
 		clock(attempt(1));
