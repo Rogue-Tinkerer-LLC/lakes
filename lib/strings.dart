@@ -15,8 +15,8 @@ String disclaimer(int year) =>
     'real depth much less than shown.';
 const notAffiliated =
     'Not affiliated with Lake Pueblo State Park, Colorado Parks and Wildlife, '
-    'the State of Colorado, the Bureau of Reclamation, or the U.S. Geological '
-    'Survey.';
+    'the State of Colorado, the Bureau of Reclamation, the U.S. Geological '
+    'Survey, or the U.S. Forest Service.';
 
 String credit(String publisher, int year, String license) =>
     'Survey data: $publisher, $year. $license.';
