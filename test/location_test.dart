@@ -303,6 +303,7 @@ void main() {
 
       expect(updates.single, noFix(NoFixReason.waiting));
       await tester.pump(const Duration(seconds: 2));
+      expect(updates, hasLength(2));
       expect(updates.last, noFix(NoFixReason.waiting));
       unawaited(subscription.cancel());
       await tester.pump(const Duration(seconds: 2));

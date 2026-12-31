@@ -41,14 +41,27 @@ class _Bundle extends CachingAssetBundle {
   Future<ByteData> load(String key) => result;
 }
 
+/// Reads the wakelock plugin's own message as the list of its fields.
+class _WakelockCodec extends StandardMessageCodec {
+  const _WakelockCodec();
+
+  @override
+  Object? readValueOfType(int type, ReadBuffer buffer) =>
+      type == 129 ? readValue(buffer) : super.readValueOfType(type, buffer);
+}
+
 void main() {
   late List<String> channels;
+
+  /// Each message to the wakelock, true to keep the screen on.
+  late List<Object?> wakelock;
   late _Offline network;
 
   setUp(() {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
     channels = [];
+    wakelock = [];
     // A later test would wait forever on the copy an earlier one cached.
     addTearDown(rootBundle.clear);
     final before = HttpOverrides.current;
@@ -65,6 +78,11 @@ void main() {
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.allMessagesHandler = (channel, handler, message) {
       channels.add(channel);
+      if (channel.contains('wakelock')) {
+        final [[enable]] =
+            const _WakelockCodec().decodeMessage(message)! as List;
+        wakelock.add(enable);
+      }
       const codec = StandardMethodCodec();
       return switch (channel) {
         // Location is switched off.
@@ -155,7 +173,7 @@ void main() {
     await tester.tap(find.text('I agree'));
     await tester.pump();
     await untilLakeOpens(tester);
-    expect(channels, keepsScreenOn);
+    expect(wakelock, [true]);
     await quit(tester);
   });
 
@@ -176,7 +194,7 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(channels, keepsScreenOn);
+    expect(wakelock, [true]);
     await quit(tester);
   });
 
