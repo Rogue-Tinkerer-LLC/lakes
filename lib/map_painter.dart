@@ -15,6 +15,7 @@ typedef _Request = ({
   bool keepBands,
 });
 typedef _Reply = ({int id, TransferableTypedData pixels, DepthBands? bands});
+typedef _Failure = ({int id, RemoteError error});
 
 /// Paints cells on an isolate of its own, since one picture takes longer than a
 /// frame of the screen. It keeps its own copy of the grid, for the same reason:
@@ -76,6 +77,10 @@ class MapPainter {
         pixels: message.pixels.materialize().asUint32List(),
         bands: message.bands,
       ));
+    } else if (message is _Failure) {
+      _waiting
+          .remove(message.id)!
+          .completeError(message.error, message.error.stackTrace);
     }
   }
 
@@ -84,22 +89,31 @@ class MapPainter {
     LakeOverview? overview;
     final requests = RawReceivePort();
     requests.handler = (_Request request) {
-      if (blockOf(request.frame) >= LakeOverview.firstBlock) {
-        overview ??= LakeOverview.of(floor);
+      // Uncaught, an error would end the isolate, and with it all later pictures.
+      try {
+        if (blockOf(request.frame) >= LakeOverview.firstBlock) {
+          overview ??= LakeOverview.of(floor);
+        }
+        final painted = paintCells(
+          floor,
+          overview,
+          request.frame,
+          were: request.bands,
+          keepBands: request.keepBands,
+        );
+        final _Reply reply = (
+          id: request.id,
+          pixels: TransferableTypedData.fromList([painted.pixels]),
+          bands: painted.bands,
+        );
+        replies.send(reply);
+      } catch (error, stack) {
+        final _Failure failure = (
+          id: request.id,
+          error: RemoteError('$error', '$stack'),
+        );
+        replies.send(failure);
       }
-      final painted = paintCells(
-        floor,
-        overview,
-        request.frame,
-        were: request.bands,
-        keepBands: request.keepBands,
-      );
-      final _Reply reply = (
-        id: request.id,
-        pixels: TransferableTypedData.fromList([painted.pixels]),
-        bands: painted.bands,
-      );
-      replies.send(reply);
     };
     replies.send(requests.sendPort);
   }
