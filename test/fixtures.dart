@@ -47,7 +47,7 @@ const hourlyGauge = {
 /// The Army Corps of Engineers' alone, as at Navajo.
 const usaceGauge = {
   'min_readings': 48,
-  'max_jump_ft': 12.0,
+  'max_jump_ft': 4.0,
   'sources': [
     {
       'kind': 'usace',

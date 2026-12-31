@@ -26,9 +26,11 @@ magnetic_declination_date = "2026-12-27"
 [gauge]
 # Two days of the readings it takes every hour.
 min_readings = 48
-# The largest real difference from 2015 to 2026 was 11.62 ft, in the flood of October 2026.
-# The one great fault, in May 2017, was 12.24 ft.
-max_jump_ft = 12.0
+# Real differences passed this in 139 hours from 2015 to 2026, in fast rises such as the
+# flood of October 2026, which reached 11.62 ft. The level is refused in such hours, by
+# choice, rather than believe a fault of that size. The one great fault, in May 2017, was
+# 12.24 ft.
+max_jump_ft = 4.0
 
 [[gauge.sources]]
 kind = "usace"
