@@ -343,6 +343,69 @@ describe('when every upstream is down', () => {
 	});
 });
 
+describe('when our database fails', () => {
+	/** The real database, but for the statements that match. */
+	const failing = (pattern: RegExp, times = Infinity) => {
+		const prepare = (sql: string) => {
+			if (pattern.test(sql) && times-- > 0) throw new Error('D1_ERROR: overloaded');
+			return env.DB.prepare(sql);
+		};
+		return { ...env, DB: { prepare } as D1Database };
+	};
+
+	test('for one lake, answers for the others and lets nobody keep it', async () => {
+		const broken = failing(/INSERT INTO readings/, 1);
+		const { body, maxAge } = await levels(broken, [lake, stateLake]);
+
+		expect(body.lakes['test-lake']).toEqual({
+			error: 'INTERNAL_ERROR',
+			try_again_after: iso(noon + quarter),
+		});
+		expect(body.lakes['state-lake']).toMatchObject({ level_ft: 4861.7 });
+		expect(body.lakes['state-lake']).not.toHaveProperty('error');
+		expect(maxAge).toBeNull();
+
+		clock(noon + quarter);
+		expect(await askOne()).toMatchObject({ level_ft: 4861.7, read_at: iso(noon + quarter) });
+	});
+
+	test('keeps serving the last level beside the error', async () => {
+		await askOne();
+		clock(attempt(1));
+		const { body } = await levels(failing(/UPDATE lakes/), [lake]);
+
+		expect(body.lakes['test-lake']).toEqual({
+			...trusted,
+			error: 'INTERNAL_ERROR',
+			try_again_after: iso(attempt(2)),
+		});
+	});
+
+	test('while claiming, says so only of the lakes that are due', async () => {
+		await askOne();
+		vi.setSystemTime((noon + minute) * 1000);
+		const { body } = await levels(failing(/INSERT INTO lakes/), [lake, stateLake]);
+
+		expect(body.lakes['test-lake']).toEqual({ ...trusted, refresh_after: iso(attempt(1)) });
+		expect(body.lakes['state-lake']).toEqual({
+			error: 'INTERNAL_ERROR',
+			try_again_after: iso(noon + 2 * minute),
+		});
+	});
+
+	test('says so of an attempt that never ended', async () => {
+		usgs = () => new Promise(() => {});
+		void askOne();
+		while (asked.length === 0) await new Promise((resolve) => setTimeout(resolve, 1));
+		clock(noon + 2 * minute);
+
+		expect(await askOne()).toEqual({
+			error: 'INTERNAL_ERROR',
+			try_again_after: iso(noon + quarter),
+		});
+	});
+});
+
 describe('when a gauge says the lake is 50 ft low from 12:15', () => {
 	/** The answers to a caller who asks at every time it is given, by the time asked. */
 	async function follow(until: number, faultEnd = Infinity) {
@@ -534,6 +597,28 @@ describe('the endpoint', () => {
 			expect(response.headers.get('Allow')).toBe('GET');
 		}
 		expect(asked).toEqual([]);
+	});
+
+	test('still answers in the same shape when the whole database is down', async () => {
+		const prepare = () => {
+			throw new Error('D1_ERROR: overloaded');
+		};
+		const ctx = createExecutionContext();
+		const waitUntil = vi.spyOn(ctx, 'waitUntil');
+		const response = await worker.fetch(
+			incoming('/v1/levels'),
+			{ ...env, DB: { prepare } as unknown as D1Database },
+			ctx,
+		);
+		await expect(waitUntil.mock.calls[0][0]).resolves.toBeDefined();
+
+		expect(response.status).toBe(200);
+		expect(response.headers.get('Cache-Control')).toBe('no-store');
+		const trouble = { error: 'INTERNAL_ERROR', try_again_after: '2027-06-01T12:01:00Z' };
+		expect(await response.json()).toEqual({
+			now: '2027-06-01T12:00:00Z',
+			lakes: { pueblo: trouble, 'shadow-mountain': trouble },
+		});
 	});
 
 	test('hands the attempt to the runtime, to finish if the caller hangs up', async () => {

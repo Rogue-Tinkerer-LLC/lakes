@@ -2,7 +2,7 @@ import type { Lake, Source } from './lake';
 import { chooseLevel, history } from './level';
 import { append, logged } from './log';
 import type { Reading } from './reading';
-import { defaultInterval, nextAttempt } from './schedule';
+import { defaultInterval, minInterval, nextAttempt } from './schedule';
 import { ask, type Keys } from './upstream';
 
 export interface Env extends Keys {
@@ -21,7 +21,9 @@ type Trouble =
 	/** No source gave any reading. */
 	| 'UPSTREAM_UNAVAILABLE'
 	/** A source answered, and its readings failed the checks. */
-	| 'READINGS_NOT_TRUSTED';
+	| 'READINGS_NOT_TRUSTED'
+	/** The trouble is ours. */
+	| 'INTERNAL_ERROR';
 
 /** What the answer says of one lake. */
 export interface LakeLevel {
@@ -47,25 +49,40 @@ interface Row {
 	station: string;
 }
 
-/** Tries each lake that is due, then gives the level of every lake. */
+/**
+ * Tries each lake that is due, then gives the level of every lake. It never rejects: trouble is
+ * told per lake. `maxAge` is null when the answer is not to be kept.
+ */
 export async function levels(env: Env, lakes: Lake[]) {
-	const due = await claim(env.DB, lakes, unixNow());
-	await Promise.all(due.map(({ lake, row }) => refresh(env, lake, row, unixNow())));
+	const start = unixNow();
+	const due = await claim(env.DB, lakes, start).catch(() => []);
+	const failed = new Set<string>();
+	await Promise.all(
+		due.map(({ lake, row }) => refresh(env, lake, row, unixNow()).catch(() => failed.add(lake.id))),
+	);
 
-	const { results } = await env.DB.prepare('SELECT * FROM lakes').all<Row>();
+	const rows = await readRows(env.DB).catch(() => []);
 	const now = unixNow();
 	const answers = lakes.map((lake) => {
-		// Every lake has a row once it has been claimed.
-		const row = results.find((row) => row.lake === lake.id)!;
-		return { id: lake.id, ...describe(lake, row, now) };
+		const row = rows.find((row) => row.lake === lake.id);
+		// Still due means it could not be claimed.
+		const broken = !row || failed.has(lake.id) || row.next_at <= start;
+		return { id: lake.id, ...describe(lake, row, broken, now) };
 	});
+	const next = Math.min(...answers.map(({ next }) => next));
 	return {
 		body: {
 			now: iso(now),
 			lakes: Object.fromEntries(answers.map(({ id, level }) => [id, level])),
 		},
-		maxAge: Math.max(minute, Math.min(...answers.map(({ next }) => next)) - now),
+		maxAge: answers.some(({ level }) => level.error === 'INTERNAL_ERROR')
+			? null
+			: Math.max(minute, next - now),
 	};
+}
+
+async function readRows(db: D1Database) {
+	return (await db.prepare('SELECT * FROM lakes').all<Row>()).results;
 }
 
 /**
@@ -76,7 +93,7 @@ async function claim(db: D1Database, lakes: Lake[], now: number) {
 	const { results } = await db
 		.prepare(
 			`INSERT INTO lakes (lake, tried_at, next_at)
-			SELECT value, ?1, ?1 + ${defaultInterval} FROM json_each(?2) WHERE true
+			SELECT value, ?1, ?1 + ${minInterval} FROM json_each(?2) WHERE true
 			ON CONFLICT (lake) DO UPDATE
 			SET tried_at = excluded.tried_at, next_at = excluded.next_at, settled_at = NULL
 			WHERE next_at <= excluded.tried_at
@@ -156,11 +173,22 @@ const usable = (lake: Lake, row: Row, now: number) =>
 	// A source taken out of the lake file is no longer ours to pass on.
 	lake.gauge.sources.some((source) => isFrom(source, row));
 
-function describe(lake: Lake, row: Row, now: number): { level: LakeLevel; next: number } {
-	const underWay = row.settled_at === null && now < row.tried_at + minute;
-	const next = underWay ? row.tried_at + minute : row.next_at;
-	const trusted = usable(lake, row, now);
-	const error = row.error ?? (trusted ? null : 'UPSTREAM_UNAVAILABLE');
+function describe(
+	lake: Lake,
+	row: Row | undefined,
+	broken: boolean,
+	now: number,
+): { level: LakeLevel; next: number } {
+	const unsettled = row?.settled_at === null;
+	const underWay = !broken && unsettled && now < row.tried_at + minute;
+	const trusted = row && usable(lake, row, now);
+	let error = row?.error ?? (trusted ? null : 'UPSTREAM_UNAVAILABLE');
+	let next = underWay ? row.tried_at + minute : (row?.next_at ?? 0);
+	// An attempt that is neither settled nor under way was cut short.
+	if (broken || (unsettled && !underWay)) {
+		error = 'INTERNAL_ERROR';
+		next = Math.max(next, now + minute);
+	}
 	return {
 		next,
 		level: {

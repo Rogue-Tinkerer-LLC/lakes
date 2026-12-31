@@ -11,6 +11,7 @@ export default {
 		// Finishes the attempt even when the caller hangs up, since the next is a while away.
 		ctx.waitUntil(answer);
 		const { body, maxAge } = await answer;
-		return Response.json(body, { headers: { 'Cache-Control': `public, max-age=${maxAge}` } });
+		const keep = maxAge === null ? 'no-store' : `public, max-age=${maxAge}`;
+		return Response.json(body, { headers: { 'Cache-Control': keep } });
 	},
 } satisfies ExportedHandler<Env>;
