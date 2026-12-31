@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lakes/depth_screen.dart';
+import 'package:lakes/keep_screen_on.dart';
 import 'package:lakes/lake.dart';
 import 'package:lakes/level.dart';
 import 'package:lakes/theme.dart';
@@ -162,3 +163,11 @@ double latOf(num row) => north - row * dlat;
 double lonOf(num col) => west + col * dlon;
 
 final noon = DateTime.utc(2027, 6, 1, 12);
+
+/// The settings as they are at first, with no battery to read.
+KeepScreenOn screenLeftAlone() => KeepScreenOn(
+  always: false,
+  whileCharging: true,
+  battery: const Stream.empty(),
+  wakelock: ({required enable}) async {},
+);

@@ -111,7 +111,7 @@ void main() {
         home: TermsGate(
           agreement: agreed ? Agreement(termsVersion, termsSha256, noon) : null,
           start: () => DepthScreen(
-            keepScreenOn: ValueNotifier(false),
+            keepScreenOn: screenLeftAlone(),
             lake: lake,
             lakes: [bundledInfo('pueblo'), bundledInfo('shadow-mountain')],
             onOpenLake: (_) {},

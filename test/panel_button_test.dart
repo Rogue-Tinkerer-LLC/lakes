@@ -46,7 +46,7 @@ void main() {
       MaterialApp(
         theme: theme ?? darkTheme,
         home: DepthScreen(
-          keepScreenOn: ValueNotifier(false),
+          keepScreenOn: screenLeftAlone(),
           lake: lake,
           lakes: const [],
           onOpenLake: (_) {},
@@ -440,7 +440,7 @@ void main() {
               start: () {
                 started++;
                 return DepthScreen(
-                  keepScreenOn: ValueNotifier(false),
+                  keepScreenOn: screenLeftAlone(),
                   lake: lake,
                   lakes: const [],
                   onOpenLake: (_) {},

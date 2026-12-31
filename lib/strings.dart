@@ -79,6 +79,7 @@ const dedication =
 // Settings.
 const keepScreenOnTitle = 'Keep the screen on';
 const keepScreenOnCost = 'Uses more battery.';
+const keepScreenOnChargingTitle = 'Keep the screen on while charging';
 
 // Links, which open in the phone's browser.
 const sourceCodeUrl = 'https://github.com/Rogue-Tinkerer-LLC/lakes';

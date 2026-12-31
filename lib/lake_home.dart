@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'depth_screen.dart';
+import 'keep_screen_on.dart';
 import 'lake.dart';
 import 'level.dart';
 import 'level_store.dart';
@@ -44,8 +45,8 @@ class LakeHome extends StatefulWidget {
   final Stream<double> compass;
   final Future<SavedLevel?> Function(Lake lake) fetchGaugeLevel;
 
-  /// The setting, for the menu.
-  final ValueNotifier<bool> keepScreenOn;
+  /// For the menu, and disposed of with this widget.
+  final KeepScreenOn keepScreenOn;
   final DateTime Function() now;
 
   @override
@@ -86,6 +87,7 @@ class _LakeHomeState extends State<LakeHome> {
   @override
   void dispose() {
     _arrivals.cancel();
+    widget.keepScreenOn.dispose();
     _releasePainter();
     super.dispose();
   }

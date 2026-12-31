@@ -63,7 +63,9 @@ void main() {
         if (channel.contains('geolocator')) {
           return Future.value(codec.encodeSuccessEnvelope(false));
         }
-        if (channel.contains(RegExp('rotation_sensor|orientation'))) {
+        if (channel.contains(
+          RegExp('rotation_sensor|orientation|plus/charging'),
+        )) {
           return Future.value(codec.encodeSuccessEnvelope(null));
         }
         if (channel.contains('wakelock')) {

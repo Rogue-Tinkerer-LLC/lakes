@@ -45,7 +45,7 @@ void main() {
       MaterialApp(
         theme: theme ?? lightTheme,
         home: DepthScreen(
-          keepScreenOn: ValueNotifier(false),
+          keepScreenOn: screenLeftAlone(),
           lake: lake,
           lakes: const [],
           onOpenLake: (_) {},

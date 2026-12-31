@@ -8,6 +8,7 @@ import 'drop_panel.dart';
 import 'format.dart';
 import 'heading.dart';
 import 'info_button.dart';
+import 'keep_screen_on.dart';
 import 'lake.dart';
 import 'level.dart';
 import 'location.dart';
@@ -75,8 +76,8 @@ class DepthScreen extends StatefulWidget {
   /// Called for an answer that comes after this screen has closed, too.
   final ValueChanged<SavedLevel> onGaugeLevelChanged;
 
-  /// The setting, for the menu.
-  final ValueNotifier<bool> keepScreenOn;
+  /// For the menu.
+  final KeepScreenOn keepScreenOn;
   final DateTime Function() now;
 
   @override

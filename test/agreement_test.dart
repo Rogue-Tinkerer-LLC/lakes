@@ -57,6 +57,7 @@ void main() {
   });
 
   final compass = RegExp('rotation_sensor|orientation');
+  const battery = 'plus/charging';
 
   /// Runs the real app and records every platform channel it talks to.
   Future<void> launch(WidgetTester tester) async {
@@ -71,6 +72,9 @@ void main() {
           codec.encodeSuccessEnvelope(false),
         ),
         _ when channel.contains(compass) => Future.value(
+          codec.encodeSuccessEnvelope(null),
+        ),
+        _ when channel.contains(battery) => Future.value(
           codec.encodeSuccessEnvelope(null),
         ),
         _ when channel.contains('wakelock') => Future.value(
@@ -94,6 +98,7 @@ void main() {
   final usesLocation = contains(contains('geolocator'));
   final readsCompass = contains(matches(compass));
   final keepsScreenOn = contains(contains('wakelock'));
+  final readsBattery = contains(contains(battery));
 
   testWidgets('asks first, and starts nothing before that', (tester) async {
     await launch(tester);
@@ -113,6 +118,7 @@ void main() {
     expect(channels, isNot(usesLocation));
     expect(channels, isNot(readsCompass));
     expect(channels, isNot(keepsScreenOn));
+    expect(channels, isNot(readsBattery));
     expect(network.clients, 0);
 
     await tester.tap(find.text('I agree'));
@@ -124,6 +130,7 @@ void main() {
     expect(find.byType(LegalText), findsNothing);
     expect(channels, usesLocation);
     expect(channels, readsCompass);
+    expect(channels, readsBattery);
     expect(channels, isNot(keepsScreenOn));
     // The USGS, then the state.
     expect(network.clients, 2);
@@ -148,6 +155,27 @@ void main() {
     await tester.tap(find.text('I agree'));
     await tester.pump();
     await untilLakeOpens(tester);
+    expect(channels, keepsScreenOn);
+    await quit(tester);
+  });
+
+  testWidgets('keeps the screen on while charging, once agreed', (
+    tester,
+  ) async {
+    await launch(tester);
+    await tester.tap(find.text('I agree'));
+    await tester.pump();
+    await untilLakeOpens(tester);
+    expect(channels, isNot(keepsScreenOn));
+
+    unawaited(
+      tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'dev.fluttercommunity.plus/charging',
+        const StandardMethodCodec().encodeSuccessEnvelope('charging'),
+        null,
+      ),
+    );
+    await tester.pump();
     expect(channels, keepsScreenOn);
     await quit(tester);
   });

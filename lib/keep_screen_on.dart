@@ -1,37 +1,107 @@
 import 'dart:async';
 
+import 'package:battery_plus/battery_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const _key = 'keep_screen_on';
+/// Stored only while the screen is always kept on. Absent means off.
+const _alwaysKey = 'keep_screen_on';
 
-/// Off unless it was turned on.
-Future<bool> loadKeepScreenOn() async {
+/// Stored, as false, only once the user turns this off. Absent means on.
+const _chargingKey = 'keep_screen_on_while_charging';
+
+Future<bool> loadKeepScreenOn() => _load(_alwaysKey, orElse: false);
+
+Future<void> saveKeepScreenOn(bool on) => on
+    ? SharedPreferencesAsync().setBool(_alwaysKey, true)
+    : SharedPreferencesAsync().remove(_alwaysKey);
+
+Future<bool> loadKeepScreenOnCharging() => _load(_chargingKey, orElse: true);
+
+Future<void> saveKeepScreenOnCharging(bool on) => on
+    ? SharedPreferencesAsync().remove(_chargingKey)
+    : SharedPreferencesAsync().setBool(_chargingKey, false);
+
+Future<bool> _load(String key, {required bool orElse}) async {
   // Startup waits for this, so a value it cannot read must not throw. A wrong
   // type throws an Error, not only an Exception.
   try {
-    return await SharedPreferencesAsync().getBool(_key) ?? false;
+    return await SharedPreferencesAsync().getBool(key) ?? orElse;
   } on Object catch (e) {
-    debugPrint('Unreadable $_key: $e');
-    return false;
+    debugPrint('Unreadable $key: $e');
+    return orElse;
   }
 }
 
-Future<void> saveKeepScreenOn(bool on) => on
-    ? SharedPreferencesAsync().setBool(_key, true)
-    : SharedPreferencesAsync().remove(_key);
+/// Whether the screen is to stay on. A null [battery] is one that could not be
+/// read, which counts as not plugged in.
+bool screenStaysOn({
+  required bool always,
+  required bool whileCharging,
+  required BatteryState? battery,
+}) =>
+    always ||
+    whileCharging &&
+        switch (battery) {
+          BatteryState.charging ||
+          BatteryState.full ||
+          BatteryState.connectedNotCharging => true,
+          BatteryState.discharging || BatteryState.unknown || null => false,
+        };
 
-/// The setting, starting from the [saved] one. Each change is stored and
-/// reaches the [wakelock] at once.
-ValueNotifier<bool> keepScreenOnSetting(
-  bool saved, {
-  required Future<void> Function({required bool enable}) wakelock,
-}) {
-  if (saved) unawaited(wakelock(enable: true));
-  final setting = ValueNotifier(saved);
-  setting.addListener(() {
-    unawaited(wakelock(enable: setting.value));
-    unawaited(saveKeepScreenOn(setting.value));
-  });
-  return setting;
+/// Keeps the screen on by the two settings and the battery, until [dispose].
+/// Each change of a setting is stored.
+class KeepScreenOn {
+  KeepScreenOn({
+    required bool always,
+    required bool whileCharging,
+    required Stream<BatteryState> battery,
+    required this.wakelock,
+  }) : always = ValueNotifier(always),
+       whileCharging = ValueNotifier(whileCharging) {
+    this.always.addListener(() {
+      unawaited(saveKeepScreenOn(this.always.value));
+      _apply();
+    });
+    this.whileCharging.addListener(() {
+      unawaited(saveKeepScreenOnCharging(this.whileCharging.value));
+      _apply();
+    });
+    _subscription = battery.listen(
+      _onBattery,
+      onError: (_) => _onBattery(null),
+    );
+    _apply();
+  }
+
+  final ValueNotifier<bool> always;
+  final ValueNotifier<bool> whileCharging;
+  final Future<void> Function({required bool enable}) wakelock;
+
+  late final StreamSubscription<BatteryState> _subscription;
+  BatteryState? _battery;
+  bool _on = false;
+
+  void _onBattery(BatteryState? battery) {
+    _battery = battery;
+    _apply();
+  }
+
+  void _apply() {
+    final on = screenStaysOn(
+      always: always.value,
+      whileCharging: whileCharging.value,
+      battery: _battery,
+    );
+    // Android reports the battery often, mostly with nothing new.
+    if (on == _on) return;
+    _on = on;
+    unawaited(wakelock(enable: on));
+  }
+
+  void dispose() {
+    _subscription.cancel();
+    always.dispose();
+    whileCharging.dispose();
+  }
 }

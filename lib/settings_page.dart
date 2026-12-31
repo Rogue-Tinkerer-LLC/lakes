@@ -1,11 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'keep_screen_on.dart';
 import 'strings.dart' as strings;
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key, required this.keepScreenOn});
 
-  final ValueNotifier<bool> keepScreenOn;
+  final KeepScreenOn keepScreenOn;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -15,12 +16,20 @@ class SettingsPage extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(8, 16, 8, 32),
         children: [
           ValueListenableBuilder(
-            valueListenable: keepScreenOn,
+            valueListenable: keepScreenOn.always,
             builder: (_, on, _) => SwitchListTile(
               title: const Text(strings.keepScreenOnTitle),
               subtitle: const Text(strings.keepScreenOnCost),
               value: on,
-              onChanged: (on) => keepScreenOn.value = on,
+              onChanged: (on) => keepScreenOn.always.value = on,
+            ),
+          ),
+          ValueListenableBuilder(
+            valueListenable: keepScreenOn.whileCharging,
+            builder: (_, on, _) => SwitchListTile(
+              title: const Text(strings.keepScreenOnChargingTitle),
+              value: on,
+              onChanged: (on) => keepScreenOn.whileCharging.value = on,
             ),
           ),
         ],

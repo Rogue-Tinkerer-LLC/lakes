@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'about_page.dart';
 import 'app_version.dart';
 import 'help_page.dart';
+import 'keep_screen_on.dart';
 import 'lake.dart';
 import 'legal_page.dart';
 import 'settings_page.dart';
@@ -26,7 +27,7 @@ class MenuDrawer extends StatelessWidget {
   /// Called with the id of the one to open.
   final ValueChanged<String> onOpenLake;
 
-  final ValueNotifier<bool> keepScreenOn;
+  final KeepScreenOn keepScreenOn;
 
   /// Closes the drawer first, so the way back does not lead to an open one.
   void _open(BuildContext context, WidgetBuilder page) {

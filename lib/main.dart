@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:battery_plus/battery_plus.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -22,11 +23,12 @@ const _firstLakeId = 'pueblo';
 Future<void> main() async {
   registerLicenses();
   WidgetsFlutterBinding.ensureInitialized();
-  final (lakes, lastLake, agreement, keepScreenOn) = await (
+  final (lakes, lastLake, agreement, always, whileCharging) = await (
     loadLakes(rootBundle),
     loadLastLake(),
     loadAgreement(),
     loadKeepScreenOn(),
+    loadKeepScreenOnCharging(),
   ).wait;
   runApp(
     MaterialApp(
@@ -44,8 +46,10 @@ Future<void> main() async {
           location: locationUpdates(),
           compass: compassUpdates(),
           fetchGaugeLevel: fetchGaugeLevel,
-          keepScreenOn: keepScreenOnSetting(
-            keepScreenOn,
+          keepScreenOn: KeepScreenOn(
+            always: always,
+            whileCharging: whileCharging,
+            battery: Battery().onBatteryStateChanged,
             wakelock: WakelockPlus.toggle,
           ),
         ),
