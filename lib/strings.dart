@@ -25,13 +25,29 @@ String surveyLicense({
   required String title,
   required String license,
   required String highestFloorFt,
-}) =>
-    'Lake floor data: $publisher, "$title". '
-    '${license == 'CC0-1.0' ? 'CC0 1.0, a public domain dedication' : license}.'
-    '\n\n'
-    'This app keeps the survey\'s own cells. Elevations are rounded to 0.1 ft, '
-    'and ground above $highestFloorFt ft is left out. Reclamation '
-    'provides the data "as is" and is not responsible for any mistake made in preparing it.';
+}) {
+  final (terms, warranty) = switch (license) {
+    'CC0-1.0' => (
+      'CC0 1.0, a public domain dedication',
+      'Reclamation provides the data "as is" and is not responsible for any '
+          'mistake made in preparing it.',
+    ),
+    // Its data comes with no terms. Only the report on the survey has any.
+    'Public Domain' => (
+      'Public domain, a work of the U.S. Government',
+      'Reclamation gives no warranty with its report on the survey, and is not '
+          'responsible for any mistake made in preparing the data.',
+    ),
+    _ => (
+      license,
+      'Reclamation is not responsible for any mistake made in preparing the '
+          'data.',
+    ),
+  };
+  return 'Lake floor data: $publisher, "$title". $terms.\n\n'
+      'This app keeps the survey\'s own cells. Elevations are rounded to 0.1 '
+      'ft, and ground above $highestFloorFt ft is left out. $warranty';
+}
 
 /// The number alone, as the survey's own pages show it.
 String _gaugeNumber(String station) => station.replaceFirst('USGS-', '');

@@ -100,9 +100,9 @@ void main() {
     addTearDown(rootBundle.clear);
     registerLicenses();
     final entries = await LicenseRegistry.licenses.take(5).toList();
-    const cc0 = 'CC0 1.0, a public domain dedication';
-    String survey(String title, int feet, {String license = cc0}) =>
-        'Lake floor data: Bureau of Reclamation, "$title". $license.\n\n'
+    String survey(String title, int feet) =>
+        'Lake floor data: Bureau of Reclamation, "$title". CC0 1.0, a public '
+        'domain dedication.\n\n'
         "This app keeps the survey's own cells. Elevations are rounded to 0.1 "
         'ft, and ground above $feet ft is left out. Reclamation provides the '
         'data "as is" and is not responsible for any mistake made in preparing '
@@ -114,11 +114,13 @@ void main() {
           entry.paragraphs.map((paragraph) => paragraph.text).join('\n\n'),
       ],
       [
-        survey(
-          'Blue Mesa Reservoir 2019 Sedimentation Survey',
-          7521,
-          license: 'Public Domain',
-        ),
+        'Lake floor data: Bureau of Reclamation, "Blue Mesa Reservoir 2019 '
+            'Sedimentation Survey". Public domain, a work of the U.S. '
+            'Government.\n\n'
+            "This app keeps the survey's own cells. Elevations are rounded to "
+            '0.1 ft, and ground above 7521 ft is left out. Reclamation gives '
+            'no warranty with its report on the survey, and is not responsible '
+            'for any mistake made in preparing the data.',
         survey(
           'Pueblo Reservoir (Colorado) Sedimentation Survey Geospatial Data '
           '2023',
