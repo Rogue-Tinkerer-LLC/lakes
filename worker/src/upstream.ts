@@ -11,6 +11,9 @@ const unreadable = 'answered with nothing that can be read as readings';
 
 const userAgent = 'lakes-levels (+https://github.com/Rogue-Tinkerer-LLC/lakes)';
 
+/** The service refuses a request that names none. The version is the one `parseUsace` reads. */
+const usaceFormat = 'application/json;version=2';
+
 /** The U.S. Geological Survey's readings of its gauge since the start of a day. */
 export function usgsUrl(source: Source, since: number) {
 	const query = new URLSearchParams({
@@ -108,15 +111,15 @@ export async function ask(
 	keys: Keys,
 	timeoutMs: number,
 ): Promise<Reading[] | string> {
-	const [url, parse, header, key] =
+	const [url, parse, header, value] =
 		source.kind === 'usgs'
 			? ([usgsUrl(source, since), parseUsgs, 'X-Api-Key', keys.USGS_API_KEY] as const)
 			: source.kind === 'state'
 				? ([stateUrl(source, since), parseState, 'Token', keys.DWR_API_KEY] as const)
-				: ([usaceUrl(source, since), parseUsace, '', undefined] as const);
+				: ([usaceUrl(source, since), parseUsace, 'Accept', usaceFormat] as const);
 	try {
 		const response = await fetch(url, {
-			headers: { 'User-Agent': userAgent, ...(key && { [header]: key }) },
+			headers: { 'User-Agent': userAgent, ...(value && { [header]: value }) },
 			// Followed, a redirect could carry the key to another host.
 			redirect: 'manual',
 			signal: AbortSignal.timeout(timeoutMs),

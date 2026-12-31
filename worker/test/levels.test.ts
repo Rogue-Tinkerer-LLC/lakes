@@ -38,6 +38,7 @@ let usgs: Answer;
 let state: Answer;
 let usace: Answer;
 let asked: URL[];
+let askedWith: RequestInit['headers'][];
 
 /** What the notification server does, and what it was sent. */
 let ntfy: (signal: AbortSignal) => Response | Promise<Response>;
@@ -78,6 +79,7 @@ beforeEach(() => {
 	vi.useFakeTimers({ toFake: ['Date'] });
 	clock(noon);
 	asked = [];
+	askedWith = [];
 	ntfy = () => new Response('{}');
 	sent = [];
 	vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
@@ -94,6 +96,7 @@ beforeEach(() => {
 			return ntfy(signal!);
 		}
 		asked.push(new URL(url));
+		askedWith.push(init.headers);
 		if (hostname === 'api.waterdata.usgs.gov') {
 			return usgs(at(searchParams.get('datetime')!.replace('/..', '')));
 		}
@@ -924,6 +927,16 @@ describe('notices', () => {
 			vi.setSystemTime((noon + hour + minute) * 1000);
 			await finish([navajoLake]);
 			expect(asked).toHaveLength(2);
+		});
+
+		test('names the format it reads, which the service refuses to answer without', async () => {
+			usgs = down;
+			await finish([lake]);
+			await finish([navajoLake]);
+
+			const agent = { 'User-Agent': 'lakes-levels (+https://github.com/Rogue-Tinkerer-LLC/lakes)' };
+			expect(hosts().slice(0, 2)).toEqual(['usgs', 'state']);
+			expect(askedWith).toEqual([agent, agent, { ...agent, Accept: 'application/json;version=2' }]);
 		});
 
 		test('logs the readings under the source and its station', async () => {

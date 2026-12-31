@@ -193,15 +193,24 @@ describe('ask', () => {
 		const fetch = answer(() => new Response('{}'));
 		await ask(usgs, since, {}, 1000);
 		await ask(state, since, {}, 1000);
-		await ask(usace, since, { USGS_API_KEY: 'usgs-secret', DWR_API_KEY: 'dwr-secret' }, 1000);
 
-		expect(fetch).toHaveBeenCalledTimes(3);
 		for (const [, init] of fetch.mock.calls) {
 			expect(init.headers).toEqual({
 				'User-Agent': 'lakes-levels (+https://github.com/Rogue-Tinkerer-LLC/lakes)',
 			});
 			expect(init.redirect).toBe('manual');
 		}
+	});
+
+	test('sends the Corps of Engineers no key, but the format to answer in', async () => {
+		const fetch = answer(() => new Response('{}'));
+		await ask(usace, since, { USGS_API_KEY: 'usgs-secret', DWR_API_KEY: 'dwr-secret' }, 1000);
+
+		expect(fetch.mock.calls[0][1]).toMatchObject({ redirect: 'manual' });
+		expect(fetch.mock.calls[0][1].headers).toEqual({
+			'User-Agent': 'lakes-levels (+https://github.com/Rogue-Tinkerer-LLC/lakes)',
+			Accept: 'application/json;version=2',
+		});
 	});
 
 	test('sends each service its own key, in a header only', async () => {
