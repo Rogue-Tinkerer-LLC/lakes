@@ -192,7 +192,7 @@ def test_bundled_header_matches_the_settings(lake, bundled):
     for key in written.keys() - {"grid", "level_ft"}:
         assert header[key] == written[key], key
     assert header["level_ft"]["max"] == written["level_ft"]["max"]
-    for key in ("file", "cell_ft", "base_ft", "step_ft"):
+    for key in ("file", "cell_ft", "base_ft", "step_ft", "highest_floor_ft"):
         assert header["grid"][key] == written["grid"][key], key
 
 
@@ -208,6 +208,7 @@ def test_bundled_gauge_can_be_looked_up(bundled):
         assert source["station"]
         assert source["kind"] in ("usgs", "state")
         assert ("parameter" in source) == (source["kind"] == "usgs")
+        assert source["kind"] == "state" or "from_usgs" not in source
 
 
 def test_bundled_grid_agrees_with_its_header(lake, bundled):

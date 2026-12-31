@@ -20,6 +20,7 @@
     "cell_ft": 5.0,
     "base_ft": 4700.0,
     "step_ft": 0.1,
+    "highest_floor_ft": 4900.0,
     "from_wgs84": {
       "lon0": -104.815,
       "lat0": 38.277,
@@ -57,7 +58,8 @@
       },
       {
         "kind": "state",
-        "station": "PUERESCO"
+        "station": "PUERESCO",
+        "from_usgs": "USGS-07099350"
       }
     ]
   },

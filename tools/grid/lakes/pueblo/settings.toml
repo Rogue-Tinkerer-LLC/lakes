@@ -43,6 +43,8 @@ parameter = "62614"
 [[gauge.sources]]
 kind = "state"
 station = "PUERESCO"
+# The state passes on the readings of this gauge.
+from_usgs = "USGS-07099350"
 
 [source]
 publisher = "Bureau of Reclamation"

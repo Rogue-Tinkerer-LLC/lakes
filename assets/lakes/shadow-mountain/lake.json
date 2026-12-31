@@ -20,6 +20,7 @@
     "cell_ft": 5.0,
     "base_ft": 8300.0,
     "step_ft": 0.1,
+    "highest_floor_ft": 8370.0,
     "from_wgs84": {
       "lon0": -105.843,
       "lat0": 40.229,

@@ -165,6 +165,7 @@ def make_asset(lake, floor_ft, west_ft, north_ft):
             "cell_ft": cell_ft,
             "base_ft": base_ft,
             "step_ft": STEP_FT,
+            "highest_floor_ft": lake["highest_floor_ft"],
         },
         "level_ft": {
             "min": math.floor(float(np.nanmin(floor_ft)) * 10) / 10,

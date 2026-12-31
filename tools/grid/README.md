@@ -115,6 +115,7 @@ Its tables are `row_runs` = 0, 2, 3, `run_col` = 1, 4, 0, `run_values` = 0, 2, 3
 | `grid.west_ft`, `grid.north_ft` | Easting of the west edge and northing of the north edge of the grid, in the survey's own coordinates |
 | `grid.cell_ft` | Width and height of a cell |
 | `grid.base_ft`, `grid.step_ft` | How to turn a stored value into feet |
+| `grid.highest_floor_ft` | Ground above this elevation is left out |
 | `grid.from_wgs84` | Converts a latitude and longitude to the survey's own coordinates, see below |
 | `level_ft.min` | Lowest floor elevation, rounded down to 0.1 ft |
 | `level_ft.max` | Highest water level to accept. The lake's `settings.toml` says why |
@@ -123,6 +124,7 @@ Its tables are `row_runs` = 0, 2, 3, `run_col` = 1, 4, 0, `run_values` = 0, 2, 3
 | `gauge.sources[].kind` | `usgs` for the U.S. Geological Survey, or `state` for Colorado's Division of Water Resources |
 | `gauge.sources[].station` | The service's own ID for the gauge |
 | `gauge.sources[].parameter` | What to ask for. Only `usgs` has it. The state's is always `ELEV` |
+| `gauge.sources[].from_usgs` | The U.S. Geological Survey's gauge whose readings the state passes on. Left out when the gauge is not theirs |
 | `gauge.min_readings` | The fewest readings in the last 3 days to trust, about two days' worth |
 | `gauge.max_jump_ft` | The most that the median of the newest 8 readings may differ from the median of the last 3 days |
 | `ellipsoid_to_datum_ft` | Pueblo only. Converts a GPS height to the vertical datum, see below |
