@@ -1020,21 +1020,44 @@ describe('notices', () => {
 			expect(sent.map(({ body }) => body)).toEqual([warning]);
 		});
 
-		test('sends one every 24 hours, and at once when data came back and stopped again', async () => {
+		/** The hours, of the first 80 with a gauge that fails, in which one was sent, and the warnings. */
+		async function hours(at50: Answer) {
 			const times: number[] = [];
-			for (let i = 0; i <= 53; i++) {
+			for (let i = 0; i <= 80; i++) {
 				clock(noon + i * hour);
-				if (i > 0) usgs = down;
-				// The readings of 27 hours and before, so that it is silent again from 51 on.
-				if (i === 50) usgs = gives(usgsBody, () => feed().slice(0, -23 * 4));
+				if (i > 0) usgs = i === 50 ? at50 : down;
+				const before = criticals().length;
+				await finish();
+				if (criticals().length > before) times.push(i);
+			}
+			return { times, warnings: sent.length - criticals().length };
+		}
+
+		test('sends one every 24 hours, and at once when data came back and stopped again', async () => {
+			// Every failure has its warning all the while.
+			expect(await hours(gives(usgsBody, () => feed()))).toEqual({
+				times: [25, 49, 75],
+				warnings: 79,
+			});
+		});
+
+		test('waits out the 24 hours when what came back was itself 23 hours old', async () => {
+			const { times } = await hours(gives(usgsBody, () => feed().slice(0, -23 * 4)));
+
+			expect(times).toEqual([25, 49, 73]);
+		});
+
+		test('sends one every 24 hours for a feed that moves, but runs a day behind', async () => {
+			const times: number[] = [];
+			for (let i = 0; i <= 48; i++) {
+				clock(noon + i * hour);
+				usgs = gives(usgsBody, () => feed().slice(0, -97));
 				const before = criticals().length;
 				await finish();
 				if (criticals().length > before) times.push(i);
 			}
 
-			expect(times).toEqual([25, 49, 52]);
-			// Every failure has its warning all the while.
-			expect(sent).toHaveLength(53 + 3);
+			expect(times).toEqual([0, 24, 48]);
 		});
 
 		test.each<[string, typeof ntfy]>([

@@ -240,8 +240,7 @@ async function tellOfSilence(env: Env, lake: Lake, row: Row) {
 	const now = unixNow();
 	const last = await newest(env.DB, lake, now);
 	if (last === null || last >= now - day) return;
-	// One sent by `last + day` was about an earlier silence.
-	if (row.alerted_at !== null && row.alerted_at > Math.max(last + day, now - day)) return;
+	if (row.alerted_at !== null && row.alerted_at > now - day) return;
 	const sent = await notify(env, {
 		title: `No data for ${lake.id} in 24 hours`,
 		message:
