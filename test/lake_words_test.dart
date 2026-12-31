@@ -117,7 +117,7 @@ void main() {
         survey(
           'Blue Mesa Reservoir 2019 Sedimentation Survey',
           7521,
-          license: 'License not stated',
+          license: 'Public Domain',
         ),
         survey(
           'Pueblo Reservoir (Colorado) Sedimentation Survey Geospatial Data '

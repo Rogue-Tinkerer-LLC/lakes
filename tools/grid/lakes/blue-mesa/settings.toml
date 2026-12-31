@@ -35,8 +35,9 @@ publisher = "Bureau of Reclamation"
 title = "Blue Mesa Reservoir 2019 Sedimentation Survey"
 url = "https://www.usbr.gov/tsc/techreferences/reservoir.html"
 survey_year = 2019
-# The publisher gives no terms with this survey.
-license = "License not stated"
+# The publisher gives no terms with this survey. It is a work of the U.S. Government, so
+# it has no copyright: 17 U.S.C. 105.
+license = "Public Domain"
 
 [download]
 url = "https://www.usbr.gov/tsc/techreferences/reservoir/BlueMesaReservoir2019GISSurface.tif.zip"
