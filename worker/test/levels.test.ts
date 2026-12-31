@@ -836,6 +836,57 @@ describe('notices', () => {
 	}
 	const messages = () => sent.map(({ body }) => body.message);
 
+	describe('about Blue Mesa, whose gauge is hourly and whose level is good for a day', () => {
+		const blueMesa = lakes.find(({ id }) => id === 'blue-mesa')!;
+		const hourly = (newest: number[] = []) =>
+			gives(stateBody, () =>
+				readings({ now: noon, age: 0, step: hour, count: 72, rest: 7430.5, newest }),
+			);
+
+		test('serves a level for 24 hours and asks again when the next reading is due', async () => {
+			state = hourly();
+
+			expect(await finish([blueMesa])).toEqual({
+				water: { level: 7430.5, unit: 'ft' },
+				read_at: iso(noon),
+				source: 'state',
+				use_until: iso(noon + day),
+				refresh_after: iso(noon + hour + minute),
+			});
+			expect(asked[0].searchParams.get('abbrev')).toBe('BLMRESCO');
+		});
+
+		test('takes a change of up to 4 ft', async () => {
+			state = hourly(filled(8, 7434.4));
+			expect(await finish([blueMesa])).toMatchObject({ water: { level: 7434.4, unit: 'ft' } });
+
+			await env.DB.prepare('DELETE FROM lakes').run();
+			state = hourly(filled(8, 7434.6));
+			expect(await finish([blueMesa])).toMatchObject({ error: 'READINGS_NOT_TRUSTED' });
+		});
+
+		test('sends the critical notice at the attempt that finds the level expired', async () => {
+			state = hourly();
+			await finish([blueMesa]);
+			state = down;
+			const seen = [];
+			for (let time = noon + minute; time <= noon + 2 * day + hour; time += minute) {
+				vi.setSystemTime(time * 1000);
+				const before = sent.length;
+				const { water } = await finish([blueMesa]);
+				if (sent.slice(before).some(({ body }) => body.priority === 5)) {
+					seen.push({ time: iso(time), served: water !== undefined });
+				}
+				if (time === noon + day) expect(water).toBeDefined();
+			}
+
+			expect(seen).toEqual([
+				{ time: iso(noon + day + minute), served: false },
+				{ time: iso(noon + 2 * day + minute), served: false },
+			]);
+		});
+	});
+
 	const warning = {
 		topic: 'made-up-topic',
 		title: 'Gauge trouble at test-lake',
