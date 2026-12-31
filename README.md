@@ -3,9 +3,10 @@
 [![License: MPL 2.0](https://img.shields.io/badge/license-MPL--2.0-blue)](LICENSE)
 [![Dart ^3.14.4](https://img.shields.io/badge/Dart-%5E3.14.4-blue?logo=dart)](https://dart.dev)
 
-Lake Pueblo is a depth map of three lakes in Colorado, Pueblo Reservoir, Shadow Mountain Lake, and
-Blue Mesa Reservoir, for Android and iPhone. It is for reference only. It shows estimated depths,
-worked out from a survey of each lake floor and the lake's water level.
+Lake Pueblo is a depth map of four lakes for Android and iPhone. Pueblo Reservoir, Shadow Mountain
+Lake, and Blue Mesa Reservoir are in Colorado. Navajo Reservoir is in New Mexico and Colorado. The app
+is for reference only. It shows estimated depths, worked out from a survey of each lake floor and the
+lake's water level.
 
 **Estimate only. Not for navigation.** Nothing in the app measures the water. We make no claim about
 how accurate any depth is, or that any water is safe.
@@ -29,7 +30,7 @@ the U.S. Army Corps of Engineers, the National Park Service, or the U.S. Forest 
 
 The water level comes from the lake gauge, or you can type one in. Each map is stored in the app, so it
 needs no signal once it has a level for that lake. A level is used for up to 7 days, or up to 24 hours
-at Blue Mesa Reservoir.
+at Blue Mesa Reservoir and Navajo Reservoir.
 
 ## Privacy
 
@@ -61,6 +62,13 @@ the gauges below. One request is for every lake, so it does not say which one yo
   survey, and is not responsible for any mistake made in preparing the data.
 - **Blue Mesa Reservoir water level:** Colorado Division of Water Resources,
   [station BLMRESCO](https://dwr.state.co.us/Tools/Stations/BLMRESCO).
+- **Navajo Reservoir lake floor:** Bureau of Reclamation,
+  [Navajo Reservoir 2019 Sedimentation Survey](https://www.usbr.gov/tsc/techreferences/reservoir.html).
+  Public domain, a work of the U.S. Government. Reclamation gives no warranty with its report on the
+  survey, and is not responsible for any mistake made in preparing the data. The app merges the
+  survey's 5 ft cells into 10 ft cells, each with the highest floor in it.
+- **Navajo Reservoir water level:** U.S. Army Corps of Engineers,
+  [Navajo](https://water.usace.army.mil/overview/spa/locations/navajo).
 
 ## Building from source
 
