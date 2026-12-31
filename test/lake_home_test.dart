@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:lakes/about_page.dart';
 import 'package:lakes/depth_screen.dart';
 import 'package:lakes/lake.dart';
@@ -29,6 +30,25 @@ String _json(String id, String name, int place, {int hours = 168}) {
   final fit = (lake['grid'] as Map)['from_wgs84'] as Map;
   fit['lat0'] = north + place;
   return jsonEncode(lake);
+}
+
+/// A phone whose location is off until it is switched [on].
+class _FakeGeolocator extends GeolocatorPlatform {
+  bool on = false;
+  LocationPermission permission = LocationPermission.whileInUse;
+  int checks = 0;
+
+  @override
+  Future<bool> isLocationServiceEnabled() async {
+    checks++;
+    return on;
+  }
+
+  @override
+  Future<LocationPermission> checkPermission() async => permission;
+
+  @override
+  Future<LocationPermission> requestPermission() async => permission;
 }
 
 void main() {
@@ -84,7 +104,11 @@ void main() {
     }
   }
 
-  Future<void> show(WidgetTester tester, {String first = 'fern'}) async {
+  Future<void> show(
+    WidgetTester tester, {
+    String first = 'fern',
+    Stream<LocationUpdate>? updates,
+  }) async {
     tester.view.physicalSize = const Size(360, 740);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -100,7 +124,7 @@ void main() {
           lakes: lakes,
           first: first,
           openLake: open,
-          location: location.stream,
+          location: updates ?? location.stream,
           compass: compass.stream,
           fetchGaugeLevel: (lake) {
             lookups.add((lake.id, Completer()));
@@ -764,6 +788,82 @@ void main() {
       await show(tester);
       expect(asked(), ['fern', 'fern']);
     });
+  });
+
+  group('while there is no location to read', () {
+    late _FakeGeolocator phone;
+    setUp(() => GeolocatorPlatform.instance = phone = _FakeGeolocator());
+
+    void go(WidgetTester tester, List<AppLifecycleState> states) {
+      for (final state in states) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+    }
+
+    void leave(WidgetTester tester) => go(tester, [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]);
+
+    void comeBack(WidgetTester tester) => go(tester, [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]);
+
+    /// Lets the last wait run out.
+    Future<void> close(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 3));
+    }
+
+    for (final (name, on, reason) in [
+      ('off', false, strings.locationOff),
+      ('denied', true, strings.permissionDenied),
+    ]) {
+      testWidgets('it is looked for only with the app in view, when $name', (
+        tester,
+      ) async {
+        phone
+          ..on = on
+          ..permission = LocationPermission.deniedForever;
+        await show(tester, updates: locationUpdates());
+        expect(find.text(reason), findsOneWidget);
+        // The lake's own screen listens anew.
+        await pick(tester, 'Moss Lake');
+        expect(find.text(reason), findsOneWidget);
+        final before = phone.checks;
+        await tester.pump(const Duration(seconds: 2));
+        expect(phone.checks, before + 1);
+
+        leave(tester);
+        // One that is under way runs out.
+        await tester.pump(const Duration(seconds: 2));
+        final left = phone.checks;
+        await tester.pump(const Duration(minutes: 1));
+        await tester.pump(const Duration(minutes: 1));
+        expect(phone.checks, left);
+
+        // Switched the other way meanwhile, in the phone's settings.
+        phone.on = !on;
+        comeBack(tester);
+        await tester.pump();
+        await tester.pump();
+        expect(phone.checks, left + 1);
+        expect(
+          find.text(on ? strings.locationOff : strings.permissionDenied),
+          findsOneWidget,
+        );
+
+        await pick(tester, 'Fern Lake');
+        final after = phone.checks;
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pump(const Duration(seconds: 2));
+        expect(phone.checks, after + 2);
+        await close(tester);
+      });
+    }
   });
 
   testWidgets('closing the app lets go of the sensors', (tester) async {

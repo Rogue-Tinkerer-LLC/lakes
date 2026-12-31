@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_rotation_sensor/flutter_rotation_sensor.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -38,7 +39,8 @@ const _retry = Duration(seconds: 2);
 const maxFixAge = Duration(seconds: 15);
 
 /// Fixes for as long as someone listens, with the reason whenever there are
-/// none. Settings changed while the app is open are picked up by the retry.
+/// none. Settings changed while the app is open are picked up by the retry,
+/// which rests while the app is off screen.
 Stream<LocationUpdate> locationUpdates({String fakeFix = _fakeFix}) async* {
   if (!kReleaseMode && fakeFix.isNotEmpty) {
     if (parseFakeFix(fakeFix, DateTime.now()) != null) {
@@ -80,7 +82,20 @@ Stream<LocationUpdate> locationUpdates({String fakeFix = _fakeFix}) async* {
       yield NoFix(_failureReason(e));
     }
     await Future<void>.delayed(_retry);
+    await _inView();
   }
+}
+
+/// Ends at once with the app on screen, or else as soon as it is back.
+Future<void> _inView() async {
+  final state = WidgetsBinding.instance.lifecycleState;
+  if (state != AppLifecycleState.hidden && state != AppLifecycleState.paused) {
+    return;
+  }
+  final shown = Completer<void>();
+  final lifecycle = AppLifecycleListener(onShow: shown.complete);
+  await shown.future;
+  lifecycle.dispose();
 }
 
 /// The codes are the ones `MainActivity` sends. An error that names no cause
