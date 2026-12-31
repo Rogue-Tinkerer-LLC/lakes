@@ -1,0 +1,62 @@
+{
+  "format": 3,
+  "id": "blue-mesa",
+  "name": "Blue Mesa Reservoir",
+  "source": {
+    "publisher": "Bureau of Reclamation",
+    "title": "Blue Mesa Reservoir 2019 Sedimentation Survey",
+    "url": "https://www.usbr.gov/tsc/techreferences/reservoir.html",
+    "survey_year": 2019,
+    "license": "License not stated"
+  },
+  "horizontal_datum": "WGS84",
+  "vertical_datum": "RPVD",
+  "grid": {
+    "file": "floor.gz",
+    "rows": 5166,
+    "cols": 9020,
+    "west_ft": 2474623.557766,
+    "north_ft": 1257773.752637,
+    "cell_ft": 10.0,
+    "base_ft": 7100.0,
+    "step_ft": 0.1,
+    "highest_floor_ft": 7521.0,
+    "from_wgs84": {
+      "lon0": -107.177,
+      "lat0": 38.458,
+      "easting_ft": [
+        2519802.984197,
+        286312.913952,
+        6722.471892,
+        29.096787,
+        -4008.165503,
+        -0.076821
+      ],
+      "northing_ft": [
+        1231933.503391,
+        -5285.880955,
+        364126.631179,
+        1575.808482,
+        74.009056,
+        -4.19248
+      ]
+    }
+  },
+  "level_ft": {
+    "min": 7194.3,
+    "max": 7520.4
+  },
+  "level_max_age_hours": 24,
+  "gauge": {
+    "min_readings": 48,
+    "max_jump_ft": 4.0,
+    "sources": [
+      {
+        "kind": "state",
+        "station": "BLMRESCO"
+      }
+    ]
+  },
+  "magnetic_declination_deg": 8.42,
+  "magnetic_declination_date": "2026-12-27"
+}

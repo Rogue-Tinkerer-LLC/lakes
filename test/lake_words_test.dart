@@ -99,10 +99,10 @@ void main() {
     addTearDown(LicenseRegistry.reset);
     addTearDown(rootBundle.clear);
     registerLicenses();
-    final entries = await LicenseRegistry.licenses.take(4).toList();
-    String survey(String title, int feet) =>
-        'Lake floor data: Bureau of Reclamation, "$title". CC0 1.0, a public '
-        'domain dedication.\n\n'
+    final entries = await LicenseRegistry.licenses.take(5).toList();
+    const cc0 = 'CC0 1.0, a public domain dedication';
+    String survey(String title, int feet, {String license = cc0}) =>
+        'Lake floor data: Bureau of Reclamation, "$title". $license.\n\n'
         "This app keeps the survey's own cells. Elevations are rounded to 0.1 "
         'ft, and ground above $feet ft is left out. Reclamation provides the '
         'data "as is" and is not responsible for any mistake made in preparing '
@@ -114,6 +114,11 @@ void main() {
           entry.paragraphs.map((paragraph) => paragraph.text).join('\n\n'),
       ],
       [
+        survey(
+          'Blue Mesa Reservoir 2019 Sedimentation Survey',
+          7521,
+          license: 'License not stated',
+        ),
         survey(
           'Pueblo Reservoir (Colorado) Sedimentation Survey Geospatial Data '
           '2023',
@@ -128,6 +133,8 @@ void main() {
             'Recent USGS readings are provisional. They have not received '
             'final approval and may be revised. You use them at your own risk.',
         'Water level data: Colorado Division of Water Resources, station '
+            'BLMRESCO.\n\n'
+            'Water level data: Colorado Division of Water Resources, station '
             'PUERESCO, from U.S. Geological Survey gauge 07099350.\n\n'
             'Water level data: Colorado Division of Water Resources, station '
             'SHARESCO.\n\n'

@@ -20,6 +20,7 @@ The first run downloads the survey into `data/raw/`, which git ignores. Pueblo t
 
 | Lake | Survey download | Bytes | SHA-256 |
 | --- | --- | --- | --- |
+| `blue-mesa` | <https://www.usbr.gov/tsc/techreferences/reservoir/BlueMesaReservoir2019GISSurface.tif.zip> | 84,885,960 | `71feb56b490890bea0c84104acf4f8c0aa4c846bd206b7169d457dedf7970dc6` |
 | `pueblo` | <https://data.usbr.gov/rise/content-rise-public/rise/catalog-item/binary/Pueblo%20Reservoir%202023%20-%20Topobathymetric%20Data_0.zip> | 132,520,661 | `72343da95f8a63f99de1d1b3acf5a4c75726e798f76eae144fdcefad8ea3c9a2` |
 | `shadow-mountain` | <https://data.usbr.gov/rise/content-rise-public/rise/catalog-item/binary/Shadow%20Mountain%20Lake%202019%20-%20Topobathymetric%20Data.zip> | 4,976,349 | `a7a4daf8c52dd6c88fde79ae3e590c6583a56123cfe2cab260124a760170c7a8` |
 
@@ -45,6 +46,7 @@ The tests in `test_lakegrid.py` need only the repository. The tests in `test_sur
 
 | Lake | Cells | Cut above | Coordinates | Vertical datum |
 | --- | --- | --- | --- | --- |
+| `blue-mesa` | 10 ft | 7521 ft | NAD83(2011) Colorado Central State Plane (EPSG:6428) | RPVD, 4.71 ft lower than NAVD88 |
 | `pueblo` | 5 ft | 4900 ft | NAD27 Colorado South State Plane (EPSG:26755) | NGVD29 |
 | `shadow-mountain` | 5 ft | 8370 ft | NAD83(2011) Colorado North State Plane (EPSG:6430) | RPVD, 6.22 ft lower than NAVD88 |
 
@@ -69,7 +71,7 @@ For Pueblo:
 
 The points that miss are within about 0.15 ft of a cell edge, and read the cell next door.
 
-Shadow Mountain's largest misfit is 0.0002 ft, since its conversion needs no correction grids.
+The largest misfit is 0.0002 ft at Shadow Mountain and 0.026 ft at Blue Mesa. Their conversions need no correction grids.
 
 Pueblo's exact conversion jumps by about 0.24 ft at longitude -104.875 and by about 0.08 ft at latitude 38.325, because of how the correction grids are read there. A smooth formula has to split each jump, and a higher degree does not lower the largest misfit.
 

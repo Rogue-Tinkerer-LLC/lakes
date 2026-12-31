@@ -73,6 +73,7 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/lakes/blue-mesa/
     - assets/lakes/pueblo/
     - assets/lakes/shadow-mountain/
     - assets/legal/
