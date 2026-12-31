@@ -23,7 +23,6 @@ import {
 	stateBody,
 	stateLake,
 	usaceBody,
-	usaceLake,
 	usgsBody,
 } from './fixtures';
 import navajo from './navajo.json';
@@ -893,7 +892,8 @@ describe('notices', () => {
 		});
 	});
 
-	describe('about a gauge of the Corps of Engineers', () => {
+	describe('about Navajo, whose gauge is hourly and of the Corps of Engineers', () => {
+		const navajoLake = lakes.find(({ id }) => id === 'navajo')!;
 		const hourly = (newest: number[] = []) =>
 			readings({ now: noon, age: 0, step: hour, count: 72, rest: 6076.6, newest });
 		const served = {
@@ -910,7 +910,7 @@ describe('notices', () => {
 		test('serves a level for 24 hours and asks again when the next reading is due', async () => {
 			const timeout = vi.spyOn(AbortSignal, 'timeout');
 
-			expect(await finish([usaceLake])).toEqual({
+			expect(await finish([navajoLake])).toEqual({
 				...served,
 				refresh_after: iso(noon + hour + minute),
 			});
@@ -919,15 +919,15 @@ describe('notices', () => {
 			expect(sent).toEqual([]);
 
 			vi.setSystemTime((noon + hour + minute - 1) * 1000);
-			await finish([usaceLake]);
+			await finish([navajoLake]);
 			expect(asked).toHaveLength(1);
 			vi.setSystemTime((noon + hour + minute) * 1000);
-			await finish([usaceLake]);
+			await finish([navajoLake]);
 			expect(asked).toHaveLength(2);
 		});
 
 		test('logs the readings under the source and its station', async () => {
-			await finish([usaceLake]);
+			await finish([navajoLake]);
 
 			const { results } = await env.DB.prepare(
 				'SELECT source, station, count(*) AS n FROM readings GROUP BY source, station',
@@ -943,7 +943,7 @@ describe('notices', () => {
 			vi.setSystemTime(now * 1000);
 			usace = () => Response.json(navajo);
 
-			expect(await finish([usaceLake])).toEqual({
+			expect(await finish([navajoLake])).toEqual({
 				water: { level: 6076.61, unit: 'ft' },
 				read_at: '2026-12-31T21:00:00Z',
 				source: 'usace',
@@ -959,22 +959,22 @@ describe('notices', () => {
 				return Response.json({ units: 'ft', values: [...values, ...empty] });
 			};
 
-			expect(await finish([usaceLake])).toMatchObject(served);
+			expect(await finish([navajoLake])).toMatchObject(served);
 			expect(sent).toEqual([]);
 		});
 
-		test('takes a change of up to 4 ft', async () => {
-			usace = gives(usaceBody, () => hourly(filled(8, 6080.5)));
-			expect(await finish([usaceLake])).toMatchObject({ water: { level: 6080.5, unit: 'ft' } });
+		test('takes a change of up to 12 ft', async () => {
+			usace = gives(usaceBody, () => hourly(filled(8, 6064.7)));
+			expect(await finish([navajoLake])).toMatchObject({ water: { level: 6064.7, unit: 'ft' } });
 
 			await env.DB.prepare('DELETE FROM lakes').run();
-			usace = gives(usaceBody, () => hourly(filled(8, 6080.7)));
-			expect(await finish([usaceLake])).toEqual({
+			usace = gives(usaceBody, () => hourly(filled(8, 6064.5)));
+			expect(await finish([navajoLake])).toEqual({
 				error: 'READINGS_NOT_TRUSTED',
 				try_again_after: iso(noon + hour),
 			});
 			expect(messages()).toEqual([
-				'The usace source (Navajo.Elev.Inst.1Hour.0.DCP-rev) of usace-lake ' +
+				'The usace source (Navajo.Elev.Inst.1Hour.0.DCP-rev) of navajo ' +
 					'gave readings whose values failed the checks.',
 			]);
 		});
@@ -1010,17 +1010,17 @@ describe('notices', () => {
 			usace = answer;
 			const failed = { error: 'UPSTREAM_UNAVAILABLE', try_again_after: iso(noon + hour) };
 
-			expect(await finish([usaceLake])).toEqual(failed);
+			expect(await finish([navajoLake])).toEqual(failed);
 			vi.setSystemTime((noon + hour - 1) * 1000);
-			expect(await finish([usaceLake])).toEqual(failed);
+			expect(await finish([navajoLake])).toEqual(failed);
 			expect(asked).toHaveLength(1);
 			expect(messages()).toEqual([
-				`The usace source (Navajo.Elev.Inst.1Hour.0.DCP-rev) of usace-lake ${what}.`,
+				`The usace source (Navajo.Elev.Inst.1Hour.0.DCP-rev) of navajo ${what}.`,
 			]);
 
 			vi.setSystemTime((noon + hour) * 1000);
 			usace = gives(usaceBody, hourly);
-			expect(await finish([usaceLake])).toMatchObject(served);
+			expect(await finish([navajoLake])).toMatchObject(served);
 		});
 	});
 

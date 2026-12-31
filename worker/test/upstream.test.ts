@@ -1,10 +1,9 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { ask, parseState, parseUsace, parseUsgs } from '../src/upstream';
-import { at, lake, stateBody, usaceBody, usaceLake, usgsBody } from './fixtures';
+import { at, lake, stateBody, usace, usaceBody, usgsBody } from './fixtures';
 import navajo from './navajo.json';
 
 const [usgs, state] = lake.gauge.sources;
-const [usace] = usaceLake.gauge.sources;
 const reading = { time: at('2027-06-01T11:45:00Z'), feet: 4861.75 };
 
 describe('parseState', () => {

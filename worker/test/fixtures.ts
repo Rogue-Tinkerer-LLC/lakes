@@ -1,4 +1,4 @@
-import type { Lake } from '../src/lake';
+import type { Lake, Source } from '../src/lake';
 import type { Reading } from '../src/reading';
 
 export const minute = 60;
@@ -31,16 +31,11 @@ export const stateLake: Lake = {
 	gauge: { ...lake.gauge, sources: [{ kind: 'state', station: 'ANOTHER' }] },
 };
 
-/** With a gauge of the Corps of Engineers alone, read each hour. */
-export const usaceLake: Lake = {
-	id: 'usace-lake',
-	level_ft: { min: 5900, max: 6101 },
-	level_max_age_hours: 24,
-	gauge: {
-		min_readings: 48,
-		max_jump_ft: 4,
-		sources: [{ kind: 'usace', office: 'SPA', station: 'Navajo.Elev.Inst.1Hour.0.DCP-rev' }],
-	},
+/** A gauge of the Corps of Engineers. */
+export const usace: Source = {
+	kind: 'usace',
+	office: 'SPA',
+	station: 'Navajo.Elev.Inst.1Hour.0.DCP-rev',
 };
 
 /** Three days of readings every 15 minutes, newest first in `newest`, and all earlier ones at `rest`. */
