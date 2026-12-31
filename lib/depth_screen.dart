@@ -95,7 +95,10 @@ class _DepthScreenState extends State<DepthScreen> {
 
   /// Null while the app is off screen, so that the sensor can rest.
   StreamSubscription<double>? _compass;
-  late final Timer _tick;
+
+  /// Keeps ages current and notices when fixes stop coming. Null while the app
+  /// is off screen, too.
+  Timer? _tick;
   late final AppLifecycleListener _lifecycle;
 
   /// Runs while the field holds typing that is not in use yet.
@@ -154,12 +157,11 @@ class _DepthScreenState extends State<DepthScreen> {
     if (lifecycleState != AppLifecycleState.hidden &&
         lifecycleState != AppLifecycleState.paused) {
       _startCompass();
+      _startTick();
     }
-    // Keeps ages current and notices when fixes stop coming.
-    _tick = Timer.periodic(const Duration(seconds: 1), (_) => _onTick());
     _lifecycle = AppLifecycleListener(
-      onShow: _startCompass,
-      onHide: _stopCompass,
+      onShow: _onShow,
+      onHide: _onHide,
       onResume: _askGauge,
     );
     if (widget.gaugeAsk case final ask?) unawaited(_awaitGauge(ask));
@@ -169,7 +171,7 @@ class _DepthScreenState extends State<DepthScreen> {
   @override
   void dispose() {
     _lifecycle.dispose();
-    _tick.cancel();
+    _tick?.cancel();
     _typing?.cancel();
     _boatWait?.cancel();
     _compass?.cancel();
@@ -213,6 +215,22 @@ class _DepthScreenState extends State<DepthScreen> {
     // Even with the screen closed, for the next time its lake is open.
     if (level != null && !older) screen.onGaugeLevelChanged(level);
   }
+
+  void _onShow() {
+    _startCompass();
+    _startTick();
+    // For what got too old meanwhile.
+    _onTick();
+  }
+
+  void _onHide() {
+    _stopCompass();
+    _tick?.cancel();
+    _tick = null;
+  }
+
+  void _startTick() =>
+      _tick ??= Timer.periodic(const Duration(seconds: 1), (_) => _onTick());
 
   void _startCompass() => _compass ??= widget.compass.listen(
     _onCompass,

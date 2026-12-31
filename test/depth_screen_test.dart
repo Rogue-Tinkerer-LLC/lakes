@@ -396,6 +396,50 @@ void main() {
       expect(compass.hasListener, isTrue);
     });
 
+    testWidgets('nothing is checked until the app is back', (tester) async {
+      await show(tester, savedLevel: typed);
+      await fixAt(tester, 0);
+      expect(readout('21 ft'), findsOneWidget);
+      await go(tester, away);
+      now = noon.add(const Duration(days: 8));
+      await tester.pump(const Duration(seconds: 5));
+      expect(stored, isEmpty);
+
+      // At once, with no second gone by.
+      await go(tester, back);
+      expect(stored, [null]);
+      expect(find.textContaining('Entered'), findsNothing);
+      expect(readout('21 ft'), findsNothing);
+      expect(lookups, hasLength(2));
+    });
+
+    testWidgets('the checks go on once the app is back', (tester) async {
+      await show(tester, savedLevel: typed);
+      await go(tester, away);
+      await go(tester, back);
+      expect(stored, isEmpty);
+
+      now = noon.add(const Duration(days: 8));
+      await tester.pump(const Duration(seconds: 1));
+      expect(stored, [null]);
+    });
+
+    testWidgets('a position that got old is gone at once', (tester) async {
+      await show(tester, savedLevel: typed);
+      await fixAt(tester, 0);
+      await go(tester, away);
+      now = noon.add(const Duration(seconds: 16));
+      await go(tester, back);
+
+      expect(
+        readout(
+          'No recent GPS position, so there is no depth. The last one was 16 '
+          'seconds ago.',
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('a moving boat keeps its heading', (tester) async {
       await show(tester);
       compass.add(45);
