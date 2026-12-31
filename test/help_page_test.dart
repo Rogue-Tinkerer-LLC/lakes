@@ -31,8 +31,9 @@ final entries = [
   (strings.helpMapBoatTitle, strings.helpMapBoat),
   (strings.helpMapWrongTitle, strings.helpMapWrong),
   (
-    'The screen',
-    'The screen stays on while the app is open. This uses more battery.',
+    'Battery use',
+    'The screen stays on the whole time the app is open. If you allow location, '
+        'the app uses GPS the whole time too. This uses more battery.',
   ),
   (strings.helpBottomTitle, strings.helpBottom(2023)),
   (strings.helpPositionTitle, strings.helpPosition),
