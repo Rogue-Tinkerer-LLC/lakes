@@ -7,6 +7,8 @@ export interface Keys {
 	DWR_API_KEY?: string;
 }
 
+const unreadable = 'answered with nothing that can be read as readings';
+
 const userAgent = 'lakes-levels (+https://github.com/Rogue-Tinkerer-LLC/lakes)';
 
 /** The U.S. Geological Survey's readings of its gauge since the start of a day. */
@@ -71,13 +73,16 @@ function reading(time: unknown, feet: unknown): Reading[] {
 	return [{ time: Math.floor(ms / 1000), feet: feet as number }];
 }
 
-/** The source's readings since a time. None when it fails in any way at all. */
+/**
+ * The source's readings since a time, at least one, or what it did instead in plain words. Those
+ * never quote an error, which could hold the address.
+ */
 export async function ask(
 	source: Source,
 	since: number,
 	keys: Keys,
 	timeoutMs: number,
-): Promise<Reading[]> {
+): Promise<Reading[] | string> {
 	const [url, parse, header, key] =
 		source.kind === 'usgs'
 			? ([usgsUrl(source, since), parseUsgs, 'X-Api-Key', keys.USGS_API_KEY] as const)
@@ -89,8 +94,11 @@ export async function ask(
 			redirect: 'manual',
 			signal: AbortSignal.timeout(timeoutMs),
 		});
-		return response.status === 200 ? parse(await response.text()) : [];
-	} catch {
-		return [];
+		if (response.status !== 200) return `answered with HTTP status ${response.status}`;
+		const readings = parse(await response.text());
+		return readings.length > 0 ? readings : unreadable;
+	} catch (error) {
+		if (error instanceof SyntaxError) return unreadable;
+		return Object(error).name === 'TimeoutError' ? 'took too long to answer' : 'gave no answer';
 	}
 }

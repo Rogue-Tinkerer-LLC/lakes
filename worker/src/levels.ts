@@ -176,7 +176,7 @@ async function refresh(env: Env, lake: Lake, held: Row) {
 		const readings = await ask(source, now - history, env, upstreamBudgetMs / sources.length);
 		// A reading can come while we wait for it.
 		now = unixNow();
-		if (readings.length === 0) {
+		if (typeof readings === 'string') {
 			await noteFailure(env.DB, lake, source, now);
 			continue;
 		}

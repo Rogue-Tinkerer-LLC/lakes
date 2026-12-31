@@ -158,20 +158,25 @@ describe('ask', () => {
 		...JSON.parse(usgsBody([reading])),
 		...JSON.parse(stateBody([reading])),
 	});
-	test.each<[string, () => Response | Promise<Response>]>([
-		['no connection', () => Promise.reject(new TypeError('offline'))],
-		['a status of 403', () => new Response(good, { status: 403 })],
-		['a status of 429', () => new Response(good, { status: 429 })],
-		['no records', () => new Response('returns zero records', { status: 404 })],
-		['a redirect', () => new Response(null, { status: 302 })],
-		['a server error', () => new Response(good, { status: 500 })],
-		['a page that is not JSON', () => new Response('<html>')],
-		['another shape', () => new Response('{"value": 4861}')],
-	])('gives nothing after %s', async (_, make) => {
+	const unread = 'answered with nothing that can be read as readings';
+	test.each<[string, () => Response | Promise<Response>, string]>([
+		['no connection', () => Promise.reject(new TypeError('offline')), 'gave no answer'],
+		['a status of 403', () => new Response(good, { status: 403 }), 'answered with HTTP status 403'],
+		['a status of 429', () => new Response(good, { status: 429 }), 'answered with HTTP status 429'],
+		[
+			'no records',
+			() => new Response('returns zero records', { status: 404 }),
+			'answered with HTTP status 404',
+		],
+		['a redirect', () => new Response(null, { status: 302 }), 'answered with HTTP status 302'],
+		['a server error', () => new Response(good, { status: 500 }), 'answered with HTTP status 500'],
+		['a page that is not JSON', () => new Response('<html>'), unread],
+		['another shape', () => new Response('{"value": 4861}'), unread],
+	])('says what went wrong after %s', async (_, make, why) => {
 		answer(make);
 
-		expect(await ask(usgs, since, {}, 1000)).toEqual([]);
-		expect(await ask(state, since, {}, 1000)).toEqual([]);
+		expect(await ask(usgs, since, {}, 1000)).toBe(why);
+		expect(await ask(state, since, {}, 1000)).toBe(why);
 	});
 
 	test('gives up at the timeout', async () => {
@@ -181,7 +186,7 @@ describe('ask', () => {
 		);
 		vi.stubGlobal('fetch', fetch);
 
-		expect(await ask(usgs, since, {}, 20)).toEqual([]);
+		expect(await ask(usgs, since, {}, 20)).toBe('took too long to answer');
 		expect(fetch.mock.calls[0][1].signal?.reason).toMatchObject({ name: 'TimeoutError' });
 	});
 });
