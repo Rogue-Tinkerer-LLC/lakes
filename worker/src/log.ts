@@ -63,17 +63,20 @@ export async function logged(
 	return results;
 }
 
-/** The time of the newest reading the log holds from any of the lake's sources, up to `now`. */
-export function newest(db: D1Database, lake: Lake, now: number) {
+/**
+ * The time of the newest reading the log holds from any of the lake's sources, but for those dated
+ * later than they were seen.
+ */
+export function newest(db: D1Database, lake: Lake) {
 	// Source by source, since the index finds each one's newest without going through the log.
 	return db
 		.prepare(
 			`SELECT max((
 				SELECT max(read_at) FROM readings
 				WHERE lake = ?1 AND source = value ->> 'kind' AND station = value ->> 'station'
-					AND read_at <= ?2
-			)) AS time FROM json_each(?3)`,
+					AND read_at <= seen_at
+			)) AS time FROM json_each(?2)`,
 		)
-		.bind(lake.id, now, JSON.stringify(lake.gauge.sources))
+		.bind(lake.id, JSON.stringify(lake.gauge.sources))
 		.first<number>('time');
 }

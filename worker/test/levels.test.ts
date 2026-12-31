@@ -1048,6 +1048,20 @@ describe('notices', () => {
 			expect(criticals()).toEqual([critical]);
 		});
 
+		test('does not count one either once its time has come', async () => {
+			const times: number[] = [];
+			for (let i = 0; i <= 73; i++) {
+				clock(noon + i * hour);
+				const ahead = { time: noon + 2 * day, feet: 4861.7 };
+				usgs = i === 0 ? gives(usgsBody, () => [...feed(), ahead]) : down;
+				const before = criticals().length;
+				await finish();
+				if (criticals().length > before) times.push(i);
+			}
+
+			expect(times).toEqual([25, 49, 73]);
+		});
+
 		test('sends none for a lake that never had a reading', async () => {
 			usgs = down;
 			await finish();

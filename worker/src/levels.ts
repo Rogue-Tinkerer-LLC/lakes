@@ -244,7 +244,7 @@ const warn = (lake: Lake, { kind, station }: Source, what: string): Notice => ({
 async function tellOfSilence(env: Env, lake: Lake, row: Row) {
 	if (!env.NTFY_URL || !env.NTFY_TOPIC) return;
 	const now = unixNow();
-	const last = await newest(env.DB, lake, now);
+	const last = await newest(env.DB, lake);
 	if (last === null || last >= now - day) return;
 	if (row.alerted_at !== null && row.alerted_at > now - day) return;
 	const sent = await notify(env, {
