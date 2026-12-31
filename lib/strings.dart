@@ -67,6 +67,7 @@ const stateDisclaimer =
 
 // The menu.
 const mapsTitle = 'Maps';
+const settingsTitle = 'Settings';
 const aboutTitle = 'About';
 const helpTitle = 'Help';
 const termsTitle = 'Terms of service';
@@ -74,6 +75,10 @@ const privacyTitle = 'Privacy policy';
 const licensesTitle = 'Licenses';
 const dedication =
     'This app is dedicated to Travis Thomsen, my brother in Christ.';
+
+// Settings.
+const keepScreenOnTitle = 'Keep the screen on';
+const keepScreenOnCost = 'Uses more battery.';
 
 // Links, which open in the phone's browser.
 const sourceCodeUrl = 'https://github.com/Rogue-Tinkerer-LLC/lakes';

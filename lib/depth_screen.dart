@@ -46,6 +46,7 @@ class DepthScreen extends StatefulWidget {
     this.gaugeAsk,
     required this.fetchGaugeLevel,
     required this.onGaugeLevelChanged,
+    required this.keepScreenOn,
     this.now = DateTime.now,
   });
 
@@ -73,6 +74,9 @@ class DepthScreen extends StatefulWidget {
 
   /// Called for an answer that comes after this screen has closed, too.
   final ValueChanged<SavedLevel> onGaugeLevelChanged;
+
+  /// The setting, for the menu.
+  final ValueNotifier<bool> keepScreenOn;
   final DateTime Function() now;
 
   @override
@@ -503,6 +507,7 @@ class _DepthScreenState extends State<DepthScreen> {
           lake: widget.lake,
           lakes: widget.lakes,
           onOpenLake: widget.onOpenLake,
+          keepScreenOn: widget.keepScreenOn,
         ),
         drawerEdgeDragWidth: menuEdge + MediaQuery.paddingOf(context).left,
         onDrawerChanged: (isOpen) {

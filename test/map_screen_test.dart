@@ -56,6 +56,7 @@ void main() {
   });
 
   Widget screen({bool level = true}) => DepthScreen(
+    keepScreenOn: ValueNotifier(false),
     lake: lake,
     lakes: const [],
     onOpenLake: (_) {},

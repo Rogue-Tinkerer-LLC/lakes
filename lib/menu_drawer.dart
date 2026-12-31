@@ -5,6 +5,7 @@ import 'app_version.dart';
 import 'help_page.dart';
 import 'lake.dart';
 import 'legal_page.dart';
+import 'settings_page.dart';
 import 'strings.dart' as strings;
 
 /// The menu that slides out from the top left corner.
@@ -14,6 +15,7 @@ class MenuDrawer extends StatelessWidget {
     required this.lake,
     required this.lakes,
     required this.onOpenLake,
+    required this.keepScreenOn,
   });
 
   /// The one whose map is open.
@@ -23,6 +25,8 @@ class MenuDrawer extends StatelessWidget {
 
   /// Called with the id of the one to open.
   final ValueChanged<String> onOpenLake;
+
+  final ValueNotifier<bool> keepScreenOn;
 
   /// Closes the drawer first, so the way back does not lead to an open one.
   void _open(BuildContext context, WidgetBuilder page) {
@@ -72,6 +76,12 @@ class MenuDrawer extends StatelessWidget {
               },
             ),
           const Divider(),
+          ListTile(
+            leading: const Icon(Icons.settings_outlined),
+            title: const Text(strings.settingsTitle),
+            onTap: () =>
+                _open(context, (_) => SettingsPage(keepScreenOn: keepScreenOn)),
+          ),
           ListTile(
             leading: const Icon(Icons.info_outline),
             title: const Text(strings.aboutTitle),

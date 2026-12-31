@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lakes/agreement.dart';
 import 'package:lakes/depth_screen.dart';
+import 'package:lakes/keep_screen_on.dart';
 import 'package:lakes/lake_home.dart';
 import 'package:lakes/legal_page.dart';
 import 'package:lakes/main.dart' as app;
@@ -123,7 +124,7 @@ void main() {
     expect(find.byType(LegalText), findsNothing);
     expect(channels, usesLocation);
     expect(channels, readsCompass);
-    expect(channels, keepsScreenOn);
+    expect(channels, isNot(keepsScreenOn));
     // The USGS, then the state.
     expect(network.clients, 2);
     final json = await SharedPreferencesAsync().getString('terms_agreement');
@@ -136,6 +137,18 @@ void main() {
       DateTime.now().difference(DateTime.parse(saved['agreed_at'] as String)),
       lessThan(const Duration(minutes: 1)),
     );
+    await quit(tester);
+  });
+
+  testWidgets('keeps the screen on when set to, once agreed', (tester) async {
+    await saveKeepScreenOn(true);
+    await launch(tester);
+    expect(channels, isNot(keepsScreenOn));
+
+    await tester.tap(find.text('I agree'));
+    await tester.pump();
+    await untilLakeOpens(tester);
+    expect(channels, keepsScreenOn);
     await quit(tester);
   });
 

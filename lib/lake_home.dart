@@ -28,6 +28,7 @@ class LakeHome extends StatefulWidget {
     required this.location,
     required this.compass,
     required this.fetchGaugeLevel,
+    required this.keepScreenOn,
     this.now = DateTime.now,
   });
 
@@ -42,6 +43,9 @@ class LakeHome extends StatefulWidget {
   /// Listened to again for each lake.
   final Stream<double> compass;
   final Future<SavedLevel?> Function(Lake lake) fetchGaugeLevel;
+
+  /// The setting, for the menu.
+  final ValueNotifier<bool> keepScreenOn;
   final DateTime Function() now;
 
   @override
@@ -160,6 +164,7 @@ class _LakeHomeState extends State<LakeHome> {
         return answer;
       },
       onGaugeLevelChanged: (level) => saveGaugeLevel(lake.id, level),
+      keepScreenOn: widget.keepScreenOn,
       now: widget.now,
     );
   }

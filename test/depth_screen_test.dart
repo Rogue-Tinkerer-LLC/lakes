@@ -19,6 +19,7 @@ import 'package:lakes/level.dart';
 import 'package:lakes/licenses.dart';
 import 'package:lakes/location.dart';
 import 'package:lakes/map_readout.dart';
+import 'package:lakes/settings_page.dart';
 import 'package:lakes/strings.dart' as strings;
 import 'package:lakes/theme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -83,6 +84,7 @@ void main() {
       MaterialApp(
         theme: theme ?? darkTheme,
         home: DepthScreen(
+          keepScreenOn: ValueNotifier(false),
           lake: onLake ?? lake,
           lakes: lakes,
           onOpenLake: (_) {},
@@ -1843,6 +1845,7 @@ void main() {
         [
           'Pueblo Reservoir',
           'Shadow Mountain Lake',
+          'Settings',
           'About',
           'Help',
           'Terms of service',
@@ -1853,6 +1856,7 @@ void main() {
     });
 
     for (final (title, page) in [
+      ('Settings', find.byType(SettingsPage)),
       ('About', find.byType(AboutPage)),
       ('Help', find.byType(HelpPage)),
       (

@@ -6,6 +6,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'agreement.dart';
 import 'gauge.dart';
+import 'keep_screen_on.dart';
 import 'lake_assets.dart';
 import 'lake_home.dart';
 import 'level.dart';
@@ -21,10 +22,11 @@ const _firstLakeId = 'pueblo';
 Future<void> main() async {
   registerLicenses();
   WidgetsFlutterBinding.ensureInitialized();
-  final (lakes, lastLake, agreement) = await (
+  final (lakes, lastLake, agreement, keepScreenOn) = await (
     loadLakes(rootBundle),
     loadLastLake(),
     loadAgreement(),
+    loadKeepScreenOn(),
   ).wait;
   runApp(
     MaterialApp(
@@ -33,19 +35,20 @@ Future<void> main() async {
       darkTheme: darkTheme,
       home: TermsGate(
         agreement: agreement,
-        start: () {
-          unawaited(WakelockPlus.enable());
-          return LakeHome(
-            lakes: lakes,
-            first: lakes.any((lake) => lake.id == lastLake)
-                ? lastLake!
-                : _firstLakeId,
-            openLake: _openLake,
-            location: locationUpdates(),
-            compass: compassUpdates(),
-            fetchGaugeLevel: fetchGaugeLevel,
-          );
-        },
+        start: () => LakeHome(
+          lakes: lakes,
+          first: lakes.any((lake) => lake.id == lastLake)
+              ? lastLake!
+              : _firstLakeId,
+          openLake: _openLake,
+          location: locationUpdates(),
+          compass: compassUpdates(),
+          fetchGaugeLevel: fetchGaugeLevel,
+          keepScreenOn: keepScreenOnSetting(
+            keepScreenOn,
+            wakelock: WakelockPlus.toggle,
+          ),
+        ),
       ),
     ),
   );

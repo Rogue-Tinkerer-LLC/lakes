@@ -96,6 +96,7 @@ void main() {
       MaterialApp(
         theme: darkTheme,
         home: LakeHome(
+          keepScreenOn: ValueNotifier(false),
           lakes: lakes,
           first: first,
           openLake: open,
