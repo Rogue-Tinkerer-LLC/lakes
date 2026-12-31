@@ -57,6 +57,8 @@ void main() {
 
   Widget screen({bool level = true}) => DepthScreen(
     lake: lake,
+    lakes: const [],
+    onOpenLake: (_) {},
     location: location.stream,
     compass: compass.stream,
     savedLevel: level ? typed : null,
@@ -2228,7 +2230,7 @@ void main() {
 
         await show(tester, size: Size(width, 740), scale: scale);
         check('no boat');
-        final title = tester.getRect(find.text(strings.appName));
+        final title = tester.getRect(find.text(lake.name));
         expect(
           title.right,
           lessThanOrEqualTo(

@@ -13,6 +13,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
+import 'fixtures.dart';
+
 class _Offline extends HttpOverrides {
   @override
   HttpClient createHttpClient(SecurityContext? context) =>
@@ -74,12 +76,58 @@ void main() {
       addTearDown(() => messenger.allMessagesHandler = null);
       await tester.runAsync(app.main);
       await tester.pump();
+      await untilLakeOpens(tester);
       final screen = tester.widget<DepthScreen>(find.byType(DepthScreen));
       // Close the app and let its retry timer run out.
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 5));
       return screen;
     }
+
+    for (final (name, last, opened, title) in [
+      ('none before it', null, 'pueblo', 'Pueblo Reservoir'),
+      (
+        'the last one',
+        'shadow-mountain',
+        'shadow-mountain',
+        'Shadow Mountain Lake',
+      ),
+      ('a last one that is gone', 'atlantis', 'pueblo', 'Pueblo Reservoir'),
+    ]) {
+      testWidgets('is for the lake that opens after $name', (tester) async {
+        final at = DateTime.now();
+        await saveLevel('pueblo', SavedLevel(4870, LevelSource.typed, at));
+        await saveLevel(
+          'shadow-mountain',
+          SavedLevel(8366, LevelSource.typed, at),
+        );
+        if (last != null) await saveLastLake(last);
+
+        final screen = await launch(tester);
+
+        expect(screen.lake.id, opened);
+        expect(screen.lake.name, title);
+        expect(screen.savedLevel?.feet, opened == 'pueblo' ? 4870 : 8366);
+        expect(
+          [for (final lake in screen.lakes) lake.name],
+          ['Pueblo Reservoir', 'Shadow Mountain Lake'],
+        );
+        expect(await loadLastLake(), opened);
+      });
+    }
+
+    testWidgets("must be in the opened lake's own range", (tester) async {
+      await saveLastLake('shadow-mountain');
+      // Fine for Pueblo.
+      await saveLevel(
+        'shadow-mountain',
+        SavedLevel(4870, LevelSource.typed, DateTime.now()),
+      );
+      final screen = await launch(tester);
+
+      expect(screen.savedLevel, isNull);
+      expect(await loadLevel('shadow-mountain'), isNull);
+    });
 
     testWidgets('from an earlier version of the app is used', (tester) async {
       final at = DateTime.now().toUtc().toIso8601String();

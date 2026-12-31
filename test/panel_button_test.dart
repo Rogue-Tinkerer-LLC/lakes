@@ -47,6 +47,8 @@ void main() {
         theme: theme ?? darkTheme,
         home: DepthScreen(
           lake: lake,
+          lakes: const [],
+          onOpenLake: (_) {},
           location: const Stream.empty(),
           compass: const Stream.empty(),
           savedLevel: saved,
@@ -438,6 +440,8 @@ void main() {
                 started++;
                 return DepthScreen(
                   lake: lake,
+                  lakes: const [],
+                  onOpenLake: (_) {},
                   location: const Stream.empty(),
                   compass: const Stream.empty(),
                   savedLevel: null,

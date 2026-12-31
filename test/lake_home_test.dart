@@ -1,0 +1,537 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lakes/about_page.dart';
+import 'package:lakes/depth_screen.dart';
+import 'package:lakes/lake.dart';
+import 'package:lakes/lake_home.dart';
+import 'package:lakes/level.dart';
+import 'package:lakes/level_store.dart';
+import 'package:lakes/location.dart';
+import 'package:lakes/map_painter.dart';
+import 'package:lakes/map_readout.dart';
+import 'package:lakes/strings.dart' as strings;
+import 'package:lakes/theme.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
+import 'fixtures.dart';
+
+/// One row of three cells with a floor at 4840 ft, a degree of latitude north
+/// of the last lake for each [place].
+String _json(String id, String name, int place, {int hours = 168}) {
+  final lake = jsonDecode(
+    lakeJson(id: id, name: name, cols: 3, maxLevelAgeHours: hours),
+  ) as Map<String, Object?>;
+  final fit = (lake['grid'] as Map)['from_wgs84'] as Map;
+  fit['lat0'] = north + place;
+  return jsonEncode(lake);
+}
+
+void main() {
+  setUpAll(loadInter);
+
+  final files = {
+    'fern': _json('fern', 'Fern Lake', 0),
+    'moss': _json('moss', 'Moss Lake', 1, hours: 24),
+    'reed': _json('reed', 'Reed Lake', 2),
+  };
+  final lakes = [for (final json in files.values) LakeInfo.decode(json)];
+
+  late StreamController<LocationUpdate> location;
+  late StreamController<double> compass;
+
+  /// Every load, in order, and each lookup of the gauge for the test to answer.
+  late List<String> loads;
+  late List<(String, Completer<SavedLevel?>)> lookups;
+  late Map<String, Completer<void>> held;
+  late List<Lake> opened;
+
+  setUp(() {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    // As the real one is: with a single listener.
+    location = StreamController();
+    compass = StreamController.broadcast();
+    loads = [];
+    lookups = [];
+    held = {};
+    opened = [];
+  });
+
+  Future<OpenedLake> open(String id) async {
+    loads.add(id);
+    final levels = await (loadLevel(id), loadGaugeLevel(id)).wait;
+    await held[id]?.future;
+    final lake = Lake.decode(
+      files[id]!,
+      gzipGrid([
+        [1400, 1400, 1400],
+      ]),
+    );
+    opened.add(lake);
+    return (lake: lake, savedLevel: levels.$1, savedGaugeLevel: levels.$2);
+  }
+
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  Future<void> show(WidgetTester tester, {String first = 'fern'}) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    // An alarm that goes on and on would never settle.
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: darkTheme,
+        home: LakeHome(
+          lakes: lakes,
+          first: first,
+          openLake: open,
+          location: location.stream,
+          compass: compass.stream,
+          fetchGaugeLevel: (lake) {
+            lookups.add((lake.id, Completer()));
+            return lookups.last.$2.future;
+          },
+          now: () => noon,
+        ),
+      ),
+    );
+    await settle(tester);
+  }
+
+  Future<void> openMenu(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await settle(tester);
+  }
+
+  Future<void> pick(WidgetTester tester, String name) async {
+    await openMenu(tester);
+    await tester.tap(find.widgetWithText(ListTile, name));
+    await settle(tester);
+  }
+
+  /// Puts the phone on one of the lakes, or [aside] of it.
+  Future<void> phoneOn(
+    WidgetTester tester,
+    int place, {
+    double aside = 0,
+    double accuracyM = 5,
+  }) async {
+    location.add(
+      GotFix(
+        Fix(
+          time: noon,
+          lat: north + place,
+          lon: lonOf(1 + aside),
+          accuracyM: accuracyM,
+        ),
+      ),
+    );
+    await settle(tester);
+  }
+
+  void expectOpen(WidgetTester tester, String name) {
+    expect(
+      find.descendant(of: find.byType(AppBar), matching: find.text(name)),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<DepthScreen>(find.byType(DepthScreen)).lake.name,
+      name,
+    );
+  }
+
+  SavedLevel level(double feet, [LevelSource source = LevelSource.typed]) =>
+      SavedLevel(feet, source, noon);
+
+  group('the menu', () {
+    testWidgets('marks the open map with a check', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await show(tester);
+      await openMenu(tester);
+
+      expect(find.text('Maps'), findsOneWidget);
+      for (final (name, isOpen) in [
+        ('Fern Lake', true),
+        ('Moss Lake', false),
+        ('Reed Lake', false),
+      ]) {
+        final tile = find.widgetWithText(ListTile, name);
+        expect(
+          find.descendant(of: tile, matching: find.byIcon(Icons.check)),
+          isOpen ? findsOneWidget : findsNothing,
+        );
+        expect(tester.getSemantics(tile), isSemantics(isSelected: isOpen));
+      }
+      semantics.dispose();
+    });
+
+    testWidgets('closes and opens the map that is picked', (tester) async {
+      await show(tester);
+      await pick(tester, 'Moss Lake');
+
+      expect(find.byType(Drawer), findsNothing);
+      expectOpen(tester, 'Moss Lake');
+      await openMenu(tester);
+      expect(
+        find.descendant(
+          of: find.widgetWithText(ListTile, 'Moss Lake'),
+          matching: find.byIcon(Icons.check),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('only closes for the map that is open', (tester) async {
+      await show(tester);
+      final before = tester.state(find.byType(DepthScreen));
+      await pick(tester, 'Fern Lake');
+
+      expect(find.byType(Drawer), findsNothing);
+      expect(tester.state(find.byType(DepthScreen)), same(before));
+      expect(loads, ['fern']);
+    });
+  });
+
+  testWidgets('every lake that opens is remembered', (tester) async {
+    await show(tester);
+    expect(await loadLastLake(), 'fern');
+    await pick(tester, 'Moss Lake');
+    expect(await loadLastLake(), 'moss');
+    await phoneOn(tester, 2);
+    expect(await loadLastLake(), 'reed');
+  });
+
+  group('arriving on a lake', () {
+    testWidgets('opens it, on a launch too', (tester) async {
+      await show(tester);
+      await phoneOn(tester, 1);
+
+      expectOpen(tester, 'Moss Lake');
+      expect(loads, ['fern', 'moss']);
+    });
+
+    testWidgets('opens it before the first lake has loaded', (tester) async {
+      held['fern'] = Completer();
+      await show(tester);
+      expect(find.byType(DepthScreen), findsNothing);
+      await phoneOn(tester, 1);
+      expectOpen(tester, 'Moss Lake');
+
+      held['fern']!.complete();
+      await settle(tester);
+      expectOpen(tester, 'Moss Lake');
+      expect(await loadLastLake(), 'moss');
+    });
+
+    testWidgets('does not fight a map that is picked later', (tester) async {
+      await show(tester);
+      await phoneOn(tester, 1);
+      await pick(tester, 'Reed Lake');
+      for (final aside in [0.0, 0.4, -0.4]) {
+        await phoneOn(tester, 1, aside: aside);
+        expectOpen(tester, 'Reed Lake');
+      }
+      location.add(const NoFix(NoFixReason.waiting));
+      await phoneOn(tester, 1);
+      expectOpen(tester, 'Reed Lake');
+      expect(loads, ['fern', 'moss', 'reed']);
+
+      // It left, and came back.
+      await phoneOn(tester, 1, aside: 50);
+      expectOpen(tester, 'Reed Lake');
+      await phoneOn(tester, 1);
+      expectOpen(tester, 'Moss Lake');
+    });
+
+    testWidgets('does nothing to the lake that is open', (tester) async {
+      await show(tester);
+      final before = tester.state(find.byType(DepthScreen));
+      await phoneOn(tester, 0);
+
+      expect(tester.state(find.byType(DepthScreen)), same(before));
+      expect(loads, ['fern']);
+    });
+
+    testWidgets('leaves the map alone on no lake', (tester) async {
+      await show(tester, first: 'moss');
+      await phoneOn(tester, 0, aside: 50);
+      await pick(tester, 'Reed Lake');
+      await phoneOn(tester, 0, aside: 60);
+
+      expectOpen(tester, 'Reed Lake');
+    });
+
+    testWidgets('takes a good position', (tester) async {
+      await show(tester);
+      await phoneOn(tester, 1, accuracyM: worstAccuracyM + 1);
+      expectOpen(tester, 'Fern Lake');
+      await phoneOn(tester, 1, accuracyM: worstAccuracyM);
+      expectOpen(tester, 'Moss Lake');
+    });
+
+    testWidgets('works with the menu open', (tester) async {
+      await show(tester);
+      await openMenu(tester);
+      await phoneOn(tester, 1);
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(Drawer), findsNothing);
+      expectOpen(tester, 'Moss Lake');
+    });
+
+    testWidgets('works with the level panel and its field in use', (
+      tester,
+    ) async {
+      await show(tester);
+      await tester.tap(find.byIcon(Icons.anchor));
+      await settle(tester);
+      await tester.enterText(find.byType(TextField), '4861');
+      await phoneOn(tester, 1);
+      await tester.pump(typingPause);
+
+      expect(tester.takeException(), isNull);
+      expectOpen(tester, 'Moss Lake');
+      expect(await loadLevel('fern'), isNull);
+      expect(await loadLevel('moss'), isNull);
+    });
+
+    testWidgets('works under another page', (tester) async {
+      PackageInfo.setMockInitialValues(
+        appName: '',
+        packageName: '',
+        version: '1',
+        buildNumber: '1',
+        buildSignature: '',
+      );
+      await show(tester);
+      await pick(tester, strings.aboutTitle);
+      expect(find.byType(AboutPage), findsOneWidget);
+      await phoneOn(tester, 1);
+      expect(find.byType(AboutPage), findsOneWidget);
+
+      await tester.pageBack();
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      expectOpen(tester, 'Moss Lake');
+    });
+  });
+
+  group('a switch', () {
+    testWidgets("shows the new lake's level and never the old one's", (
+      tester,
+    ) async {
+      await saveLevel('fern', level(4861));
+      await saveGaugeLevel('fern', level(4862, LevelSource.usgs));
+      await saveLevel('moss', level(4871));
+      await show(tester);
+      await phoneOn(tester, 0);
+      Finder readout(String text) => find.descendant(
+        of: find.byType(MapReadout),
+        matching: find.text(text),
+      );
+      expect(readout('21 ft'), findsOneWidget);
+      Future<void> expectLevel(String text) async {
+        await tester.tap(find.byIcon(Icons.anchor));
+        await settle(tester);
+        expect(find.widgetWithText(TextField, text), findsOneWidget);
+      }
+
+      await expectLevel('4861.0');
+
+      held['moss'] = Completer();
+      await openMenu(tester);
+      await tester.tap(find.widgetWithText(ListTile, 'Moss Lake'));
+      void expectNothingOfFern() {
+        for (final gone in ['Fern Lake', '4861.0', '4862.0', '21 ft']) {
+          expect(find.text(gone, skipOffstage: false), findsNothing);
+        }
+      }
+
+      for (var frame = 0; frame < 20; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expectNothingOfFern();
+        expect(find.text('Moss Lake'), findsOneWidget);
+      }
+      held['moss']!.complete();
+      for (var frame = 0; frame < 20; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expectNothingOfFern();
+      }
+      expectOpen(tester, 'Moss Lake');
+      await expectLevel('4871.0');
+    });
+
+    testWidgets('leaves no level where the new lake has none', (tester) async {
+      await saveLevel('fern', level(4861));
+      await show(tester);
+      await pick(tester, 'Moss Lake');
+
+      final screen = tester.widget<DepthScreen>(find.byType(DepthScreen));
+      expect(screen.savedLevel, isNull);
+      expect(screen.savedGaugeLevel, isNull);
+      // And takes none away from the old one.
+      expect((await loadLevel('fern'))?.feet, 4861);
+    });
+
+    testWidgets('asks the gauge only for the open lake', (tester) async {
+      await show(tester);
+      expect([for (final (id, _) in lookups) id], ['fern']);
+
+      await pick(tester, 'Moss Lake');
+      expect([for (final (id, _) in lookups) id], ['fern', 'moss']);
+
+      // The timers of the old lake are gone.
+      await tester.pump(const Duration(minutes: 10));
+      expect([for (final (id, _) in lookups) id], ['fern', 'moss']);
+    });
+
+    testWidgets('drops a late answer for the old lake', (tester) async {
+      await show(tester);
+      await pick(tester, 'Moss Lake');
+      lookups.first.$2.complete(level(4888, LevelSource.usgs));
+      await settle(tester);
+
+      expect(find.textContaining('4888', skipOffstage: false), findsNothing);
+      expect(await loadGaugeLevel('fern'), isNull);
+      expect(await loadGaugeLevel('moss'), isNull);
+
+      lookups.last.$2.complete(level(4866, LevelSource.state));
+      await settle(tester);
+      expect((await loadGaugeLevel('moss'))?.feet, 4866);
+      expect(await loadGaugeLevel('fern'), isNull);
+    });
+
+    testWidgets('drops an answer that comes as the new lake loads', (
+      tester,
+    ) async {
+      await show(tester);
+      held['moss'] = Completer();
+      await pick(tester, 'Moss Lake');
+      lookups.single.$2.complete(level(4888, LevelSource.usgs));
+      await settle(tester);
+      held['moss']!.complete();
+      await settle(tester);
+
+      expect(find.textContaining('4888', skipOffstage: false), findsNothing);
+      expect(await loadGaugeLevel('fern'), isNull);
+      expect(await loadGaugeLevel('moss'), isNull);
+    });
+
+    testWidgets('files a level under the lake it was entered for', (
+      tester,
+    ) async {
+      await show(tester);
+      await pick(tester, 'Moss Lake');
+      await tester.tap(find.byIcon(Icons.anchor));
+      await settle(tester);
+      await tester.enterText(find.byType(TextField), '4855');
+      await tester.pump(typingPause);
+
+      expect((await loadLevel('moss'))?.feet, 4855);
+      expect(await loadLevel('fern'), isNull);
+    });
+
+    testWidgets('there and back keeps the lake that was wanted last', (
+      tester,
+    ) async {
+      await show(tester);
+      held['moss'] = Completer();
+      await pick(tester, 'Moss Lake');
+      await phoneOn(tester, 0);
+      expectOpen(tester, 'Fern Lake');
+      held['moss']!.complete();
+      await settle(tester);
+
+      expectOpen(tester, 'Fern Lake');
+      expect(await loadLastLake(), 'fern');
+    });
+
+    testWidgets('gives the new lake the position and the compass', (
+      tester,
+    ) async {
+      await show(tester);
+      await phoneOn(tester, 0);
+      compass.add(45);
+      await pick(tester, 'Moss Lake');
+      expect(find.text(strings.waitingForGps), findsOneWidget);
+
+      compass.add(90);
+      await phoneOn(tester, 0);
+      expect(find.text(strings.noReading), findsOneWidget);
+      expect(compass.hasListener, isTrue);
+    });
+
+    testWidgets('says at once why there is no position', (tester) async {
+      await show(tester);
+      location.add(const NoFix(NoFixReason.locationOff));
+      await settle(tester);
+      expect(find.text(strings.locationOff), findsOneWidget);
+      // No more updates come.
+      await pick(tester, 'Moss Lake');
+
+      expectOpen(tester, 'Moss Lake');
+      expect(find.text(strings.locationOff), findsOneWidget);
+    });
+
+    testWidgets('ends the painter of the old lake', (tester) async {
+      await saveLevel('fern', level(4861));
+      await show(tester);
+      await phoneOn(tester, 0);
+      final painter = MapPainter.of(opened.first.floor);
+      await pick(tester, 'Moss Lake');
+
+      expect(MapPainter.of(opened.first.floor), isNot(same(painter)));
+      MapPainter.release(opened.first.floor);
+    });
+  });
+
+  testWidgets('closing the app lets go of the sensors', (tester) async {
+    await show(tester);
+    await pick(tester, 'Moss Lake');
+    expect(location.hasListener, isTrue);
+    await tester.pumpWidget(const SizedBox());
+
+    expect(location.hasListener, isFalse);
+    expect(compass.hasListener, isFalse);
+  });
+
+  for (final width in [320.0, 360.0]) {
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('a long name is whole at width $width and scale $scale', (
+        tester,
+      ) async {
+        await show(tester);
+        tester.view.physicalSize = Size(width, 740);
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              appBar: AppBar(
+                leading: const Icon(Icons.menu),
+                title: const LakeTitle('Shadow Mountain Lake'),
+                actions: const [SizedBox(width: 64)],
+              ),
+            ),
+          ),
+        );
+
+        final title = tester.getRect(find.text('Shadow Mountain Lake'));
+        expect(title.left, greaterThanOrEqualTo(56));
+        expect(title.right, lessThanOrEqualTo(width - 64));
+      });
+    }
+  }
+}

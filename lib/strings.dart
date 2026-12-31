@@ -66,6 +66,7 @@ const stateDisclaimer =
     "Use of the data is at one's own risk.";
 
 // The menu.
+const mapsTitle = 'Maps';
 const aboutTitle = 'About';
 const helpTitle = 'Help';
 const termsTitle = 'Terms of service';

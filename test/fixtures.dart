@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lakes/depth_screen.dart';
 import 'package:lakes/lake.dart';
 import 'package:lakes/level.dart';
 import 'package:lakes/theme.dart';
@@ -143,6 +145,16 @@ Lake bundledLake(String id) {
     json,
     File('$folder/${Lake.gridFile(json)}').readAsBytesSync(),
   );
+}
+
+/// Waits for the grid to unpack on its isolate, which takes real time.
+Future<void> untilLakeOpens(WidgetTester tester) async {
+  while (find.byType(DepthScreen).evaluate().isEmpty) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
+  }
 }
 
 /// Latitude of a (possibly fractional) row, and longitude of a column.

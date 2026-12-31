@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lakes/agreement.dart';
 import 'package:lakes/depth_screen.dart';
+import 'package:lakes/lake_home.dart';
 import 'package:lakes/legal_page.dart';
 import 'package:lakes/main.dart' as app;
 import 'package:lakes/strings.dart' as strings;
@@ -97,7 +98,7 @@ void main() {
     await launch(tester);
 
     expect(find.byType(LegalText), findsOneWidget);
-    expect(find.byType(DepthScreen), findsNothing);
+    expect(find.byType(LakeHome), findsNothing);
     expect(find.byTooltip('Open navigation menu'), findsNothing);
     expect(
       find.text(
@@ -116,6 +117,7 @@ void main() {
     await tester.tap(find.text('I agree'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
+    await untilLakeOpens(tester);
 
     expect(find.byType(DepthScreen), findsOneWidget);
     expect(find.byType(LegalText), findsNothing);
@@ -155,7 +157,7 @@ void main() {
 
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.byType(DepthScreen), findsNothing);
+    expect(find.byType(LakeHome), findsNothing);
     expect(find.text('I agree').hitTestable(), findsOneWidget);
     expect(await loadAgreement(), isNull);
   });
@@ -163,6 +165,7 @@ void main() {
   testWidgets('goes straight to the depth once agreed', (tester) async {
     await saveAgreement(Agreement(termsVersion, termsSha256, noon));
     await launch(tester);
+    await untilLakeOpens(tester);
 
     expect(find.byType(DepthScreen), findsOneWidget);
     expect((await loadAgreement())!.agreedAt, noon);
@@ -192,7 +195,7 @@ void main() {
       await SharedPreferencesAsync().setString('terms_agreement', stored);
       await launch(tester);
 
-      expect(find.byType(DepthScreen), findsNothing);
+      expect(find.byType(LakeHome), findsNothing);
       expect(
         find.text(
           'The terms have changed. You must agree to the new ones to use the '

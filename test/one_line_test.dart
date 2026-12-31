@@ -46,6 +46,8 @@ void main() {
         theme: theme ?? lightTheme,
         home: DepthScreen(
           lake: lake,
+          lakes: const [],
+          onOpenLake: (_) {},
           location: location.stream,
           compass: compass.stream,
           savedLevel: savedLevel,
@@ -276,7 +278,7 @@ void main() {
 
     final title = tester.renderObject<RenderParagraph>(
       find.descendant(
-        of: find.text('Lake Pueblo'),
+        of: find.text('Test Lake'),
         matching: find.byType(RichText),
       ),
     );

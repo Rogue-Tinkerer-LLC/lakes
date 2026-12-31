@@ -70,6 +70,7 @@ void main() {
     Future<SavedLevel?> Function()? fetch,
     ThemeData? theme,
     Lake? onLake,
+    List<LakeInfo> lakes = const [],
   }) async {
     tester.view.physicalSize = const Size(360, 740);
     tester.view.devicePixelRatio = 1;
@@ -83,6 +84,8 @@ void main() {
         theme: theme ?? darkTheme,
         home: DepthScreen(
           lake: onLake ?? lake,
+          lakes: lakes,
+          onOpenLake: (_) {},
           location: location.stream,
           compass: compass.stream,
           savedLevel: savedLevel,
@@ -156,10 +159,12 @@ void main() {
   final levelField = fieldIn(strings.levelLabel);
   final typed = SavedLevel(4861.7, LevelSource.typed, noon);
 
-  testWidgets('always shows the name and a caution', (tester) async {
+  testWidgets('always shows the name of the lake and a caution', (
+    tester,
+  ) async {
     await show(tester);
 
-    expect(find.text('Lake Pueblo'), findsOneWidget);
+    expect(find.text('Test Lake'), findsOneWidget);
     expect(
       find.text('Estimate only. Not for navigation.').hitTestable(),
       findsOneWidget,
@@ -694,7 +699,7 @@ void main() {
     testWidgets('uses it at once when the field is left', (tester) async {
       await show(tester);
       await tester.enterText(levelField, '4870');
-      await tester.tap(find.text('Lake Pueblo'));
+      await tester.tap(find.text('Test Lake'));
       await tester.pump();
 
       expect(find.text('Entered just now'), findsOneWidget);
@@ -708,7 +713,7 @@ void main() {
       ('4861', 4861.0, '4861.0'),
     ]) {
       Future<void> leave(WidgetTester tester) async {
-        await tester.tap(find.text('Lake Pueblo'));
+        await tester.tap(find.text('Test Lake'));
         await tester.pump();
       }
 
@@ -758,7 +763,7 @@ void main() {
     testWidgets('leaves a bad one as it was typed', (tester) async {
       await show(tester);
       await tester.enterText(levelField, '9,999.99');
-      await tester.tap(find.text('Lake Pueblo'));
+      await tester.tap(find.text('Test Lake'));
       await tester.pump();
 
       expect(find.widgetWithText(TextField, '9,999.99'), findsOneWidget);
@@ -774,7 +779,7 @@ void main() {
       await tester.tap(levelField);
       await tester.pump();
       await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.tap(find.text('Lake Pueblo'));
+      await tester.tap(find.text('Test Lake'));
       // The next tick shows the new age.
       await tester.pump(const Duration(seconds: 1));
 
@@ -809,7 +814,7 @@ void main() {
         (WidgetTester tester) =>
             tester.testTextInput.receiveAction(TextInputAction.done),
       ),
-      ('left', (WidgetTester tester) => tester.tap(find.text('Lake Pueblo'))),
+      ('left', (WidgetTester tester) => tester.tap(find.text('Test Lake'))),
     ]) {
       for (final paused in [false, true]) {
         testWidgets('puts the saved level back over a bad one when $name, '
@@ -903,7 +908,7 @@ void main() {
           (WidgetTester tester) =>
               tester.testTextInput.receiveAction(TextInputAction.done),
         ),
-        ('left', (WidgetTester tester) => tester.tap(find.text('Lake Pueblo'))),
+        ('left', (WidgetTester tester) => tester.tap(find.text('Test Lake'))),
       ]) {
         testWidgets('puts the saved level back when the text is $way, '
             'then $name', (tester) async {
@@ -1819,7 +1824,10 @@ void main() {
     );
 
     testWidgets('lists its pages in order', (tester) async {
-      await show(tester);
+      await show(
+        tester,
+        lakes: [bundledInfo('pueblo'), bundledInfo('shadow-mountain')],
+      );
       await tester.tap(find.byTooltip('Open navigation menu'));
       await tester.pumpAndSettle();
 
@@ -1832,7 +1840,15 @@ void main() {
               ),
             )
             .map((tile) => (tile.title! as Text).data),
-        ['About', 'Help', 'Terms of service', 'Privacy policy', 'Licenses'],
+        [
+          'Pueblo Reservoir',
+          'Shadow Mountain Lake',
+          'About',
+          'Help',
+          'Terms of service',
+          'Privacy policy',
+          'Licenses',
+        ],
       );
     });
 
@@ -1921,7 +1937,7 @@ void main() {
   });
 
   group('the keyboard stays away', () {
-    final title = find.text('Lake Pueblo');
+    final title = find.text('Test Lake');
     final info = find.byTooltip('Explain ${strings.levelLabel}');
 
     bool fieldFocused(WidgetTester tester) => tester

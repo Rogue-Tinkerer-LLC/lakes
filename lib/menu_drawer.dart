@@ -9,10 +9,20 @@ import 'strings.dart' as strings;
 
 /// The menu that slides out from the top left corner.
 class MenuDrawer extends StatelessWidget {
-  const MenuDrawer({super.key, required this.lake});
+  const MenuDrawer({
+    super.key,
+    required this.lake,
+    required this.lakes,
+    required this.onOpenLake,
+  });
 
   /// The one whose map is open.
   final LakeInfo lake;
+
+  final List<LakeInfo> lakes;
+
+  /// Called with the id of the one to open.
+  final ValueChanged<String> onOpenLake;
 
   /// Closes the drawer first, so the way back does not lead to an open one.
   void _open(BuildContext context, WidgetBuilder page) {
@@ -40,6 +50,28 @@ class MenuDrawer extends StatelessWidget {
     child: SafeArea(
       child: ListView(
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+            child: Semantics(
+              header: true,
+              child: Text(
+                strings.mapsTitle,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ),
+          ),
+          for (final LakeInfo(:id, :name) in lakes)
+            ListTile(
+              leading: const Icon(Icons.map_outlined),
+              title: Text(name),
+              selected: id == lake.id,
+              trailing: id == lake.id ? const Icon(Icons.check) : null,
+              onTap: () {
+                Navigator.pop(context);
+                onOpenLake(id);
+              },
+            ),
+          const Divider(),
           ListTile(
             leading: const Icon(Icons.info_outline),
             title: const Text(strings.aboutTitle),

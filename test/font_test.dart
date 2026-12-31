@@ -112,6 +112,8 @@ void main() {
           agreement: agreed ? Agreement(termsVersion, termsSha256, noon) : null,
           start: () => DepthScreen(
             lake: lake,
+            lakes: [bundledInfo('pueblo'), bundledInfo('shadow-mountain')],
+            onOpenLake: (_) {},
             location: location.stream,
             compass: const Stream.empty(),
             savedLevel: onGauge
@@ -139,6 +141,8 @@ void main() {
     await tester.tap(find.byTooltip('Open navigation menu'));
     await tester.pumpAndSettle();
     expectInter(tester, strings.licensesTitle);
+    expectInter(tester, strings.mapsTitle);
+    expectInter(tester, 'Shadow Mountain Lake');
     await tester.tap(find.widgetWithText(ListTile, title));
     await settle(tester);
   }

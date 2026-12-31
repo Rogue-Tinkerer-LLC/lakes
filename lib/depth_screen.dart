@@ -33,6 +33,8 @@ class DepthScreen extends StatefulWidget {
   const DepthScreen({
     super.key,
     required this.lake,
+    required this.lakes,
+    required this.onOpenLake,
     required this.location,
     required this.compass,
     required this.savedLevel,
@@ -44,6 +46,10 @@ class DepthScreen extends StatefulWidget {
   });
 
   final Lake lake;
+
+  /// All that there are maps of, for the menu.
+  final List<LakeInfo> lakes;
+  final ValueChanged<String> onOpenLake;
   final Stream<LocationUpdate> location;
   final Stream<double> compass;
 
@@ -238,7 +244,7 @@ class _DepthScreenState extends State<DepthScreen> {
             time: fix.time,
             speedMps: fix.speedMps,
             // A fix too rough to show a depth says nothing about the level.
-            floorFt: _isPoor(fix)
+            floorFt: isPoor(fix)
                 ? null
                 : widget.lake.floor.floorFt(fix.lat, fix.lon),
             levelFt: _level?.feet,
@@ -259,7 +265,7 @@ class _DepthScreenState extends State<DepthScreen> {
     final onItsWay = switch (update) {
       NoFix(:final reason) => reason == NoFixReason.waiting,
       // The first ones are often rough.
-      GotFix(:final fix) => _isPoor(fix),
+      GotFix(:final fix) => isPoor(fix),
     };
     if (onItsWay) {
       // Not from the start, when the phone may still be asking for permission.
@@ -399,7 +405,7 @@ class _DepthScreenState extends State<DepthScreen> {
     final reading = _read();
     return DepthMap(
       lake: widget.lake,
-      fix: fix == null || _isPoor(fix) ? null : fix,
+      fix: fix == null || isPoor(fix) ? null : fix,
       levelFt: tooLow ? null : _level?.feet,
       noLevel: noLevel,
       heading: _heading,
@@ -458,7 +464,7 @@ class _DepthScreenState extends State<DepthScreen> {
         // The layout makes room for the keyboard.
         resizeToAvoidBottomInset: false,
         appBar: AppBar(
-          title: const Text(strings.appName),
+          title: LakeTitle(widget.lake.name),
           // Or it would change color as the panel scrolls.
           scrolledUnderElevation: 0,
           actions: [
@@ -469,7 +475,11 @@ class _DepthScreenState extends State<DepthScreen> {
             ),
           ],
         ),
-        drawer: MenuDrawer(lake: widget.lake),
+        drawer: MenuDrawer(
+          lake: widget.lake,
+          lakes: widget.lakes,
+          onOpenLake: widget.onOpenLake,
+        ),
         drawerEdgeDragWidth: menuEdge + MediaQuery.paddingOf(context).left,
         onDrawerChanged: (isOpen) {
           setState(() => _menuOpen = isOpen);
@@ -644,7 +654,7 @@ class _DepthScreenState extends State<DepthScreen> {
         NoFixReason.approximateOnly => strings.approximateOnly,
       });
     }
-    if (fix.accuracyM case final accuracyM? when _isPoor(fix)) {
+    if (fix.accuracyM case final accuracyM? when isPoor(fix)) {
       return message(strings.poorAccuracy((accuracyM * feetPerMetre).ceil()));
     }
     if (_levelTooLow) return message(strings.levelTooLow);
@@ -692,7 +702,19 @@ String _feetText(SavedLevel level) => parseFeet(
 
 String _fieldText(SavedLevel? level) => level == null ? '' : _feetText(level);
 
-bool _isPoor(Fix fix) => (fix.accuracyM ?? 0) > worstAccuracyM;
+/// Whether a position is too rough to go by.
+bool isPoor(Fix fix) => (fix.accuracyM ?? 0) > worstAccuracyM;
+
+/// The name of the lake, smaller where it would not fit.
+class LakeTitle extends StatelessWidget {
+  const LakeTitle(this.name, {super.key});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) =>
+      FittedBox(fit: BoxFit.scaleDown, child: Text(name));
+}
 
 const _smallStyle = TextStyle(fontSize: 16);
 const _valueStyle = TextStyle(fontSize: 18);
