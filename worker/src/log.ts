@@ -1,0 +1,55 @@
+import type { Lake, Source } from './lake';
+import type { Reading } from './reading';
+
+/** A reading, and when it was first seen with this value. */
+export interface Logged extends Reading {
+	seen: number;
+}
+
+/**
+ * Adds the readings the log does not have. One whose value differs from the logged one is added
+ * after it, so the log keeps both, and the later one counts.
+ */
+export async function append(
+	db: D1Database,
+	lake: Lake,
+	source: Source,
+	readings: Reading[],
+	now: number,
+) {
+	// The last one for a time is the one to keep, as it may be a correction.
+	const byTime = new Map(readings.map((reading) => [reading.time, reading.feet]));
+	// As one JSON value, since a statement takes at most 100 bound ones.
+	await db
+		.prepare(
+			`INSERT INTO readings (lake, source, station, read_at, feet, seen_at)
+			SELECT ?1, ?2, ?3, new.value ->> 0, new.value ->> 1, ?4
+			FROM json_each(?5) AS new
+			WHERE new.value ->> 1 IS NOT (
+				SELECT feet FROM readings
+				WHERE lake = ?1 AND source = ?2 AND station = ?3 AND read_at = new.value ->> 0
+				ORDER BY id DESC LIMIT 1
+			)`,
+		)
+		.bind(lake.id, source.kind, source.station, now, JSON.stringify([...byTime]))
+		.run();
+}
+
+/** What the log holds from `since` to `now`, corrections after what they correct. */
+export async function logged(
+	db: D1Database,
+	lake: Lake,
+	source: Source,
+	since: number,
+	now: number,
+): Promise<Logged[]> {
+	const { results } = await db
+		.prepare(
+			`SELECT read_at AS time, feet, seen_at AS seen FROM readings
+			WHERE lake = ? AND source = ? AND station = ? AND read_at BETWEEN ? AND ?
+			ORDER BY read_at, id`,
+		)
+		.bind(lake.id, source.kind, source.station, since, now)
+		.all<Logged>();
+	return results;
+}
