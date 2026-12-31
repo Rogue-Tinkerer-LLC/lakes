@@ -9,6 +9,7 @@ highest_floor_ft = 4900.0
 deep_ft = 4790.0
 # The design elevation of the spillway crest.
 max_level_ft = 4898.7
+level_max_age_hours = 168
 
 # How far magnetic north is east of true north at 38.27 N, 104.78 W on this date, by
 # the World Magnetic Model WMM2025. It changes by -0.08 degrees a year, and the model
@@ -27,6 +28,21 @@ lon0 = -104.78
 lat0 = 38.27
 per_deg_lon = 14.551
 per_deg_lat = -0.440
+
+[gauge]
+# Two days of the readings it takes every 15 minutes.
+min_readings = 192
+# The lake rose 7.4 ft in its fastest week.
+max_jump_ft = 3.0
+
+[[gauge.sources]]
+kind = "usgs"
+station = "USGS-07099350"
+parameter = "62614"
+
+[[gauge.sources]]
+kind = "state"
+station = "PUERESCO"
 
 [source]
 publisher = "Bureau of Reclamation"

@@ -45,6 +45,22 @@
     "min": 4751.4,
     "max": 4898.7
   },
+  "level_max_age_hours": 168,
+  "gauge": {
+    "min_readings": 192,
+    "max_jump_ft": 3.0,
+    "sources": [
+      {
+        "kind": "usgs",
+        "station": "USGS-07099350",
+        "parameter": "62614"
+      },
+      {
+        "kind": "state",
+        "station": "PUERESCO"
+      }
+    ]
+  },
   "ellipsoid_to_datum_ft": {
     "c": 60.98,
     "lon0": -104.78,

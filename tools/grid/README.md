@@ -109,9 +109,16 @@ Its tables are `row_runs` = 0, 2, 3, `run_col` = 1, 4, 0, `run_values` = 0, 2, 3
 | `grid.base_ft`, `grid.step_ft` | How to turn a stored value into feet |
 | `grid.from_wgs84` | Converts a latitude and longitude to the survey's own coordinates, see below |
 | `level_ft.min` | Lowest floor elevation, rounded down to 0.1 ft |
-| `level_ft.max` | Design elevation of the spillway crest |
-| `ellipsoid_to_datum_ft` | Converts a GPS height to the vertical datum, see below |
-| `msl_to_datum_ft` | Feet to add to a mean sea level altitude reported by a phone |
+| `level_ft.max` | Highest water level to accept. The lake's `settings.toml` says why |
+| `level_max_age_hours` | How long a water level stays usable |
+| `gauge.sources` | Where to look the water level up, tried first to last |
+| `gauge.sources[].kind` | `usgs` for the U.S. Geological Survey, or `state` for Colorado's Division of Water Resources |
+| `gauge.sources[].station` | The service's own ID for the gauge |
+| `gauge.sources[].parameter` | What to ask for. Only `usgs` has it. The state's is always `ELEV` |
+| `gauge.min_readings` | The fewest readings in the last 3 days to trust, about two days' worth |
+| `gauge.max_jump_ft` | The most that the median of the newest 8 readings may differ from the median of the last 3 days |
+| `ellipsoid_to_datum_ft` | Pueblo only. Converts a GPS height to the vertical datum, see below |
+| `msl_to_datum_ft` | Pueblo only. Feet to add to a mean sea level altitude reported by a phone |
 | `magnetic_declination_deg` | Degrees that magnetic north is east of true north at the lake |
 | `magnetic_declination_date` | The day that declination is for |
 

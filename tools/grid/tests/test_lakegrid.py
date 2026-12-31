@@ -196,6 +196,20 @@ def test_bundled_header_matches_the_settings(lake, bundled):
         assert header["grid"][key] == written["grid"][key], key
 
 
+def test_bundled_gauge_can_be_looked_up(bundled):
+    header, _ = bundled
+    gauge = header["gauge"]
+
+    assert header["level_max_age_hours"] > 0
+    assert 0 < gauge["min_readings"] < 288  # the most that 3 days have held
+    assert gauge["max_jump_ft"] > 0
+    assert gauge["sources"]
+    for source in gauge["sources"]:
+        assert source["station"]
+        assert source["kind"] in ("usgs", "state")
+        assert ("parameter" in source) == (source["kind"] == "usgs")
+
+
 def test_bundled_grid_agrees_with_its_header(lake, bundled):
     header, values = bundled
     grid = header["grid"]
