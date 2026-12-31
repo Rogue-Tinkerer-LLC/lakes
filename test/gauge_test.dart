@@ -281,6 +281,13 @@ void main() {
     });
   }
 
+  for (final status in [203, 404, 500]) {
+    test('takes no level from an answer with status $status', () async {
+      final body = gaugeBody({'test-lake': gaugeLevel(4861.7)});
+      expect(await fetch(() async => http.Response(body, status)), isNull);
+    });
+  }
+
   testWidgets('gives up after 20 seconds', (tester) async {
     var done = false;
     final result = fetch(() => Completer<http.Response>().future)
