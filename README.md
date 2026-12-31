@@ -10,6 +10,10 @@ level.
 **Estimate only. Not for navigation.** Nothing in the app measures the water. We make no claim about
 how accurate any depth is, or that any water is safe.
 
+<p>
+  <a href="https://apps.apple.com/us/app/lake-pueblo/id6853307390"><img alt="Download on the App Store" src="docs/badges/app-store.svg" width="162"></a>
+</p>
+
 Not affiliated with Lake Pueblo State Park, Colorado Parks and Wildlife, the State of Colorado, the
 Bureau of Reclamation, or the U.S. Geological Survey.
 
