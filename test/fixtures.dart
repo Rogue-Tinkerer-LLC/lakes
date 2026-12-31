@@ -42,6 +42,8 @@ const hourlyGauge = {
 };
 
 String lakeJson({
+  String id = 'test-lake',
+  String name = 'Test Lake',
   int rows = 1,
   int cols = 1,
   int format = 3,
@@ -49,8 +51,8 @@ String lakeJson({
   Map<String, Object?> gauge = puebloGauge,
 }) => jsonEncode({
   'format': format,
-  'id': 'test-lake',
-  'name': 'Test Lake',
+  'id': id,
+  'name': name,
   'source': {
     'publisher': 'Bureau of Reclamation',
     'title': 'Test Lake Survey',

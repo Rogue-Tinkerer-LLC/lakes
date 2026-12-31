@@ -5,66 +5,53 @@ import 'dart:typed_data';
 
 import 'level.dart';
 
-/// Everything known about one lake, from its bundled `lake.json` and grid.
-class Lake {
-  const Lake({
-    required this.id,
-    required this.name,
-    required this.publisher,
-    required this.surveyTitle,
-    required this.surveyYear,
-    required this.license,
-    required this.sourceUrl,
-    required this.minLevelFt,
-    required this.maxLevelFt,
-    required this.maxLevelAge,
-    required this.gaugeSources,
-    required this.minReadings,
-    required this.maxJumpFt,
-    required this.declinationDeg,
-    required this.floor,
-  });
+/// What a bundled `lake.json` says of a lake. It is small, so that of every lake
+/// can be in memory, where the grids could not.
+class LakeInfo {
+  factory LakeInfo.decode(String json) => LakeInfo._(_read(json));
+
+  LakeInfo._(Map<String, Object?> lake)
+    : this._parts(
+        lake,
+        source: lake['source'] as Map<String, Object?>,
+        grid: lake['grid'] as Map<String, Object?>,
+        level: lake['level_ft'] as Map<String, Object?>,
+        gauge: lake['gauge'] as Map<String, Object?>,
+      );
+
+  LakeInfo._parts(
+    Map<String, Object?> lake, {
+    required Map<String, Object?> source,
+    required Map<String, Object?> grid,
+    required Map<String, Object?> level,
+    required Map<String, Object?> gauge,
+  }) : id = lake['id'] as String,
+       name = lake['name'] as String,
+       publisher = source['publisher'] as String,
+       surveyTitle = source['title'] as String,
+       surveyYear = source['survey_year'] as int,
+       license = source['license'] as String,
+       sourceUrl = source['url'] as String,
+       minLevelFt = (level['min'] as num).toDouble(),
+       maxLevelFt = (level['max'] as num).toDouble(),
+       maxLevelAge = Duration(hours: lake['level_max_age_hours'] as int),
+       gaugeSources = [
+         for (final source in gauge['sources'] as List<Object?>)
+           GaugeSource.decode(source as Map<String, Object?>),
+       ],
+       minReadings = gauge['min_readings'] as int,
+       maxJumpFt = (gauge['max_jump_ft'] as num).toDouble(),
+       declinationDeg = (lake['magnetic_declination_deg'] as num).toDouble(),
+       area = GridArea.decode(grid);
 
   static const supportedFormat = 3;
 
-  /// Decodes the contents of `lake.json` and the grid file it names.
-  factory Lake.decode(String json, List<int> gzippedGrid) {
+  static Map<String, Object?> _read(String json) {
     final lake = jsonDecode(json) as Map<String, Object?>;
     if (lake['format'] != supportedFormat) {
       throw FormatException('Unsupported lake format: ${lake['format']}');
     }
-    final source = lake['source'] as Map<String, Object?>;
-    final level = lake['level_ft'] as Map<String, Object?>;
-    final gauge = lake['gauge'] as Map<String, Object?>;
-    return Lake(
-      id: lake['id'] as String,
-      name: lake['name'] as String,
-      publisher: source['publisher'] as String,
-      surveyTitle: source['title'] as String,
-      surveyYear: source['survey_year'] as int,
-      license: source['license'] as String,
-      sourceUrl: source['url'] as String,
-      minLevelFt: (level['min'] as num).toDouble(),
-      maxLevelFt: (level['max'] as num).toDouble(),
-      maxLevelAge: Duration(hours: lake['level_max_age_hours'] as int),
-      gaugeSources: [
-        for (final source in gauge['sources'] as List<Object?>)
-          GaugeSource.decode(source as Map<String, Object?>),
-      ],
-      minReadings: gauge['min_readings'] as int,
-      maxJumpFt: (gauge['max_jump_ft'] as num).toDouble(),
-      declinationDeg: (lake['magnetic_declination_deg'] as num).toDouble(),
-      floor: FloorGrid.decode(
-        lake['grid'] as Map<String, Object?>,
-        gzippedGrid,
-      ),
-    );
-  }
-
-  /// The grid file `lake.json` names, relative to its own folder.
-  static String gridFile(String json) {
-    final lake = jsonDecode(json) as Map<String, Object?>;
-    return (lake['grid'] as Map<String, Object?>)['file'] as String;
+    return lake;
   }
 
   /// The name of the lake's folder. Saved levels are filed under it, so it
@@ -99,6 +86,30 @@ class Lake {
 
   /// How far magnetic north is east of true north.
   final double declinationDeg;
+
+  /// Where the lake is.
+  final GridArea area;
+}
+
+/// Everything known about one lake, from its bundled `lake.json` and grid.
+class Lake extends LakeInfo {
+  /// Decodes the contents of `lake.json` and the grid file it names.
+  factory Lake.decode(String json, List<int> gzippedGrid) =>
+      Lake._(LakeInfo._read(json), gzippedGrid);
+
+  Lake._(super.lake, List<int> gzippedGrid)
+    : floor = FloorGrid.decode(
+        lake['grid'] as Map<String, Object?>,
+        gzippedGrid,
+      ),
+      super._();
+
+  /// The grid file `lake.json` names, relative to its own folder.
+  static String gridFile(String json) {
+    final lake = jsonDecode(json) as Map<String, Object?>;
+    return (lake['grid'] as Map<String, Object?>)['file'] as String;
+  }
+
   final FloorGrid floor;
 }
 
@@ -136,70 +147,26 @@ typedef GridPoint = ({double row, double col});
 
 typedef FloorRange = ({double min, double max});
 
-/// Surveyed lake floor elevations, in the survey's own square cells.
-///
-/// Most of the grid is dry land with no data, so each row holds only its runs
-/// of surveyed cells. `tools/grid/README.md` describes the layout.
-class FloorGrid {
-  const FloorGrid({
-    required this.rows,
-    required this.cols,
-    required this.westFt,
-    required this.northFt,
-    required this.cellFt,
-    required this.baseFt,
-    required this.stepFt,
-    required this.lon0,
-    required this.lat0,
-    required this.eastingFt,
-    required this.northingFt,
-    required this.rowRuns,
-    required this.runCols,
-    required this.runValues,
-    required this.values,
-  });
+/// Where a grid of the survey's own square cells lies.
+class GridArea {
+  GridArea.decode(Map<String, Object?> grid)
+    : this._(grid, grid['from_wgs84'] as Map<String, Object?>);
 
-  factory FloorGrid.decode(Map<String, Object?> grid, List<int> gzipped) {
-    double number(String key) => (grid[key] as num).toDouble();
-    final fit = grid['from_wgs84'] as Map<String, Object?>;
-    List<double> coefficients(String key) => [
-      for (final number in (fit[key] as List<Object?>).cast<num>())
-        number.toDouble(),
-    ];
-    final rows = grid['rows'] as int;
-    // Every table is a view of these bytes, so nothing is copied. They are
-    // little-endian, as is every phone Flutter runs on.
-    final bytes = gzip.decode(gzipped) as Uint8List;
-    final colsAt = (rows + 1) * 4;
-    final rowRuns = Uint32List.sublistView(bytes, 0, colsAt);
-    final runs = rowRuns[rows];
-    final runValuesAt = colsAt + runs * 4;
-    final valuesAt = runValuesAt + (runs + 1) * 4;
-    final runValues = Uint32List.sublistView(bytes, runValuesAt, valuesAt);
-    final values = Uint16List.sublistView(bytes, valuesAt);
-    if (values.length != runValues[runs]) {
-      throw FormatException(
-        'Grid holds ${values.length} values, expected ${runValues[runs]}',
-      );
-    }
-    return FloorGrid(
-      rows: rows,
-      cols: grid['cols'] as int,
-      westFt: number('west_ft'),
-      northFt: number('north_ft'),
-      cellFt: number('cell_ft'),
-      baseFt: number('base_ft'),
-      stepFt: number('step_ft'),
-      lon0: (fit['lon0'] as num).toDouble(),
-      lat0: (fit['lat0'] as num).toDouble(),
-      eastingFt: coefficients('easting_ft'),
-      northingFt: coefficients('northing_ft'),
-      rowRuns: rowRuns,
-      runCols: Uint32List.sublistView(bytes, colsAt, runValuesAt),
-      runValues: runValues,
-      values: values,
-    );
-  }
+  GridArea._(Map<String, Object?> grid, Map<String, Object?> fit)
+    : rows = grid['rows'] as int,
+      cols = grid['cols'] as int,
+      westFt = (grid['west_ft'] as num).toDouble(),
+      northFt = (grid['north_ft'] as num).toDouble(),
+      cellFt = (grid['cell_ft'] as num).toDouble(),
+      lon0 = (fit['lon0'] as num).toDouble(),
+      lat0 = (fit['lat0'] as num).toDouble(),
+      eastingFt = _coefficients(fit['easting_ft']),
+      northingFt = _coefficients(fit['northing_ft']);
+
+  static List<double> _coefficients(Object? numbers) => [
+    for (final number in (numbers as List<Object?>).cast<num>())
+      number.toDouble(),
+  ];
 
   final int rows;
   final int cols;
@@ -209,28 +176,12 @@ class FloorGrid {
   final double northFt;
 
   final double cellFt;
-  final double baseFt;
-  final double stepFt;
 
   /// The polynomial behind [toGridFt], and the point it is centered on.
   final double lon0;
   final double lat0;
   final List<double> eastingFt;
   final List<double> northingFt;
-
-  /// The first run of each row, then the number of runs.
-  final Uint32List rowRuns;
-
-  /// The first column of each run.
-  final Uint32List runCols;
-
-  /// Where each run starts in [values], then the number of values.
-  final Uint32List runValues;
-
-  final Uint16List values;
-
-  /// The elevation that one of the [values] stands for.
-  double elevationFt(int value) => baseFt + value * stepFt;
 
   /// WGS84 degrees to the survey's own easting and northing.
   ({double easting, double northing}) toGridFt(double lat, double lon) {
@@ -250,6 +201,65 @@ class FloorGrid {
       col: (easting - westFt) / cellFt,
     );
   }
+}
+
+/// Surveyed lake floor elevations, in the survey's own square cells.
+///
+/// Most of the grid is dry land with no data, so each row holds only its runs
+/// of surveyed cells. `tools/grid/README.md` describes the layout.
+class FloorGrid extends GridArea {
+  FloorGrid._(
+    super.grid, {
+    required this.rowRuns,
+    required this.runCols,
+    required this.runValues,
+    required this.values,
+  }) : baseFt = (grid['base_ft'] as num).toDouble(),
+       stepFt = (grid['step_ft'] as num).toDouble(),
+       super.decode();
+
+  factory FloorGrid.decode(Map<String, Object?> grid, List<int> gzipped) {
+    final rows = grid['rows'] as int;
+    // Every table is a view of these bytes, so nothing is copied. They are
+    // little-endian, as is every phone Flutter runs on.
+    final bytes = gzip.decode(gzipped) as Uint8List;
+    final colsAt = (rows + 1) * 4;
+    final rowRuns = Uint32List.sublistView(bytes, 0, colsAt);
+    final runs = rowRuns[rows];
+    final runValuesAt = colsAt + runs * 4;
+    final valuesAt = runValuesAt + (runs + 1) * 4;
+    final runValues = Uint32List.sublistView(bytes, runValuesAt, valuesAt);
+    final values = Uint16List.sublistView(bytes, valuesAt);
+    if (values.length != runValues[runs]) {
+      throw FormatException(
+        'Grid holds ${values.length} values, expected ${runValues[runs]}',
+      );
+    }
+    return FloorGrid._(
+      grid,
+      rowRuns: rowRuns,
+      runCols: Uint32List.sublistView(bytes, colsAt, runValuesAt),
+      runValues: runValues,
+      values: values,
+    );
+  }
+
+  final double baseFt;
+  final double stepFt;
+
+  /// The first run of each row, then the number of runs.
+  final Uint32List rowRuns;
+
+  /// The first column of each run.
+  final Uint32List runCols;
+
+  /// Where each run starts in [values], then the number of values.
+  final Uint32List runValues;
+
+  final Uint16List values;
+
+  /// The elevation that one of the [values] stands for.
+  double elevationFt(int value) => baseFt + value * stepFt;
 
   /// The elevation of the cell the point is in, in feet, or null where the
   /// survey has no reading.

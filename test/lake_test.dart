@@ -306,6 +306,10 @@ void main() {
       setUpAll(() => lake = bundledLake(id));
 
       test('grid matches the converter at every check point', () {
+        // What tells where the phone is has no grid.
+        final info = LakeInfo.decode(
+          File('assets/lakes/$id/lake.json').readAsStringSync(),
+        );
         final vectors = jsonDecode(
           File('tools/grid/lakes/$id/vectors.json').readAsStringSync(),
         ) as List<Object?>;
@@ -317,6 +321,8 @@ void main() {
           final (:easting, :northing) = lake.floor.toGridFt(lat, lon);
           expect(easting, closeTo(vector['easting_ft'] as num, 0.001));
           expect(northing, closeTo(vector['northing_ft'] as num, 0.001));
+
+          expect(info.area.position(lat, lon), lake.floor.position(lat, lon));
 
           final floor = lake.floor.floorFt(lat, lon);
           final expected = vector['floor_ft'] as num?;

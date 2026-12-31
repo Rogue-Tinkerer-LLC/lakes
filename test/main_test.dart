@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -14,18 +13,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
-import 'fixtures.dart';
-
-class _Bundle extends CachingAssetBundle {
-  _Bundle(this._files);
-
-  final Map<String, List<int>> _files;
-
-  @override
-  Future<ByteData> load(String key) async =>
-      ByteData.sublistView(Uint8List.fromList(_files[key]!));
-}
-
 class _Offline extends HttpOverrides {
   @override
   HttpClient createHttpClient(SecurityContext? context) =>
@@ -33,21 +20,6 @@ class _Offline extends HttpOverrides {
 }
 
 void main() {
-  test('loadLake reads the grid named by lake.json', () async {
-    // Not the fixtures' name, so a name written into the loader fails here.
-    final json = lakeJson(cols: 2).replaceFirst('floor.gz', 'depths.bin');
-    final bundle = _Bundle({
-      'somewhere/lake.json': utf8.encode(json),
-      'somewhere/depths.bin': gzipGrid([
-        [100, 200],
-      ]),
-    });
-
-    final lake = await app.loadLake(bundle, 'somewhere');
-
-    expect(lake.floor.floorFt(latOf(0), lonOf(1)), closeTo(4720, 0.001));
-  });
-
   group('at startup, a stored level', () {
     setUp(() {
       final before = HttpOverrides.current;

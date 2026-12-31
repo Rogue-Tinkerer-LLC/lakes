@@ -73,12 +73,12 @@ class MapView {
 }
 
 /// Where a position is on the grid, or null when it is outside of it.
-GridPoint? pointOnGrid(FloorGrid floor, double lat, double lon) {
-  final point = floor.position(lat, lon);
+GridPoint? pointOnGrid(GridArea area, double lat, double lon) {
+  final point = area.position(lat, lon);
   return point.row >= 0 &&
-          point.row < floor.rows &&
+          point.row < area.rows &&
           point.col >= 0 &&
-          point.col < floor.cols
+          point.col < area.cols
       ? point
       : null;
 }
