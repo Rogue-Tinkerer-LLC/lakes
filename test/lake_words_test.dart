@@ -86,8 +86,27 @@ void main() {
         title: 'A Survey',
         license: 'No license stated',
         highestFloorFt: '10',
+        cellFt: '5',
       ),
       startsWith('Lake floor data: Someone, "A Survey". No license stated.\n'),
+    );
+  });
+
+  test('merged cells are not called the survey\'s own', () {
+    expect(
+      strings.surveyLicense(
+        publisher: 'Someone',
+        title: 'A Survey',
+        license: 'CC0-1.0',
+        highestFloorFt: '10',
+        cellFt: '15',
+        surveyCellFt: '5',
+      ),
+      contains(
+        "\n\nThis app merges the survey's 5 ft cells into 15 ft cells, each "
+        'with the highest floor in it. Elevations are rounded up to 0.1 ft, '
+        'and ground above 10 ft is left out. ',
+      ),
     );
   });
 

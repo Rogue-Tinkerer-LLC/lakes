@@ -25,6 +25,10 @@ String surveyLicense({
   required String title,
   required String license,
   required String highestFloorFt,
+  required String cellFt,
+
+  /// Null when the cells are the survey's own.
+  String? surveyCellFt,
 }) {
   final (terms, warranty) = switch (license) {
     'CC0-1.0' => (
@@ -45,8 +49,11 @@ String surveyLicense({
     ),
   };
   return 'Lake floor data: $publisher, "$title". $terms.\n\n'
-      'This app keeps the survey\'s own cells. Elevations are rounded to 0.1 '
-      'ft, and ground above $highestFloorFt ft is left out. $warranty';
+      '${surveyCellFt == null ? "This app keeps the survey's own cells. Elevations are rounded to "
+                '0.1 ft' : "This app merges the survey's $surveyCellFt ft cells into $cellFt "
+                'ft cells, each with the highest floor in it. Elevations are '
+                'rounded up to 0.1 ft'}, '
+      'and ground above $highestFloorFt ft is left out. $warranty';
 }
 
 /// The number alone, as the survey's own pages show it.

@@ -20,6 +20,8 @@ void registerLicenses() => LicenseRegistry.addLicense(() async* {
         title: lake.surveyTitle,
         license: lake.license,
         highestFloorFt: lake.highestFloorFt.toStringAsFixed(0),
+        cellFt: lake.area.cellFt.toStringAsFixed(0),
+        surveyCellFt: lake.surveyCellFt?.toStringAsFixed(0),
       ),
     );
   }

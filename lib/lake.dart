@@ -41,6 +41,7 @@ class LakeInfo {
        ],
        declinationDeg = (lake['magnetic_declination_deg'] as num).toDouble(),
        highestFloorFt = (grid['highest_floor_ft'] as num).toDouble(),
+       surveyCellFt = (grid['survey_cell_ft'] as num?)?.toDouble(),
        area = GridArea.decode(grid);
 
   static const supportedFormat = 3;
@@ -81,6 +82,10 @@ class LakeInfo {
 
   /// Ground above this is not in the grid.
   final double highestFloorFt;
+
+  /// The size of the survey's own cells, where the grid merges them into larger
+  /// ones. Null where the grid has the survey's own.
+  final double? surveyCellFt;
 
   /// Where the lake is.
   final GridArea area;
