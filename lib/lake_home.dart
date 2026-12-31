@@ -79,8 +79,9 @@ class _LakeHomeState extends State<LakeHome> {
   /// been open or in an answer. Its times are by the server's clock.
   final _gaugeLevels = <String, SavedLevel>{};
 
-  /// How far the phone's clock is behind the server's. Null until it is loaded.
-  Duration? _clockBehind;
+  /// How far the phone's clock is behind the server's. Unknown until the first
+  /// answer of the run, and the phone's clock is trusted until then.
+  Duration _clockBehind = Duration.zero;
 
   /// How long the server need not be asked about a lake, and since when, by the
   /// lake's id. A lake it has not been asked about has none.
@@ -125,9 +126,6 @@ class _LakeHomeState extends State<LakeHome> {
   Future<void> _open(String id) async {
     _id = id;
     final opened = await widget.openLake(id);
-    final behind = await loadClockBehind();
-    // An answer can have come first, and knows better.
-    _clockBehind ??= behind;
     // Another lake may have been asked for since, and then this one again.
     if (!mounted || _id != id || _opened != null) return;
     if (opened.savedGaugeLevel case final saved?) {
@@ -155,7 +153,7 @@ class _LakeHomeState extends State<LakeHome> {
   }
 
   SavedLevel? _gaugeByPhone(String id) =>
-      _gaugeLevels[id]?.byClock(_clockBehind ?? Duration.zero);
+      _gaugeLevels[id]?.byClock(_clockBehind);
 
   bool _gaugeIsDue(String id, DateTime now) => switch (_gaugeWaits[id]) {
     null => true,
@@ -169,10 +167,7 @@ class _LakeHomeState extends State<LakeHome> {
     if (await inView(closed: _closed.future)) {
       final answers = await home.fetchGaugeLevels(home.lakes);
       final now = home.now();
-      if (answers != null) {
-        _clockBehind = answers.behind;
-        unawaited(saveClockBehind(answers.behind));
-      }
+      if (answers != null) _clockBehind = answers.behind;
       for (final LakeInfo(:id) in home.lakes) {
         final wait = answers?.lakes[id]?.wait;
         // A failure takes back no wait that the server gave before.

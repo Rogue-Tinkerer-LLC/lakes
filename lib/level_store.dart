@@ -39,23 +39,6 @@ Future<SavedLevel?> _load(String key) async {
 Future<void> _save(String key, SavedLevel level) =>
     SharedPreferencesAsync().setString(key, level.toJson());
 
-const _clockBehindKey = 'clock_behind_ms';
-
-/// How far the phone's clock was behind the server's when it last answered.
-Future<Duration> loadClockBehind() async {
-  // As with a level, startup must not stop here.
-  try {
-    final ms = await SharedPreferencesAsync().getInt(_clockBehindKey);
-    return Duration(milliseconds: ms ?? 0);
-  } on Object catch (e) {
-    debugPrint('Unreadable $_clockBehindKey: $e');
-    return Duration.zero;
-  }
-}
-
-Future<void> saveClockBehind(Duration behind) =>
-    SharedPreferencesAsync().setInt(_clockBehindKey, behind.inMilliseconds);
-
 const _lastLakeKey = 'last_lake';
 
 /// The id of the lake whose map was opened last.

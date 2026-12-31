@@ -917,6 +917,20 @@ void main() {
         expect(readout('26 ft'), findsOneWidget);
       }
 
+      /// Answers with the right time, and trouble at the lake.
+      Future<void> answerAtRight(WidgetTester tester) async {
+        requests.last.complete(
+          http.Response(
+            jsonEncode({
+              'now': right.toIso8601String(),
+              'lakes': {'moss': gaugeError('UPSTREAM_UNAVAILABLE')},
+            }),
+            200,
+          ),
+        );
+        await settle(tester);
+      }
+
       for (final (name, lakes) in [
         ('leaves the lake out', <String, Object?>{'fern': fern}),
         ('has no lakes', null),
@@ -935,9 +949,7 @@ void main() {
         });
       }
 
-      testWidgets('keep a good level through trouble, and in the next run', (
-        tester,
-      ) async {
+      testWidgets('keep a good level through trouble', (tester) async {
         await startSlow(tester);
         Future<void> say(Map<String, Object?> lake) async {
           requests.last.complete(
@@ -963,17 +975,26 @@ void main() {
         expect(requests, hasLength(2));
         await say(gaugeError('UPSTREAM_UNAVAILABLE'));
         expect(readout('26 ft'), findsOneWidget);
+      });
+
+      testWidgets('trust it on a cold start until the first answer', (
+        tester,
+      ) async {
+        await startSlow(tester);
+        await answerAtRight(tester);
+        expect(readout('26 ft'), findsNothing);
 
         await tester.pumpWidget(const SizedBox());
         location = StreamController();
-        now = now.add(const Duration(hours: 23));
         await start(tester, first: 'moss');
-        await phoneOn(tester, 1, after: const Duration(hours: 31));
+        await phoneOn(tester, 1, after: const Duration(hours: 8));
         expect(readout('26 ft'), findsOneWidget);
-        now = now.add(const Duration(seconds: 1));
-        await tester.pump(const Duration(seconds: 1));
-        expect(readout('26 ft'), findsNothing);
         await fail(tester);
+        expect(readout('26 ft'), findsOneWidget);
+
+        now = now.add(gaugeInterval);
+        await glance(tester);
+        await answerAtRight(tester);
         expect(readout('26 ft'), findsNothing);
       });
     });
