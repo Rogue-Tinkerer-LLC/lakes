@@ -1,7 +1,8 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, test } from 'vitest';
+import { gaugeId } from '../src/lake';
 import { append, logged } from '../src/log';
-import { lake, noon, stateLake } from './fixtures';
+import { lake, noon, stateLake, usace } from './fixtures';
 
 const [usgs, state] = lake.gauge.sources;
 const all = (source = usgs) => logged(env.DB, lake, source, 0, noon);
@@ -38,16 +39,20 @@ test('keeps the last of two readings for one time in one answer', async () => {
 	expect(await all()).toEqual([{ time: noon, feet: 4861.7, seen: noon, missing: null }]);
 });
 
-test('keeps lakes, sources, and stations apart', async () => {
+test('keeps lakes, sources, stations, parameters, and offices apart', async () => {
 	const reading = { time: noon, feet: 4861.7 };
 	await append(env.DB, lake, usgs, [reading], noon);
 	await append(env.DB, lake, state, [reading], noon);
 	await append(env.DB, lake, { ...usgs, station: 'ANOTHER' }, [reading], noon);
+	await append(env.DB, lake, { ...usgs, parameter: '00001' }, [reading], noon);
+	await append(env.DB, lake, usace, [reading], noon);
+	await append(env.DB, lake, { ...usace, office: 'SPK' }, [reading], noon);
 	await append(env.DB, stateLake, usgs, [reading], noon);
 
-	expect(await count()).toBe(4);
+	expect(await count()).toBe(7);
 	expect(await all(usgs)).toHaveLength(1);
 	expect(await all(state)).toHaveLength(1);
+	expect(await all(usace)).toHaveLength(1);
 });
 
 test('gives only the time asked for, both ends included', async () => {
@@ -70,7 +75,7 @@ describe('when a reading was still missing', () => {
 			`INSERT INTO sources (lake, source, station, answered_at) VALUES (?, ?, ?, ?)
 			ON CONFLICT DO UPDATE SET answered_at = excluded.answered_at`,
 		)
-			.bind(lake.id, usgs.kind, usgs.station, time)
+			.bind(lake.id, usgs.kind, gaugeId(usgs), time)
 			.run();
 	const reading = (time: number, feet = 4861.7) => ({ time, feet });
 

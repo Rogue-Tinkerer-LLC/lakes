@@ -1,4 +1,4 @@
-import type { Lake, Source } from './lake';
+import { gaugeId, type Lake, type Source } from './lake';
 import { chooseLevel, history } from './level';
 import { append, logged, newest } from './log';
 import { type Notice, notify, type NotifySettings } from './notify';
@@ -45,6 +45,7 @@ export interface LakeLevel {
 /** Which source a row is about. */
 interface Origin {
 	source: string;
+	/** Its `gaugeId`. */
 	station: string;
 }
 
@@ -161,7 +162,7 @@ async function noteFailure(db: D1Database, lake: Lake, source: Source, now: numb
 			`INSERT INTO sources (lake, source, station, failed_at) VALUES (?, ?, ?, ?)
 			ON CONFLICT DO UPDATE SET failed_at = excluded.failed_at`,
 		)
-		.bind(lake.id, source.kind, source.station, now)
+		.bind(lake.id, source.kind, gaugeId(source), now)
 		.run();
 }
 
@@ -171,7 +172,7 @@ async function noteAnswer(db: D1Database, lake: Lake, source: Source, now: numbe
 			`INSERT INTO sources (lake, source, station, answered_at) VALUES (?, ?, ?, ?)
 			ON CONFLICT DO UPDATE SET answered_at = excluded.answered_at, failed_at = NULL`,
 		)
-		.bind(lake.id, source.kind, source.station, now)
+		.bind(lake.id, source.kind, gaugeId(source), now)
 		.run();
 }
 
@@ -286,14 +287,14 @@ async function accept(
 				level_ft = ?, read_at = ?, source = ?, station = ?
 			WHERE lake = ?`,
 		)
-		.bind(now, next, level.feet, level.time, source.kind, source.station, lake.id)
+		.bind(now, next, level.feet, level.time, source.kind, gaugeId(source), lake.id)
 		.run();
 }
 
 const useUntil = (lake: Lake, row: Row) => row.read_at + lake.level_max_age_hours * hour;
 
-const isFrom = ({ kind, station }: Source, row: Origin) =>
-	kind === row.source && station === row.station;
+const isFrom = (source: Source, row: Origin) =>
+	source.kind === row.source && gaugeId(source) === row.station;
 
 /** Whether the row has a level that can still be served. */
 const usable = (lake: Lake, row: Row, now: number) =>

@@ -8,6 +8,13 @@ export interface Source {
 	office?: string;
 }
 
+/**
+ * What the database calls a gauge, in the columns named `station`: all that tells it from the others
+ * of its kind.
+ */
+export const gaugeId = ({ office, station, parameter }: Source) =>
+	[office, station, parameter].filter(Boolean).join('/');
+
 /** The parts of a `lake.json` that decide its level. */
 export interface Lake {
 	id: string;

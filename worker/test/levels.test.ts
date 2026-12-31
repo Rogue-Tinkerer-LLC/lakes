@@ -821,6 +821,39 @@ test('stops asking and serving a source taken out of the lake file', async () =>
 	expect(hosts()).toEqual(['usgs']);
 });
 
+test('still counts what was logged under the station alone, once migrated', async () => {
+	const navajoLake = lakes.find(({ id }) => id === 'navajo')!;
+	usace = gives(usaceBody, () => feed([], 6076.6));
+	await ask(lake, navajoLake);
+	const stored = async () =>
+		Promise.all(
+			[
+				'SELECT * FROM readings ORDER BY id',
+				'SELECT * FROM sources ORDER BY lake',
+				'SELECT * FROM lakes ORDER BY lake',
+			].map(async (sql) => (await env.DB.prepare(sql).all()).results),
+		);
+	const now = await stored();
+	const served = await ask(lake, navajoLake);
+	// As the version before the migration wrote them.
+	await env.DB.batch(
+		['readings', 'sources', 'lakes'].flatMap((table) => [
+			env.DB.prepare(`UPDATE ${table} SET station = 'USGS-07099350' WHERE source = 'usgs'`),
+			env.DB.prepare(
+				`UPDATE ${table} SET station = 'Navajo.Elev.Inst.1Hour.0.DCP-rev' WHERE source = 'usace'`,
+			),
+		]),
+	);
+	expect(await stored()).not.toEqual(now);
+
+	const migration = env.TEST_MIGRATIONS.find(({ name }) => name.startsWith('0003'))!;
+	await env.DB.batch(migration.queries.map((sql) => env.DB.prepare(sql)));
+
+	expect(await stored()).toEqual(now);
+	expect(await ask(lake, navajoLake)).toEqual(served);
+	expect(asked).toHaveLength(2);
+});
+
 test('answers for a lake it has not seen before', async () => {
 	await ask(lake);
 	const answer = await ask(lake, { ...lake, id: 'new-lake' });
@@ -957,14 +990,31 @@ describe('notices', () => {
 			expect(askedWith).toEqual([agent, agent, { ...agent, Accept: 'application/json;version=2' }]);
 		});
 
-		test('logs the readings under the source and its station', async () => {
+		test('takes the same station of another office for another gauge', async () => {
+			await finish([navajoLake]);
+			const [source] = navajoLake.gauge.sources;
+			const sources = [{ ...source, office: 'SPK' }];
+			const moved = { ...navajoLake, gauge: { ...navajoLake.gauge, sources } };
+			vi.setSystemTime((noon + 5 * hour + minute) * 1000);
+			usace = gives(usaceBody, () =>
+				readings({ now: noon + 5 * hour, age: 0, step: hour, count: 6, rest: 6078 }),
+			);
+
+			// Its readings are too few, and neither the others nor their level are its own.
+			expect(await finish([moved])).toEqual({
+				error: 'READINGS_NOT_TRUSTED',
+				try_again_after: iso(noon + 6 * hour + minute),
+			});
+		});
+
+		test('logs the readings under the source, its office, and its station', async () => {
 			await finish([navajoLake]);
 
 			const { results } = await env.DB.prepare(
 				'SELECT source, station, count(*) AS n FROM readings GROUP BY source, station',
 			).all();
 			expect(results).toEqual([
-				{ source: 'usace', station: 'Navajo.Elev.Inst.1Hour.0.DCP-rev', n: 72 },
+				{ source: 'usace', station: 'SPA/Navajo.Elev.Inst.1Hour.0.DCP-rev', n: 72 },
 			]);
 		});
 

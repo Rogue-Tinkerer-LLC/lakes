@@ -1,4 +1,4 @@
-import type { Lake, Source } from './lake';
+import { gaugeId, type Lake, type Source } from './lake';
 import type { Reading } from './reading';
 
 /** A reading, and when it was first seen with this value. */
@@ -40,7 +40,7 @@ export async function append(
 				ORDER BY id DESC LIMIT 1
 			)`,
 		)
-		.bind(lake.id, source.kind, source.station, now, JSON.stringify([...byTime]))
+		.bind(lake.id, source.kind, gaugeId(source), now, JSON.stringify([...byTime]))
 		.run();
 }
 
@@ -58,7 +58,7 @@ export async function logged(
 			WHERE lake = ? AND source = ? AND station = ? AND read_at BETWEEN ? AND ?
 			ORDER BY read_at, id`,
 		)
-		.bind(lake.id, source.kind, source.station, since, now)
+		.bind(lake.id, source.kind, gaugeId(source), since, now)
 		.all<Logged>();
 	return results;
 }
@@ -73,10 +73,13 @@ export function newest(db: D1Database, lake: Lake) {
 		.prepare(
 			`SELECT max((
 				SELECT max(read_at) FROM readings
-				WHERE lake = ?1 AND source = value ->> 'kind' AND station = value ->> 'station'
+				WHERE lake = ?1 AND source = value ->> 'kind' AND station = value ->> 'id'
 					AND read_at <= seen_at
 			)) AS time FROM json_each(?2)`,
 		)
-		.bind(lake.id, JSON.stringify(lake.gauge.sources))
+		.bind(
+			lake.id,
+			JSON.stringify(lake.gauge.sources.map((one) => ({ kind: one.kind, id: gaugeId(one) }))),
+		)
 		.first<number>('time');
 }
