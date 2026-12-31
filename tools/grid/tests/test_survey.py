@@ -184,6 +184,21 @@ def test_merged_cells_are_never_deeper_than_the_survey(lake, any_bundled):
     assert above_ft.max() < grid["step_ft"] + 1e-6
     # All of the survey is there, but for blocks that reach ground above the cut.
     assert np.array_equal(has_data, covered & ~cut)
+    # A grid shifted by part of a survey cell, or one that lost its edge, can still be
+    # never deeper. So check where it sits, and count the blocks of the whole survey.
+    assert (north_ft - grid["north_ft"]) / grid["cell_ft"] == pytest.approx(
+        top / count, abs=1e-5
+    )
+    assert (grid["west_ft"] - west_ft) / grid["cell_ft"] == pytest.approx(
+        left / count, abs=1e-5
+    )
+
+    rows, cols = (-n % count for n in source_ft.shape)
+    whole = np.pad(source_ft, ((0, rows), (0, cols)), constant_values=np.nan)
+    blocks = whole.reshape(whole.shape[0] // count, count, -1, count)
+    data = (~np.isnan(blocks)).any(axis=(1, 3))
+    high = (blocks > lake["highest_floor_ft"]).any(axis=(1, 3))
+    assert has_data.sum() == (data & ~high).sum()
 
 
 def test_source_cells_are_read_back_unchanged(lake, any_bundled):
