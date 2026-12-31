@@ -62,6 +62,12 @@ class _LakeHomeState extends State<LakeHome> {
   /// The lake the phone was on last, by its position. Null on none of them.
   String? _phoneOn;
 
+  /// Whether a good position has come.
+  bool _located = false;
+
+  /// Whether the user has picked a map.
+  bool _picked = false;
+
   /// The last time each lake's gauge was asked, by the lake's id. Kept here
   /// since the limit on asking outlasts a lake's screen.
   final _gaugeAsks = <String, GaugeAsk>{};
@@ -114,6 +120,11 @@ class _LakeHomeState extends State<LakeHome> {
     unawaited(_open(id));
   }
 
+  void _pick(String id) {
+    _picked = true;
+    _switchTo(id);
+  }
+
   void _onLocation(LocationUpdate update) {
     switch (update) {
       case NoFix():
@@ -127,10 +138,14 @@ class _LakeHomeState extends State<LakeHome> {
             .where((lake) => pointOnGrid(lake.area, fix.lat, fix.lon) != null)
             .firstOrNull
             ?.id;
+        // A first position that comes after a pick is no arrival. The phone may
+        // have been there all along.
+        final arrived = _located || !_picked;
+        _located = true;
         // Only on arrival, so that a map picked from the menu stays.
         if (on == _phoneOn) return;
         _phoneOn = on;
-        if (on != null) _switchTo(on);
+        if (on != null && arrived) _switchTo(on);
     }
   }
 
@@ -153,7 +168,7 @@ class _LakeHomeState extends State<LakeHome> {
       key: ValueKey(lake.id),
       lake: lake,
       lakes: widget.lakes,
-      onOpenLake: _switchTo,
+      onOpenLake: _pick,
       location: _locationFromNow(),
       compass: widget.compass,
       savedLevel: opened.savedLevel,

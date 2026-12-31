@@ -210,6 +210,7 @@ void main() {
   testWidgets('every lake that opens is remembered', (tester) async {
     await show(tester);
     expect(await loadLastLake(), 'fern');
+    await phoneOn(tester, 0, aside: 50);
     await pick(tester, 'Moss Lake');
     expect(await loadLastLake(), 'moss');
     await phoneOn(tester, 2);
@@ -256,6 +257,22 @@ void main() {
       expectOpen(tester, 'Reed Lake');
       await phoneOn(tester, 1);
       expectOpen(tester, 'Moss Lake');
+    });
+
+    testWidgets('does not undo a pick made before the first position', (
+      tester,
+    ) async {
+      await show(tester);
+      location.add(const NoFix(NoFixReason.waiting));
+      await pick(tester, 'Moss Lake');
+      await phoneOn(tester, 0);
+      expectOpen(tester, 'Moss Lake');
+      await phoneOn(tester, 0);
+      expectOpen(tester, 'Moss Lake');
+      expect(await loadLastLake(), 'moss');
+
+      await phoneOn(tester, 2);
+      expectOpen(tester, 'Reed Lake');
     });
 
     testWidgets('does nothing to the lake that is open', (tester) async {
@@ -450,6 +467,7 @@ void main() {
       tester,
     ) async {
       await show(tester);
+      await phoneOn(tester, 0, aside: 50);
       held['moss'] = Completer();
       await pick(tester, 'Moss Lake');
       await phoneOn(tester, 0);
@@ -515,6 +533,7 @@ void main() {
 
     testWidgets('holds for each lake across switches', (tester) async {
       await show(tester);
+      await phoneOn(tester, 0, aside: 50);
       expect(asked(), ['fern']);
       await pick(tester, 'Moss Lake');
       expect(asked(), ['fern', 'moss']);
