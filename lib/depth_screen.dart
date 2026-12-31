@@ -29,6 +29,9 @@ const typingPause = Duration(milliseconds: 600);
 
 const gaugeInterval = Duration(minutes: 5);
 
+/// One lookup of a lake's gauge, whether or not it has ended.
+typedef GaugeAsk = ({DateTime at, Future<SavedLevel?> answer});
+
 class DepthScreen extends StatefulWidget {
   const DepthScreen({
     super.key,
@@ -40,7 +43,7 @@ class DepthScreen extends StatefulWidget {
     required this.savedLevel,
     required this.onLevelChanged,
     required this.savedGaugeLevel,
-    this.gaugeAsked,
+    this.gaugeAsk,
     required this.fetchGaugeLevel,
     required this.onGaugeLevelChanged,
     this.now = DateTime.now,
@@ -61,12 +64,14 @@ class DepthScreen extends StatefulWidget {
   /// The last level the lake gauge gave.
   final SavedLevel? savedGaugeLevel;
 
-  /// When an earlier screen last asked this lake's gauge, answered or not. Null
-  /// when none has in this run.
-  final DateTime? gaugeAsked;
+  /// The last time an earlier screen asked this lake's gauge. Null when none
+  /// has in this run.
+  final GaugeAsk? gaugeAsk;
 
   /// Looks up the level now, or gives null when it cannot.
   final Future<SavedLevel?> Function() fetchGaugeLevel;
+
+  /// Called for an answer that comes after this screen has closed, too.
   final ValueChanged<SavedLevel> onGaugeLevelChanged;
   final DateTime Function() now;
 
@@ -89,10 +94,9 @@ class _DepthScreenState extends State<DepthScreen> {
 
   SavedLevel? _saved;
   late SavedLevel? _gauge = widget.savedGaugeLevel;
-  late DateTime? _gaugeAsked = widget.gaugeAsked;
+  DateTime? _gaugeAsked;
 
-  /// Whether any lookup has ended, or none runs since an earlier screen's was
-  /// too recent. A later one that runs takes nothing back.
+  /// Whether any lookup has ended. A later one that runs takes nothing back.
   bool _lookedUp = false;
   String? _note;
   final _noteKey = GlobalKey();
@@ -149,7 +153,7 @@ class _DepthScreenState extends State<DepthScreen> {
       onHide: _stopCompass,
       onResume: _askGauge,
     );
-    _lookedUp = _askedLately;
+    if (widget.gaugeAsk case final ask?) unawaited(_awaitGauge(ask));
     unawaited(_askGauge());
   }
 
@@ -167,28 +171,38 @@ class _DepthScreenState extends State<DepthScreen> {
     super.dispose();
   }
 
-  bool get _askedLately {
+  Future<void> _askGauge() async {
     final asked = _gaugeAsked;
     // Either way, since the clock can be set back.
-    return asked != null &&
-        widget.now().difference(asked).abs() < gaugeInterval;
+    if (asked != null && widget.now().difference(asked).abs() < gaugeInterval) {
+      return;
+    }
+    await _awaitGauge((at: widget.now(), answer: widget.fetchGaugeLevel()));
   }
 
-  Future<void> _askGauge() async {
-    if (_askedLately) return;
-    final started = _gaugeAsked = widget.now();
-    final level = await widget.fetchGaugeLevel();
+  Future<void> _awaitGauge(GaugeAsk ask) async {
+    // The state has no widget once the screen has closed.
+    final screen = widget;
+    _gaugeAsked = ask.at;
+    final level = await ask.answer;
     // A later lookup knows better, whichever of them ends last.
-    if (!mounted || _gaugeAsked != started) return;
+    if (_gaugeAsked != ask.at) return;
+    final held = _gauge;
     // The backup runs behind, so its reading can be older than the one held.
     final older =
-        level != null && (_freshGauge?.setAt.isAfter(level.setAt) ?? false);
-    setState(() {
-      _lookedUp = true;
-      if (level != null && !older) _gauge = level;
-      _askLevel();
-    });
-    if (level != null && !older) widget.onGaugeLevelChanged(level);
+        level != null &&
+        held != null &&
+        held.isFresh(screen.now(), screen.lake.maxLevelAge) &&
+        held.setAt.isAfter(level.setAt);
+    if (mounted) {
+      setState(() {
+        _lookedUp = true;
+        if (level != null && !older) _gauge = level;
+        _askLevel();
+      });
+    }
+    // Even with the screen closed, for the next time its lake is open.
+    if (level != null && !older) screen.onGaugeLevelChanged(level);
   }
 
   void _startCompass() => _compass ??= widget.compass.listen(

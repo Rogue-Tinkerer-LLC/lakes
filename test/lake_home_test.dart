@@ -399,23 +399,23 @@ void main() {
       expect([for (final (id, _) in lookups) id], ['fern', 'moss']);
     });
 
-    testWidgets('drops a late answer for the old lake', (tester) async {
+    testWidgets('files a late answer under the old lake only', (tester) async {
       await show(tester);
       await pick(tester, 'Moss Lake');
       lookups.first.$2.complete(level(4888, LevelSource.usgs));
       await settle(tester);
 
       expect(find.textContaining('4888', skipOffstage: false), findsNothing);
-      expect(await loadGaugeLevel('fern'), isNull);
+      expect((await loadGaugeLevel('fern'))?.feet, 4888);
       expect(await loadGaugeLevel('moss'), isNull);
 
       lookups.last.$2.complete(level(4866, LevelSource.state));
       await settle(tester);
       expect((await loadGaugeLevel('moss'))?.feet, 4866);
-      expect(await loadGaugeLevel('fern'), isNull);
+      expect((await loadGaugeLevel('fern'))?.feet, 4888);
     });
 
-    testWidgets('drops an answer that comes as the new lake loads', (
+    testWidgets('files an answer that comes as the new lake loads', (
       tester,
     ) async {
       await show(tester);
@@ -427,7 +427,7 @@ void main() {
       await settle(tester);
 
       expect(find.textContaining('4888', skipOffstage: false), findsNothing);
-      expect(await loadGaugeLevel('fern'), isNull);
+      expect((await loadGaugeLevel('fern'))?.feet, 4888);
       expect(await loadGaugeLevel('moss'), isNull);
     });
 
@@ -590,6 +590,81 @@ void main() {
       await settle(tester);
       expect(find.byType(TextField), findsOneWidget);
     });
+
+    Finder readout(String text) =>
+        find.descendant(of: find.byType(MapReadout), matching: find.text(text));
+
+    for (final (name, wait, asks) in [
+      ('within the interval', Duration.zero, ['fern', 'moss']),
+      ('after it', gaugeInterval, ['fern', 'moss', 'fern']),
+    ]) {
+      testWidgets('shows a late answer on the way back $name', (tester) async {
+        await show(tester);
+        await pick(tester, 'Moss Lake');
+        lookups.first.$2.complete(level(4861, LevelSource.usgs));
+        await settle(tester);
+        now = noon.add(wait);
+        await pick(tester, 'Fern Lake');
+        await phoneOn(tester, 0);
+
+        expect(asked(), asks);
+        expect(readout('21 ft'), findsOneWidget);
+      });
+    }
+
+    testWidgets('shows an answer that comes after the way back', (
+      tester,
+    ) async {
+      await show(tester);
+      await pick(tester, 'Moss Lake');
+      await pick(tester, 'Fern Lake');
+      await phoneOn(tester, 0);
+      // The lookup still runs, so it is too soon to ask for a level.
+      await tester.pump(const Duration(seconds: 1));
+      await settle(tester);
+      expect(find.byType(TextField), findsNothing);
+
+      lookups.first.$2.complete(level(4861, LevelSource.usgs));
+      await settle(tester);
+      expect(asked(), ['fern', 'moss']);
+      expect(readout('21 ft'), findsOneWidget);
+      expect((await loadGaugeLevel('fern'))?.feet, 4861);
+    });
+
+    testWidgets('keeps a newer saved level over a late answer', (tester) async {
+      await saveGaugeLevel('fern', level(4861, LevelSource.usgs));
+      await show(tester);
+      await pick(tester, 'Moss Lake');
+      lookups.first.$2.complete(
+        SavedLevel(
+          4850,
+          LevelSource.state,
+          noon.subtract(const Duration(hours: 1)),
+        ),
+      );
+      await settle(tester);
+
+      expect((await loadGaugeLevel('fern'))?.feet, 4861);
+    });
+
+    for (final feet in [4861.0, null]) {
+      testWidgets('leaves the open lake alone when the old one gets '
+          '${feet ?? 'nothing'}', (tester) async {
+        await show(tester);
+        await pick(tester, 'Moss Lake');
+        lookups.first.$2.complete(
+          feet == null ? null : level(feet, LevelSource.usgs),
+        );
+        await tester.pump(const Duration(seconds: 1));
+        await settle(tester);
+
+        expect(tester.takeException(), isNull);
+        expectOpen(tester, 'Moss Lake');
+        // Its own lookup still runs, so its panel stays in.
+        expect(find.byType(TextField), findsNothing);
+        expect(await loadGaugeLevel('moss'), isNull);
+      });
+    }
 
     testWidgets('ends with the run', (tester) async {
       await show(tester);
