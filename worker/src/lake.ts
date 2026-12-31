@@ -1,0 +1,23 @@
+/** One service's record of a lake's level. */
+export interface Source {
+	kind: 'usgs' | 'state';
+	station: string;
+	/** The USGS code for the lake's elevation in the survey's own datum. */
+	parameter?: string;
+}
+
+/** The parts of a `lake.json` that decide its level. */
+export interface Lake {
+	id: string;
+	level_ft: { min: number; max: number };
+	/** How long a level is good for. */
+	level_max_age_hours: number;
+	gauge: {
+		/** The fewest readings in the last 3 days to take a level from. */
+		min_readings: number;
+		/** The most the lake moves in 3 days. */
+		max_jump_ft: number;
+		/** First choice first. */
+		sources: Source[];
+	};
+}
