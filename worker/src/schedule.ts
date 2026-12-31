@@ -29,6 +29,9 @@ const closeCall = minInterval + 5 * 60;
  * the shortest one seen in the last day, of the readings we were close to when they came. Any
  * other could have been there for hours. With none, it is taken as zero: that asks too early, and
  * so comes close.
+ *
+ * After a gauge has been behind and caught up, that delay is the lag it had. So the wait is never
+ * longer than one spacing, which is all that can pass before a reading that is on time.
  */
 export function nextAttempt(log: Logged[], now: number): number {
 	const recent = log.filter(({ time }) => time > now - day);
@@ -48,5 +51,6 @@ export function nextAttempt(log: Logged[], now: number): number {
 		)
 		.map(({ time, seen }) => seen - time);
 	const delay = delays.length > 0 ? Math.min(...delays) : 0;
-	return Math.max(times[times.length - 1] + spacing + delay + grace, now + minInterval);
+	const expected = times[times.length - 1] + spacing + delay;
+	return Math.max(Math.min(expected, now + spacing) + grace, now + minInterval);
 }

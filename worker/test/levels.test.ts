@@ -929,6 +929,24 @@ describe('notices', () => {
 			expect(asked).toHaveLength(2);
 		});
 
+		test('asks again within an hour once a gauge 15 hours behind has caught up', async () => {
+			const upTo = (last: number) => () =>
+				readings({ now: last, age: 0, step: hour, count: 72, rest: 6076.6 });
+			usace = gives(usaceBody, upTo(noon - 15 * hour));
+			await finish([navajoLake]);
+			vi.setSystemTime((noon + quarter) * 1000);
+			usace = gives(usaceBody, upTo(noon - 14 * hour));
+			await finish([navajoLake]);
+			const caughtUp = noon + 76 * minute;
+			vi.setSystemTime(caughtUp * 1000);
+			usace = gives(usaceBody, upTo(noon + hour));
+
+			expect(await finish([navajoLake])).toMatchObject({
+				read_at: iso(noon + hour),
+				refresh_after: iso(caughtUp + hour + minute),
+			});
+		});
+
 		test('names the format it reads, which the service refuses to answer without', async () => {
 			usgs = down;
 			await finish([lake]);

@@ -29,18 +29,32 @@ test('expects the next reading at once when no delay is known', () => {
 });
 
 test('expects it after the shortest delay of the last day', () => {
+	const now = noon + 20 * minute;
 	const one = came(log(hour), 3, 20 * minute, quarter);
-	expect(nextAttempt(one, noon)).toBe(noon + hour + 21 * minute);
+	expect(nextAttempt(one, now)).toBe(noon + hour + 21 * minute);
 
 	const two = came(one, 5, 10 * minute, quarter);
-	expect(nextAttempt(two, noon)).toBe(noon + hour + 11 * minute);
+	expect(nextAttempt(two, now)).toBe(noon + hour + 11 * minute);
 
 	const old = came(two, 24, 2 * minute, quarter);
-	expect(nextAttempt(old, noon)).toBe(noon + hour + 11 * minute);
+	expect(nextAttempt(old, now)).toBe(noon + hour + 11 * minute);
 });
 
 test('learns no delay from a reading that may have been there for long', () => {
 	expect(nextAttempt(came(log(hour), 3, 50 * minute, hour), noon)).toBe(noon + 61 * minute);
+});
+
+test.each([3 * hour, 14 * hour])(
+	'waits no longer than the spacing after a gauge that was %i s behind catches up',
+	(lag) => {
+		const behind = came(log(hour), 3, lag, quarter);
+		expect(nextAttempt(behind, noon)).toBe(noon + 61 * minute);
+	},
+);
+
+test('keeps the delay of a gauge that is always over one spacing behind', () => {
+	const late = came(log(hour, noon - 100 * minute), 0, 100 * minute, quarter);
+	expect(nextAttempt(late, noon + quarter)).toBe(noon + 61 * minute);
 });
 
 test.each([5 * minute, quarter, hour])(
