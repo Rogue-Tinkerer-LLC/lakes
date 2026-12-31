@@ -50,8 +50,11 @@ function clock(time: number, newest?: number[]) {
 	state = gives(stateBody, () => feed(newest));
 }
 
-/** When each attempt after the first one, at noon, is due. */
-const attempt = (i: number) => noon + i * quarter + minute;
+/**
+ * When each attempt after the first one, at noon, is due: a minute after the next reading. That
+ * minute is then the delay it knows of, so it is a minute later from there on.
+ */
+const attempt = (i: number) => noon + i * quarter + (i > 1 ? 2 : 1) * minute;
 
 beforeEach(() => {
 	vi.useFakeTimers({ toFake: ['Date'] });
@@ -154,9 +157,89 @@ describe('when it asks', () => {
 
 		expect(asked).toHaveLength(2);
 		expect(answer['test-lake'].refresh_after).toBe(iso(attempt(1)));
-		// Its noon reading was first seen at 12:10, so the 12:15 is looked for after 12:25.
-		expect(answer['state-lake'].refresh_after).toBe(iso(noon + 26 * minute));
+		// Its next is at 12:15, but no lake is asked twice within 15 minutes.
+		expect(answer['state-lake'].refresh_after).toBe(iso(noon + 25 * minute));
 	});
+});
+
+describe('with a caller every minute', () => {
+	/**
+	 * Follows a gauge whose readings appear some delay after their time. Gives the time of each
+	 * attempt, and how long after it appeared each new reading was served.
+	 */
+	async function follow({
+		start = noon,
+		hours = 12,
+		spacing = hour,
+		delay = (() => 5 * minute) as (time: number) => number,
+	}) {
+		const gauge = { ...usgsLake.gauge, min_readings: 48 };
+		usgs = gives(usgsBody, () => {
+			const now = Date.now() / 1000;
+			return readings({
+				now: noon + 2 * day,
+				age: 0,
+				step: spacing,
+				count: (6 * day) / spacing,
+			}).filter(({ time }) => time + delay(time) <= now);
+		});
+		const attempts: number[] = [];
+		const waits = new Map<number, number>();
+		for (let time = start; time < start + hours * hour; time += minute) {
+			vi.setSystemTime(time * 1000);
+			asked = [];
+			const read = at((await askOne({ ...usgsLake, gauge })).read_at!);
+			if (asked.length > 0) attempts.push(time);
+			if (!waits.has(read)) waits.set(read, time - read - delay(read));
+		}
+		// The first attempt finds what was there before.
+		return { attempts, waits: [...waits].slice(1) };
+	}
+
+	const apart = (times: number[]) => times.slice(1).map((time, i) => time - times[i]);
+
+	test.each([0, 20, 40, 50])(
+		'serves each reading of an hourly gauge soon, first asked at 12:%i',
+		async (first) => {
+			// Longer than a day, after which a delay it has seen no longer counts.
+			const { attempts, waits } = await follow({ start: noon + first * minute, hours: 30 });
+
+			expect(waits.length).toBeGreaterThanOrEqual(29);
+			expect(Math.max(...waits.map(([, wait]) => wait))).toBeLessThanOrEqual(16 * minute);
+			expect(Math.min(...apart(attempts))).toBeGreaterThanOrEqual(quarter);
+			// Hardly more than one for each reading.
+			expect(attempts.length).toBeLessThanOrEqual(waits.length + 6);
+		},
+	);
+
+	test('asks a 15-minute gauge once for each reading', async () => {
+		const { attempts, waits } = await follow({ spacing: quarter });
+
+		expect(waits.length).toBeGreaterThanOrEqual(12 * 4 - 2);
+		expect(attempts.length).toBeLessThanOrEqual(waits.length + 2);
+		expect(Math.max(...waits.map(([, wait]) => wait))).toBeLessThanOrEqual(16 * minute);
+		expect(Math.min(...apart(attempts))).toBeGreaterThanOrEqual(quarter);
+	});
+
+	test('serves a late reading within 15 minutes of when it appears', async () => {
+		const late = noon + 4 * hour;
+		const { attempts, waits } = await follow({
+			delay: (time) => (time === late ? 42 : 5) * minute,
+		});
+
+		expect(new Map(waits).get(late)).toBeLessThanOrEqual(quarter);
+		expect(new Map(waits).get(late + hour)).toBeLessThanOrEqual(16 * minute);
+		expect(Math.min(...apart(attempts))).toBeGreaterThanOrEqual(quarter);
+	});
+});
+
+test('asks at once, and once, for the first caller in 6 hours', async () => {
+	await askOne();
+	clock(noon + 6 * hour);
+	asked = [];
+
+	expect(await askOne()).toMatchObject({ read_at: iso(noon + 6 * hour) });
+	expect(asked).toHaveLength(1);
 });
 
 test('always asks for the 3 days the checks use', async () => {
@@ -291,13 +374,13 @@ describe('the order of sources', () => {
 		expect(asks).toEqual([
 			['12:00', 'usgs', 'state'],
 			['12:16', 'state'],
-			['12:31', 'state'],
-			['12:46', 'state'],
-			['13:01', 'usgs', 'state'],
-			['13:16', 'state'],
-			['13:31', 'state'],
-			['13:46', 'state'],
-			['14:01', 'usgs'],
+			['12:32', 'state'],
+			['12:47', 'state'],
+			['13:02', 'usgs', 'state'],
+			['13:17', 'state'],
+			['13:32', 'state'],
+			['13:47', 'state'],
+			['14:02', 'usgs'],
 		]);
 	});
 
@@ -419,7 +502,7 @@ describe('when our database fails', () => {
 		expect(body.lakes['test-lake']).toEqual({
 			...trusted,
 			error: 'INTERNAL_ERROR',
-			try_again_after: iso(attempt(2)),
+			try_again_after: iso(attempt(1) + quarter),
 		});
 	});
 
@@ -464,7 +547,7 @@ describe('when a gauge says the lake is 50 ft low from 12:15', () => {
 	}
 
 	test('logs it, keeps the last level, and recovers', async () => {
-		const answers = await follow(noon + 8 * hour + minute, noon + 6 * hour);
+		const answers = await follow(noon + 8 * hour + 2 * minute, noon + 6 * hour);
 
 		// The middle of the last 8 is good until the 4th bad one.
 		const last = {
@@ -474,14 +557,14 @@ describe('when a gauge says the lake is 50 ft low from 12:15', () => {
 		};
 		expect(answers.get(attempt(3))).toEqual({ ...last, refresh_after: iso(attempt(4)) });
 		for (let i = 1; i <= 7; i++) {
-			const time = noon + i * hour + minute;
+			const time = noon + i * hour + 2 * minute;
 			expect(answers.get(time)).toEqual({
 				...last,
 				error: 'READINGS_NOT_TRUSTED',
 				try_again_after: iso(time + hour),
 			});
 		}
-		const recovered = answers.get(noon + 8 * hour + minute);
+		const recovered = answers.get(noon + 8 * hour + 2 * minute);
 		expect(recovered).toMatchObject({ level_ft: 4861.7, read_at: iso(noon + 8 * hour) });
 		expect(recovered).not.toHaveProperty('error');
 
@@ -490,13 +573,13 @@ describe('when a gauge says the lake is 50 ft low from 12:15', () => {
 	});
 
 	test('accepts it after a day and a half, since it must be real', async () => {
-		const answers = await follow(noon + 37 * hour + minute);
+		const answers = await follow(noon + 37 * hour + 2 * minute);
 
-		expect(answers.get(noon + 36 * hour + minute)).toMatchObject({
+		expect(answers.get(noon + 36 * hour + 2 * minute)).toMatchObject({
 			level_ft: 4861.7,
 			error: 'READINGS_NOT_TRUSTED',
 		});
-		const accepted = answers.get(noon + 37 * hour + minute);
+		const accepted = answers.get(noon + 37 * hour + 2 * minute);
 		expect(accepted).toMatchObject({ level_ft: 4811.7, read_at: iso(noon + 37 * hour) });
 		expect(accepted).not.toHaveProperty('error');
 	});
@@ -592,7 +675,7 @@ describe('the endpoint', () => {
 					read_at: '2027-06-01T12:15:00Z',
 					source: 'usgs',
 					use_until: '2027-06-08T12:15:00Z',
-					refresh_after: '2027-06-01T12:31:00Z',
+					refresh_after: '2027-06-01T12:32:00Z',
 				},
 				'shadow-mountain': {
 					level_ft: 8366.02,
@@ -604,7 +687,7 @@ describe('the endpoint', () => {
 				},
 			},
 		});
-		expect(response.headers.get('Cache-Control')).toBe('public, max-age=900');
+		expect(response.headers.get('Cache-Control')).toBe('public, max-age=960');
 	});
 
 	test.each([

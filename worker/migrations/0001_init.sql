@@ -9,7 +9,10 @@ CREATE TABLE readings (
 	station TEXT NOT NULL,
 	read_at INTEGER NOT NULL,
 	feet REAL NOT NULL,
-	seen_at INTEGER NOT NULL
+	seen_at INTEGER NOT NULL,
+	-- When the gauge last answered without it, so that it came between then and seen_at. Only for
+	-- a reading newer than all before it, and null when the gauge had not answered before.
+	missing_at INTEGER
 );
 
 CREATE INDEX readings_by_time ON readings (lake, source, station, read_at);
@@ -19,6 +22,7 @@ CREATE TABLE sources (
 	lake TEXT NOT NULL,
 	source TEXT NOT NULL,
 	station TEXT NOT NULL,
+	answered_at INTEGER,
 	-- When it last failed to answer. Null once it has answered since.
 	failed_at INTEGER,
 	PRIMARY KEY (lake, source, station)

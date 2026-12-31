@@ -4,11 +4,13 @@ import type { Reading } from './reading';
 /** A reading, and when it was first seen with this value. */
 export interface Logged extends Reading {
 	seen: number;
+	/** When the gauge last answered without it, if it is known to have been the next to come. */
+	missing: number | null;
 }
 
 /**
  * Adds the readings the log does not have. One whose value differs from the logged one is added
- * after it, so the log keeps both, and the later one counts.
+ * after it, so the log keeps both, and the later one counts. Call it before noting the answer.
  */
 export async function append(
 	db: D1Database,
@@ -22,8 +24,15 @@ export async function append(
 	// As one JSON value, since a statement takes at most 100 bound ones.
 	await db
 		.prepare(
-			`INSERT INTO readings (lake, source, station, read_at, feet, seen_at)
-			SELECT ?1, ?2, ?3, new.value ->> 0, new.value ->> 1, ?4
+			`INSERT INTO readings (lake, source, station, read_at, feet, seen_at, missing_at)
+			SELECT ?1, ?2, ?3, new.value ->> 0, new.value ->> 1, ?4,
+				CASE WHEN new.value ->> 0 > (
+					SELECT max(read_at) FROM readings
+					WHERE lake = ?1 AND source = ?2 AND station = ?3 AND read_at <= ?4
+				) THEN (
+					SELECT answered_at FROM sources
+					WHERE lake = ?1 AND source = ?2 AND station = ?3
+				) END
 			FROM json_each(?5) AS new
 			WHERE new.value ->> 1 IS NOT (
 				SELECT feet FROM readings
@@ -45,7 +54,7 @@ export async function logged(
 ): Promise<Logged[]> {
 	const { results } = await db
 		.prepare(
-			`SELECT read_at AS time, feet, seen_at AS seen FROM readings
+			`SELECT read_at AS time, feet, seen_at AS seen, missing_at AS missing FROM readings
 			WHERE lake = ? AND source = ? AND station = ? AND read_at BETWEEN ? AND ?
 			ORDER BY read_at, id`,
 		)

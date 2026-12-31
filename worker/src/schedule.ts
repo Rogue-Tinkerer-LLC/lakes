@@ -1,6 +1,6 @@
 import type { Logged } from './log';
 
-/** No gauge is asked more often than this, whatever the spacing of its readings. */
+/** The least time between two attempts, whatever the spacing of the readings. */
 export const minInterval = 15 * 60;
 
 /** The wait while a gauge's own rate cannot be told, and after an attempt that gave no level. */
@@ -15,11 +15,20 @@ const day = 24 * 3600;
 const minCount = 8;
 
 /**
- * When to ask a gauge again after asking it now: when its next reading should be there, and never
- * sooner than one spacing from now. The log is in the order of the readings' times.
+ * The widest span between an answer without a reading and the one with it that tells when the
+ * reading came: one retry, and a caller who is a little late.
+ */
+const closeCall = minInterval + 5 * 60;
+
+/**
+ * When to ask a gauge again after asking it now: when its next reading should be there. If that
+ * time has passed, the reading is late, and it is looked for every `minInterval`. The log is in
+ * the order of the readings' times.
  *
- * Readings come one spacing apart, and each is there some delay after its own time. The shortest
- * delay seen in the last day is the closest to the real one, since we look only now and then.
+ * Readings come one spacing apart, and each is there some delay after its own time. The delay is
+ * the shortest one seen in the last day, of the readings we were close to when they came. Any
+ * other could have been there for hours. With none, it is taken as zero: that asks too early, and
+ * so comes close.
  */
 export function nextAttempt(log: Logged[], now: number): number {
 	const recent = log.filter(({ time }) => time > now - day);
@@ -32,7 +41,9 @@ export function nextAttempt(log: Logged[], now: number): number {
 	const regular = gaps.filter((gap) => gap === spacing).length > gaps.length / 2;
 	if (!regular) return now + defaultInterval;
 
-	const delay = Math.min(...recent.map(({ time, seen }) => seen - time));
-	const expected = times[times.length - 1] + spacing + delay + grace;
-	return Math.max(expected, now + Math.max(spacing, minInterval));
+	const delays = recent
+		.filter(({ seen, missing }) => missing !== null && seen - missing <= closeCall)
+		.map(({ time, seen }) => seen - time);
+	const delay = delays.length > 0 ? Math.min(...delays) : 0;
+	return Math.max(times[times.length - 1] + spacing + delay + grace, now + minInterval);
 }

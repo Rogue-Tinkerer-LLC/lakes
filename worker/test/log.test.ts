@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { append, logged } from '../src/log';
 import { lake, noon, stateLake } from './fixtures';
 
@@ -13,8 +13,8 @@ test('writes a reading once, however often it is seen', async () => {
 	await append(env.DB, lake, usgs, [reading, { time: noon, feet: 4861 }], noon + 900);
 
 	expect(await all()).toEqual([
-		{ ...reading, seen: noon },
-		{ time: noon, feet: 4861, seen: noon + 900 },
+		{ ...reading, seen: noon, missing: null },
+		{ time: noon, feet: 4861, seen: noon + 900, missing: null },
 	]);
 });
 
@@ -24,9 +24,9 @@ test('adds each change of a reading after the one before, and overwrites none', 
 	}
 
 	expect(await all()).toEqual([
-		{ time: noon, feet: 4861.7, seen: noon },
-		{ time: noon, feet: 4766.9, seen: noon + 1 },
-		{ time: noon, feet: 4861.7, seen: noon + 3 },
+		{ time: noon, feet: 4861.7, seen: noon, missing: null },
+		{ time: noon, feet: 4766.9, seen: noon + 1, missing: null },
+		{ time: noon, feet: 4861.7, seen: noon + 3, missing: null },
 	]);
 });
 
@@ -35,7 +35,7 @@ test('keeps the last of two readings for one time in one answer', async () => {
 	await append(env.DB, lake, usgs, twice, noon);
 	await append(env.DB, lake, usgs, twice, noon);
 
-	expect(await all()).toEqual([{ time: noon, feet: 4861.7, seen: noon }]);
+	expect(await all()).toEqual([{ time: noon, feet: 4861.7, seen: noon, missing: null }]);
 });
 
 test('keeps lakes, sources, and stations apart', async () => {
@@ -62,4 +62,31 @@ test('takes a whole answer at once', async () => {
 	await append(env.DB, lake, usgs, readings, noon);
 
 	expect(await count()).toBe(1000);
+});
+
+describe('when a reading was still missing', () => {
+	const answeredAt = (time: number) =>
+		env.DB.prepare(
+			`INSERT INTO sources (lake, source, station, answered_at) VALUES (?, ?, ?, ?)
+			ON CONFLICT DO UPDATE SET answered_at = excluded.answered_at`,
+		)
+			.bind(lake.id, usgs.kind, usgs.station, time)
+			.run();
+	const reading = (time: number, feet = 4861.7) => ({ time, feet });
+
+	test('is the answer before, for a reading newer than all in it', async () => {
+		await append(env.DB, lake, usgs, [reading(noon - 900)], noon - 600);
+		await answeredAt(noon - 600);
+		await append(env.DB, lake, usgs, [reading(noon - 900), reading(noon)], noon);
+
+		expect((await all()).map(({ missing }) => missing)).toEqual([null, noon - 600]);
+	});
+
+	test('is not told of one that fills a gap, or of a correction', async () => {
+		await append(env.DB, lake, usgs, [reading(noon - 900), reading(noon - 300)], noon - 200);
+		await answeredAt(noon - 200);
+		await append(env.DB, lake, usgs, [reading(noon - 600), reading(noon - 300, 4861)], noon);
+
+		expect((await all()).map(({ missing }) => missing)).toEqual([null, null, null, null]);
+	});
 });

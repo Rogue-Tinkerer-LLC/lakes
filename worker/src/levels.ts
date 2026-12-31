@@ -117,13 +117,23 @@ async function failedSince(db: D1Database, lake: Lake, time: number) {
 	return results;
 }
 
-async function note(db: D1Database, lake: Lake, source: Source, failedAt: number | null) {
+async function noteFailure(db: D1Database, lake: Lake, source: Source, now: number) {
 	await db
 		.prepare(
 			`INSERT INTO sources (lake, source, station, failed_at) VALUES (?, ?, ?, ?)
 			ON CONFLICT DO UPDATE SET failed_at = excluded.failed_at`,
 		)
-		.bind(lake.id, source.kind, source.station, failedAt)
+		.bind(lake.id, source.kind, source.station, now)
+		.run();
+}
+
+async function noteAnswer(db: D1Database, lake: Lake, source: Source, now: number) {
+	await db
+		.prepare(
+			`INSERT INTO sources (lake, source, station, answered_at) VALUES (?, ?, ?, ?)
+			ON CONFLICT DO UPDATE SET answered_at = excluded.answered_at, failed_at = NULL`,
+		)
+		.bind(lake.id, source.kind, source.station, now)
 		.run();
 }
 
@@ -139,10 +149,12 @@ async function refresh(env: Env, lake: Lake, held: Row, now: number) {
 	let error: Trouble = 'UPSTREAM_UNAVAILABLE';
 	for (const source of sources) {
 		const readings = await ask(source, now - history, env, upstreamBudgetMs / sources.length);
-		const failed = readings.length === 0;
-		await note(env.DB, lake, source, failed ? now : null);
-		if (failed) continue;
+		if (readings.length === 0) {
+			await noteFailure(env.DB, lake, source, now);
+			continue;
+		}
 		await append(env.DB, lake, source, readings, now);
+		await noteAnswer(env.DB, lake, source, now);
 		// Not from the log, which still has what the gauge has withdrawn.
 		const level = chooseLevel(readings, lake, now);
 		if (level) {
