@@ -190,6 +190,34 @@ test('believes the correction of a fault as soon as the gauge gives it', async (
 	expect(await askOne(usgsLake)).toMatchObject({ level_ft: 4861.7, read_at: iso(fixed) });
 });
 
+test('forgets a reading the gauge has withdrawn', async () => {
+	await askOne(usgsLake);
+	// Two hours 2.5 ft low, then nothing more.
+	const low = noon + 2 * hour;
+	clock(low, filled(8, 4859.2));
+	expect(await askOne(usgsLake)).toMatchObject({ level_ft: 4859.2, read_at: iso(low) });
+
+	clock(low + hour);
+	usgs = gives(usgsBody, () => feed().filter(({ time }) => time <= noon));
+	expect(await askOne(usgsLake)).toMatchObject({ level_ft: 4861.7, read_at: iso(noon) });
+});
+
+test.each<[string, () => Reading[]]>([
+	['is cut off', () => feed().slice(0, 100)],
+	['is empty', () => []],
+])('keeps the last level when an answer %s', async (_, make) => {
+	await askOne(usgsLake);
+	clock(attempt(1));
+	usgs = gives(usgsBody, make);
+	expect(await askOne(usgsLake)).toMatchObject({ ...trusted, error: expect.any(String) });
+
+	clock(attempt(1) + hour);
+	expect(await askOne(usgsLake)).toMatchObject({
+		level_ft: 4861.7,
+		read_at: iso(noon + hour + quarter),
+	});
+});
+
 describe('the order of sources', () => {
 	test('leaves the second alone when the first gives a level', async () => {
 		await askOne();

@@ -87,7 +87,7 @@ async function claim(db: D1Database, lakes: Lake[], now: number) {
 	return lakes.filter(({ id }) => results.some(({ lake }) => lake === id));
 }
 
-/** Asks the lake's sources in turn, until the log of one gives a level. */
+/** Asks the lake's sources in turn, until one gives a level. */
 async function refresh(env: Env, lake: Lake, now: number) {
 	const { sources } = lake.gauge;
 	let error: Trouble = 'UPSTREAM_UNAVAILABLE';
@@ -95,9 +95,12 @@ async function refresh(env: Env, lake: Lake, now: number) {
 		const readings = await ask(source, now - history, env, upstreamBudgetMs / sources.length);
 		if (readings.length === 0) continue;
 		await append(env.DB, lake, source, readings, now);
-		const log = await logged(env.DB, lake, source, now - history, now);
-		const level = chooseLevel(log, lake, now);
-		if (level) return accept(env.DB, lake, source, level, now, nextAttempt(log, now));
+		// Not from the log, which still has what the gauge has withdrawn.
+		const level = chooseLevel(readings, lake, now);
+		if (level) {
+			const log = await logged(env.DB, lake, source, now - history, now);
+			return accept(env.DB, lake, source, level, now, nextAttempt(log, now));
+		}
 		error = 'READINGS_NOT_TRUSTED';
 	}
 	await env.DB.prepare('UPDATE lakes SET settled_at = ?, next_at = ?, error = ? WHERE lake = ?')
