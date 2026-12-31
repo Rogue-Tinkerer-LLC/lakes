@@ -20,7 +20,7 @@ If you are under 18, please use the App only with a parent or guardian who accep
 
 ## 2. What the App is, and what it is not
 
-The App shows depth maps of lakes in Colorado, for reference only. The Maps section of the menu lists the lakes.
+The App shows depth maps of lakes in Colorado and New Mexico, for reference only. The Maps section of the menu lists the lakes.
 
 To work out a depth, the App needs two things:
 
@@ -111,7 +111,7 @@ The App collects nothing. The Privacy Policy, in the App's menu, says what stays
 
 ## 9. The data, and who we are not
 
-The lake floor data comes from the Bureau of Reclamation, a federal agency that runs dams. Water levels come from the U.S. Geological Survey (USGS), the Colorado Division of Water Resources, or both. The About and Licenses pages give the details for each lake.
+The lake floor data comes from the Bureau of Reclamation, a federal agency that runs dams. Water levels come from the U.S. Geological Survey (USGS), the Colorado Division of Water Resources, and the U.S. Army Corps of Engineers. The About and Licenses pages give the details for each lake.
 
 The Bureau of Reclamation gives no warranty for its data. It is not responsible for how we prepared it.
 

@@ -14,7 +14,7 @@ You do not have to allow location. Without it, you can still move the map and ta
 
 ## Looking up the water level
 
-To find the water level, the app asks our own server, at lakes.roguetinkerer.com. Our server gets the gauge readings from the U.S. Geological Survey and the Colorado Division of Water Resources. Those agencies see our server, not your phone.
+To find the water level, the app asks our own server, at lakes.roguetinkerer.com. Our server gets the gauge readings from the U.S. Geological Survey, the Colorado Division of Water Resources, and the U.S. Army Corps of Engineers. Those agencies see our server, not your phone.
 
 One request gets every lake, so it does not say which lake you are looking at or are at. The connection is encrypted. The app asks when you open it. It asks again when a map opens or you come back to the app, once a new reading is due. It asks even if you typed your own level. It never asks before you agree to the terms of service.
 
