@@ -118,6 +118,20 @@ void main() {
       });
     }
 
+    testWidgets("from the gauge is the opened lake's own", (tester) async {
+      final at = DateTime.now();
+      await saveGaugeLevel('pueblo', SavedLevel(4860, LevelSource.usgs, at));
+      await saveGaugeLevel(
+        'shadow-mountain',
+        SavedLevel(8366, LevelSource.state, at),
+      );
+      await saveLastLake('shadow-mountain');
+      final screen = await launch(tester);
+
+      expect(screen.lake.id, 'shadow-mountain');
+      expect(screen.savedGaugeLevel?.feet, 8366);
+    });
+
     testWidgets("must be in the opened lake's own range", (tester) async {
       await saveLastLake('shadow-mountain');
       // Fine for Pueblo.
