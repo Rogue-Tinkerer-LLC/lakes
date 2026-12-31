@@ -5,6 +5,7 @@ import hashlib
 import json
 
 import numpy as np
+import pyproj
 import pytest
 
 import build
@@ -221,6 +222,16 @@ def test_vectors_match_the_bundled_grid(lake, bundled):
     assert found == pytest.approx(expected, abs=0.01, nan_ok=True)
     assert readings.count(None) >= 10
     assert len(readings) - readings.count(None) >= 40
+
+
+def test_vectors_do_not_need_an_empty_row(monkeypatch):
+    header, values = lakegrid.load(build.ASSETS / "pueblo")
+    values = values[(values != lakegrid.NODATA).any(axis=1)]
+    # Pueblo's own conversion needs files that are not in the repository.
+    same = pyproj.Transformer.from_pipeline("+proj=noop")
+    monkeypatch.setattr(build, "pipeline", lambda lake, name: same)
+
+    assert build.make_vectors(PUEBLO, header["grid"], values)
 
 
 def test_download_keeps_only_a_file_with_the_right_hash(tmp_path):

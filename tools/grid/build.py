@@ -224,8 +224,9 @@ def make_vectors(lake, grid, values):
     for run in rng.choice(followed, 6, replace=False):  # gaps between two runs
         add(run_row[run], (run_end[run] + run_start[run + 1]) / 2)
 
-    for row in rng.choice(np.flatnonzero(~valid.any(axis=1)), 3, replace=False):
-        add(row, rng.integers(valid.shape[1]))  # rows with no data at all
+    empty = np.flatnonzero(~valid.any(axis=1))  # rows with no data at all
+    for row in rng.choice(empty, min(3, len(empty)), replace=False):
+        add(row, rng.integers(valid.shape[1]))
 
     last_row, last_col = valid.shape[0] - 1, valid.shape[1] - 1
     for offset in (0, 0.45, 0.55):  # center, just inside the edge, just outside
