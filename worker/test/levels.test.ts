@@ -150,6 +150,16 @@ describe('when it asks', () => {
 		expect(asked).toHaveLength(1);
 	});
 
+	test('takes a reading that comes while it asks', async () => {
+		vi.setSystemTime((noon - 1) * 1000);
+		usgs = (since) => {
+			clock(noon + 2);
+			return usgs(since);
+		};
+
+		expect(await askOne()).toEqual({ ...trusted, refresh_after: iso(attempt(1)) });
+	});
+
 	test('gives each lake its own time', async () => {
 		await askOne();
 		clock(noon + 10 * minute);

@@ -62,7 +62,7 @@ export async function levels(env: Env, lakes: Lake[]) {
 	const due = await claim(env.DB, lakes, start).catch(() => []);
 	const failed = new Set<string>();
 	await Promise.all(
-		due.map(({ lake, row }) => refresh(env, lake, row, unixNow()).catch(() => failed.add(lake.id))),
+		due.map(({ lake, row }) => refresh(env, lake, row).catch(() => failed.add(lake.id))),
 	);
 
 	const rows = await readRows(env.DB).catch(() => []);
@@ -141,7 +141,8 @@ async function noteAnswer(db: D1Database, lake: Lake, source: Source, now: numbe
  * Asks the lake's sources in turn, until one gives a level. One that failed in the last hour is
  * left to rest.
  */
-async function refresh(env: Env, lake: Lake, held: Row, now: number) {
+async function refresh(env: Env, lake: Lake, held: Row) {
+	let now = unixNow();
 	const resting = await failedSince(env.DB, lake, now - defaultInterval);
 	const sources = lake.gauge.sources.filter(
 		(source) => !resting.some((row) => isFrom(source, row)),
@@ -149,6 +150,8 @@ async function refresh(env: Env, lake: Lake, held: Row, now: number) {
 	let error: Trouble = 'UPSTREAM_UNAVAILABLE';
 	for (const source of sources) {
 		const readings = await ask(source, now - history, env, upstreamBudgetMs / sources.length);
+		// A reading can come while we wait for it.
+		now = unixNow();
 		if (readings.length === 0) {
 			await noteFailure(env.DB, lake, source, now);
 			continue;
