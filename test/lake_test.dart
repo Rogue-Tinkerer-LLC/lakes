@@ -187,41 +187,68 @@ void main() {
     });
   });
 
-  test('the bundled grid matches the converter at every check point', () {
-    const folder = 'assets/lakes/pueblo';
-    final json = File('$folder/lake.json').readAsStringSync();
-    final lake = Lake.decode(
-      json,
-      File('$folder/${Lake.gridFile(json)}').readAsBytesSync(),
-    );
-    final vectors = jsonDecode(
-      File('tools/grid/lakes/pueblo/vectors.json').readAsStringSync(),
-    ) as List<Object?>;
+  for (final id in ['pueblo', 'shadow-mountain']) {
+    group('the bundled $id', () {
+      final folder = 'assets/lakes/$id';
+      late String json;
+      late Lake lake;
 
-    expect(vectors, isNotEmpty);
-    for (final vector in vectors.cast<Map<String, Object?>>()) {
-      final lat = (vector['lat'] as num).toDouble();
-      final lon = (vector['lon'] as num).toDouble();
-      final (:easting, :northing) = lake.floor.toGridFt(lat, lon);
-      expect(easting, closeTo(vector['easting_ft'] as num, 0.001));
-      expect(northing, closeTo(vector['northing_ft'] as num, 0.001));
+      setUpAll(() {
+        json = File('$folder/lake.json').readAsStringSync();
+        lake = Lake.decode(
+          json,
+          File('$folder/${Lake.gridFile(json)}').readAsBytesSync(),
+        );
+      });
 
-      final floor = lake.floor.floorFt(lat, lon);
-      final expected = vector['floor_ft'] as num?;
-      expect(
-        floor,
-        expected == null ? isNull : closeTo(expected, 0.01),
-        reason: '$vector',
-      );
-    }
-  }, skip: _missingAssets());
-}
+      test('grid matches the converter at every check point', () {
+        final vectors = jsonDecode(
+          File('tools/grid/lakes/$id/vectors.json').readAsStringSync(),
+        ) as List<Object?>;
 
-String? _missingAssets() {
-  final missing = [
-    'assets/lakes/pueblo/lake.json',
-    'assets/lakes/pueblo/floor.gz',
-    'tools/grid/lakes/pueblo/vectors.json',
-  ].where((path) => !File(path).existsSync());
-  return missing.isEmpty ? null : 'Not generated yet: ${missing.join(', ')}';
+        expect(vectors, isNotEmpty);
+        for (final vector in vectors.cast<Map<String, Object?>>()) {
+          final lat = (vector['lat'] as num).toDouble();
+          final lon = (vector['lon'] as num).toDouble();
+          final (:easting, :northing) = lake.floor.toGridFt(lat, lon);
+          expect(easting, closeTo(vector['easting_ft'] as num, 0.001));
+          expect(northing, closeTo(vector['northing_ft'] as num, 0.001));
+
+          final floor = lake.floor.floorFt(lat, lon);
+          final expected = vector['floor_ft'] as num?;
+          expect(
+            floor,
+            expected == null ? isNull : closeTo(expected, 0.01),
+            reason: '$vector',
+          );
+        }
+      });
+
+      test('lake.json says how to look up the level', () {
+        final header = jsonDecode(json) as Map<String, Object?>;
+        final gauge = header['gauge'] as Map<String, Object?>;
+        final sources = gauge['sources'] as List<Object?>;
+
+        expect(header['id'], id);
+        expect(header['name'], isA<String>());
+        expect(header['level_max_age_hours'], isA<int>());
+        expect(gauge['min_readings'], isA<int>());
+        expect(gauge['max_jump_ft'], isA<double>());
+        expect(sources, isNotEmpty);
+        for (final source in sources) {
+          expect(
+            source,
+            anyOf(
+              {
+                'kind': 'usgs',
+                'station': isA<String>(),
+                'parameter': isA<String>(),
+              },
+              {'kind': 'state', 'station': isA<String>()},
+            ),
+          );
+        }
+      });
+    });
+  }
 }
