@@ -30,7 +30,7 @@ type Trouble =
 
 /** What the answer says of one lake. With no level and no error, there is nothing yet. */
 export interface LakeLevel {
-	level_ft?: number;
+	water?: { level: number; unit: string };
 	read_at?: string;
 	source?: string;
 	/** The level is too old to use after this. */
@@ -269,7 +269,7 @@ function describe(
 		keepUntil: trusted ? Math.min(next, useUntil(lake, row)) : next,
 		level: {
 			...(trusted && {
-				level_ft: row.level_ft!,
+				water: { level: row.level_ft!, unit: 'ft' },
 				read_at: iso(row.read_at),
 				source: row.source,
 				use_until: iso(useUntil(lake, row)),

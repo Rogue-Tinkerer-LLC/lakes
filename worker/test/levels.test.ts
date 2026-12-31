@@ -82,7 +82,7 @@ const hosts = () =>
 const usgsLake = { ...lake, gauge: { ...lake.gauge, sources: lake.gauge.sources.slice(0, 1) } };
 
 const trusted = {
-	level_ft: 4861.7,
+	water: { level: 4861.7, unit: 'ft' },
 	read_at: iso(noon),
 	source: 'usgs',
 	use_until: iso(noon + 7 * day),
@@ -103,7 +103,7 @@ describe('when it asks', () => {
 		clock(attempt(1), [4861.9, 4861.9, 4861.9, 4861.9, 4861.8]);
 
 		expect(await askOne()).toEqual({
-			level_ft: 4861.85,
+			water: { level: 4861.85, unit: 'ft' },
 			read_at: iso(noon + quarter),
 			source: 'usgs',
 			use_until: iso(noon + quarter + 7 * day),
@@ -120,14 +120,17 @@ describe('when it asks', () => {
 		expect(asked).toHaveLength(2);
 
 		clock(noon + hour);
-		expect(await askOne()).toMatchObject({ level_ft: 4861.7 });
+		expect(await askOne()).toMatchObject({ water: { level: 4861.7, unit: 'ft' } });
 	});
 
 	test('waits an hour when the spacing cannot be told', async () => {
 		const uneven = feed().map(({ time, feet }, i) => ({ time: time - ((i * i) % 11) * 37, feet }));
 		usgs = gives(usgsBody, () => uneven);
 
-		expect(await askOne()).toMatchObject({ level_ft: 4861.7, refresh_after: iso(noon + hour) });
+		expect(await askOne()).toMatchObject({
+			water: { level: 4861.7, unit: 'ft' },
+			refresh_after: iso(noon + hour),
+		});
 	});
 
 	test('makes one attempt for many requests at once', async () => {
@@ -146,7 +149,7 @@ describe('when it asks', () => {
 		// No level and no error: there is nothing yet, and nothing has failed.
 		expect(await askOne()).toEqual({ refresh_after: iso(noon + minute) });
 		release(new Response(usgsBody(feed())));
-		expect(await first).toMatchObject({ level_ft: 4861.7 });
+		expect(await first).toMatchObject({ water: { level: 4861.7, unit: 'ft' } });
 		expect(asked).toHaveLength(1);
 	});
 
@@ -296,7 +299,10 @@ test('believes the correction of a fault as soon as the gauge gives it', async (
 	}
 	clock(fixed);
 
-	expect(await askOne(usgsLake)).toMatchObject({ level_ft: 4861.7, read_at: iso(fixed) });
+	expect(await askOne(usgsLake)).toMatchObject({
+		water: { level: 4861.7, unit: 'ft' },
+		read_at: iso(fixed),
+	});
 });
 
 test('forgets a reading the gauge has withdrawn', async () => {
@@ -304,11 +310,17 @@ test('forgets a reading the gauge has withdrawn', async () => {
 	// Two hours 2.5 ft low, then nothing more.
 	const low = noon + 2 * hour;
 	clock(low, filled(8, 4859.2));
-	expect(await askOne(usgsLake)).toMatchObject({ level_ft: 4859.2, read_at: iso(low) });
+	expect(await askOne(usgsLake)).toMatchObject({
+		water: { level: 4859.2, unit: 'ft' },
+		read_at: iso(low),
+	});
 
 	clock(low + hour);
 	usgs = gives(usgsBody, () => feed().filter(({ time }) => time <= noon));
-	expect(await askOne(usgsLake)).toMatchObject({ level_ft: 4861.7, read_at: iso(noon) });
+	expect(await askOne(usgsLake)).toMatchObject({
+		water: { level: 4861.7, unit: 'ft' },
+		read_at: iso(noon),
+	});
 });
 
 describe('when an answer has only the last hours', () => {
@@ -326,13 +338,16 @@ describe('when an answer has only the last hours', () => {
 	test('completes it from the log', async () => {
 		const answer = await cutOff(6);
 
-		expect(answer).toMatchObject({ level_ft: 4861.7, read_at: iso(noon + 2 * day) });
+		expect(answer).toMatchObject({
+			water: { level: 4861.7, unit: 'ft' },
+			read_at: iso(noon + 2 * day),
+		});
 		expect(answer).not.toHaveProperty('error');
 	});
 
 	test('checks it against the log, and keeps the last level when it is 50 ft low', async () => {
 		expect(await cutOff(3, filled(12, 4811.7))).toMatchObject({
-			level_ft: 4861.7,
+			water: { level: 4861.7, unit: 'ft' },
 			read_at: iso(noon + 2 * day - hour),
 			error: 'READINGS_NOT_TRUSTED',
 		});
@@ -346,7 +361,10 @@ describe('when an answer has only the last hours', () => {
 		clock(noon + 3 * hour);
 		usgs = gives(usgsBody, () => feed().filter(({ time }) => time === noon));
 
-		expect(await askOne(usgsLake)).toMatchObject({ level_ft: 4861.7, read_at: iso(noon) });
+		expect(await askOne(usgsLake)).toMatchObject({
+			water: { level: 4861.7, unit: 'ft' },
+			read_at: iso(noon),
+		});
 	});
 
 	test('refuses it when the log is empty', async () => {
@@ -370,7 +388,7 @@ test.each<[string, () => Reading[]]>([
 
 	clock(attempt(1) + hour);
 	expect(await askOne(usgsLake)).toMatchObject({
-		level_ft: 4861.7,
+		water: { level: 4861.7, unit: 'ft' },
 		read_at: iso(noon + hour + quarter),
 	});
 });
@@ -419,7 +437,10 @@ describe('the order of sources', () => {
 			usgs = down;
 			state = behind;
 
-			expect(await askOne()).toMatchObject({ level_ft: 4860.5, source: 'state' });
+			expect(await askOne()).toMatchObject({
+				water: { level: 4860.5, unit: 'ft' },
+				source: 'state',
+			});
 		});
 
 		test('takes the older level once the newer is outside a changed range', async () => {
@@ -430,7 +451,7 @@ describe('the order of sources', () => {
 			state = behind;
 
 			expect(await askOne({ ...lake, level_ft: { min: 4751.4, max: 4890 } })).toMatchObject({
-				level_ft: 4860.5,
+				water: { level: 4860.5, unit: 'ft' },
 				source: 'state',
 			});
 		});
@@ -442,7 +463,7 @@ describe('the order of sources', () => {
 			const sources = lake.gauge.sources.slice(1);
 
 			expect(await askOne({ ...lake, gauge: { ...lake.gauge, sources } })).toMatchObject({
-				level_ft: 4860.5,
+				water: { level: 4860.5, unit: 'ft' },
 				source: 'state',
 			});
 		});
@@ -553,7 +574,10 @@ describe('when every upstream is down', () => {
 		const answer = await ask(usgsLake, stateLake);
 
 		expect(answer['test-lake'].error).toBe('UPSTREAM_UNAVAILABLE');
-		expect(answer['state-lake']).toMatchObject({ level_ft: 4861.7, source: 'state' });
+		expect(answer['state-lake']).toMatchObject({
+			water: { level: 4861.7, unit: 'ft' },
+			source: 'state',
+		});
 	});
 });
 
@@ -575,12 +599,15 @@ describe('when our database fails', () => {
 			error: 'INTERNAL_ERROR',
 			try_again_after: iso(noon + quarter),
 		});
-		expect(body.lakes['state-lake']).toMatchObject({ level_ft: 4861.7 });
+		expect(body.lakes['state-lake']).toMatchObject({ water: { level: 4861.7, unit: 'ft' } });
 		expect(body.lakes['state-lake']).not.toHaveProperty('error');
 		expect(maxAge).toBeNull();
 
 		clock(noon + quarter);
-		expect(await askOne()).toMatchObject({ level_ft: 4861.7, read_at: iso(noon + quarter) });
+		expect(await askOne()).toMatchObject({
+			water: { level: 4861.7, unit: 'ft' },
+			read_at: iso(noon + quarter),
+		});
 	});
 
 	test('says so to every caller until the next attempt', async () => {
@@ -677,7 +704,10 @@ describe('when a gauge says the lake is 50 ft low from 12:15', () => {
 			});
 		}
 		const recovered = answers.get(noon + 8 * hour + 2 * minute);
-		expect(recovered).toMatchObject({ level_ft: 4861.7, read_at: iso(noon + 8 * hour) });
+		expect(recovered).toMatchObject({
+			water: { level: 4861.7, unit: 'ft' },
+			read_at: iso(noon + 8 * hour),
+		});
 		expect(recovered).not.toHaveProperty('error');
 
 		const low = 'SELECT count(*) AS n FROM readings WHERE source = ? AND feet = 4811.7';
@@ -688,11 +718,14 @@ describe('when a gauge says the lake is 50 ft low from 12:15', () => {
 		const answers = await follow(noon + 37 * hour + 2 * minute);
 
 		expect(answers.get(noon + 36 * hour + 2 * minute)).toMatchObject({
-			level_ft: 4861.7,
+			water: { level: 4861.7, unit: 'ft' },
 			error: 'READINGS_NOT_TRUSTED',
 		});
 		const accepted = answers.get(noon + 37 * hour + 2 * minute);
-		expect(accepted).toMatchObject({ level_ft: 4811.7, read_at: iso(noon + 37 * hour) });
+		expect(accepted).toMatchObject({
+			water: { level: 4811.7, unit: 'ft' },
+			read_at: iso(noon + 37 * hour),
+		});
 		expect(accepted).not.toHaveProperty('error');
 	});
 });
@@ -702,7 +735,10 @@ test('believes a correction of a logged reading', async () => {
 	expect(await askOne()).toMatchObject({ error: 'READINGS_NOT_TRUSTED' });
 
 	clock(noon + hour);
-	expect(await askOne()).toMatchObject({ level_ft: 4861.7, read_at: iso(noon + hour) });
+	expect(await askOne()).toMatchObject({
+		water: { level: 4861.7, unit: 'ft' },
+		read_at: iso(noon + hour),
+	});
 });
 
 test.each([
@@ -719,13 +755,13 @@ test.each([
 
 test('stops asking and serving a source taken out of the lake file', async () => {
 	usgs = down;
-	expect(await askOne()).toMatchObject({ level_ft: 4861.7, source: 'state' });
+	expect(await askOne()).toMatchObject({ water: { level: 4861.7, unit: 'ft' }, source: 'state' });
 
-	expect(await askOne(usgsLake)).not.toHaveProperty('level_ft');
+	expect(await askOne(usgsLake)).not.toHaveProperty('water');
 	clock(noon + hour);
 	usgs = down;
 	asked = [];
-	expect(await askOne(usgsLake)).not.toHaveProperty('level_ft');
+	expect(await askOne(usgsLake)).not.toHaveProperty('water');
 	expect(hosts()).toEqual(['usgs']);
 });
 
@@ -734,7 +770,7 @@ test('answers for a lake it has not seen before', async () => {
 	const answer = await ask(lake, { ...lake, id: 'new-lake' });
 
 	expect(Object.keys(answer)).toEqual(['test-lake', 'new-lake']);
-	expect(answer['new-lake']).toMatchObject({ level_ft: 4861.7 });
+	expect(answer['new-lake']).toMatchObject({ water: { level: 4861.7, unit: 'ft' } });
 });
 
 describe('the endpoint', () => {
@@ -773,14 +809,14 @@ describe('the endpoint', () => {
 			now: '2027-06-01T12:00:00Z',
 			lakes: withEvery({
 				pueblo: {
-					level_ft: 4862.13,
+					water: { level: 4862.13, unit: 'ft' },
 					read_at: '2027-06-01T12:00:00Z',
 					source: 'usgs',
 					use_until: '2027-06-08T12:00:00Z',
 					refresh_after: '2027-06-01T12:16:00Z',
 				},
 				'shadow-mountain': {
-					level_ft: 8366.02,
+					water: { level: 8366.02, unit: 'ft' },
 					read_at: '2027-06-01T12:00:00Z',
 					source: 'state',
 					use_until: '2027-06-08T12:00:00Z',
@@ -801,14 +837,14 @@ describe('the endpoint', () => {
 			now: '2027-06-01T12:16:00Z',
 			lakes: withEvery({
 				pueblo: {
-					level_ft: 4862.13,
+					water: { level: 4862.13, unit: 'ft' },
 					read_at: '2027-06-01T12:15:00Z',
 					source: 'usgs',
 					use_until: '2027-06-08T12:15:00Z',
 					refresh_after: '2027-06-01T12:32:00Z',
 				},
 				'shadow-mountain': {
-					level_ft: 8366.02,
+					water: { level: 8366.02, unit: 'ft' },
 					read_at: '2027-06-01T12:00:00Z',
 					source: 'state',
 					use_until: '2027-06-08T12:00:00Z',
