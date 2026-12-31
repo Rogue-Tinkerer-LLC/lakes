@@ -940,7 +940,188 @@ describe('notices', () => {
 		stop.abort();
 		await attempts;
 	});
-	//CRITICAL
+
+	describe('when the log has nothing from the last 24 hours', () => {
+		const critical = {
+			topic: 'made-up-topic',
+			title: 'No data for test-lake in 24 hours',
+			message:
+				'The newest reading of test-lake is from 2027-06-01T12:00:00Z. ' +
+				'The address or the format of its gauges may have changed.',
+			priority: 5,
+			tags: ['rotating_light'],
+		};
+		const criticals = () => sent.map(({ body }) => body).filter(({ priority }) => priority === 5);
+		const old = noon + 21 * day;
+		/** Answers, but with nothing from the last 30 hours. */
+		const stale = gives(usgsBody, () => feed().slice(0, -120));
+
+		/** Nobody has called for three weeks. */
+		async function idle(lakes?: Lake[]) {
+			await finish(lakes);
+			clock(old);
+			asked = [];
+		}
+
+		test('sends no notice when the attempt finds current readings', async () => {
+			await idle();
+
+			expect(await finish()).toMatchObject({
+				...trusted,
+				read_at: iso(old),
+				use_until: iso(old + 7 * day),
+			});
+			expect(asked).toHaveLength(1);
+			expect(sent).toEqual([]);
+		});
+
+		test('sends one when the attempt fails', async () => {
+			await idle();
+			usgs = down;
+			await finish();
+
+			expect(sent.map(({ body }) => body)).toEqual([warning, critical]);
+			expect(sent[1].headers).toEqual({ Authorization: 'Bearer example-token' });
+		});
+
+		test('sends one when the attempt finds only older readings', async () => {
+			await idle();
+			usgs = stale;
+			await finish();
+
+			const message = critical.message.replace(iso(noon), iso(old - 30 * hour));
+			expect(criticals()).toEqual([{ ...critical, message }]);
+		});
+
+		test('sends none when any of the sources has a newer one', async () => {
+			await idle([lake]);
+			usgs = down;
+			await finish([lake]);
+
+			expect(sent.map(({ body }) => body)).toEqual([warning]);
+		});
+
+		test('does not count a reading dated in the future', async () => {
+			await idle();
+			usgs = gives(usgsBody, () => [{ time: old + hour, feet: 4861.7 }]);
+			await finish();
+
+			expect(criticals()).toEqual([critical]);
+		});
+
+		test('sends none for a lake that never had a reading', async () => {
+			usgs = down;
+			await finish();
+
+			expect(sent.map(({ body }) => body)).toEqual([warning]);
+		});
+
+		test('sends one every 24 hours, and at once when data came back and stopped again', async () => {
+			const times: number[] = [];
+			for (let i = 0; i <= 53; i++) {
+				clock(noon + i * hour);
+				if (i > 0) usgs = down;
+				// The readings of 27 hours and before, so that it is silent again from 51 on.
+				if (i === 50) usgs = gives(usgsBody, () => feed().slice(0, -23 * 4));
+				const before = criticals().length;
+				await finish();
+				if (criticals().length > before) times.push(i);
+			}
+
+			expect(times).toEqual([25, 49, 52]);
+			// Every failure has its warning all the while.
+			expect(sent).toHaveLength(53 + 3);
+		});
+
+		test.each<[string, typeof ntfy]>([
+			['refuses it', () => new Response('', { status: 500 })],
+			['cannot be reached', () => Promise.reject(new TypeError('offline'))],
+		])('tries again at the next attempt when the server %s', async (_, answer) => {
+			await idle();
+			for (const i of [0, 1, 2]) {
+				clock(old + i * hour);
+				usgs = down;
+				ntfy = i === 0 ? answer : () => new Response('{}');
+				await finish();
+			}
+
+			expect(criticals()).toHaveLength(2);
+		});
+
+		test('sends one of each for many requests at once', async () => {
+			await idle();
+			usgs = down;
+			await Promise.all(Array.from({ length: 10 }, () => finish()));
+
+			expect(sent.map(({ body }) => body)).toEqual([warning, critical]);
+		});
+
+		test('leaves it to the request that is asking', async () => {
+			await idle();
+			let release!: (response: Response) => void;
+			usgs = () => new Promise((resolve) => (release = resolve));
+			const first = finish();
+			while (asked.length === 0) await new Promise((resolve) => setTimeout(resolve, 1));
+			await finish();
+			expect(sent).toEqual([]);
+
+			release(new Response(usgsBody(feed())));
+			await first;
+			expect(sent).toEqual([]);
+		});
+
+		test('sends none when every source is at rest', async () => {
+			await idle();
+			await env.DB.prepare('UPDATE sources SET failed_at = ?')
+				.bind(old - minute)
+				.run();
+
+			expect(await finish()).toMatchObject({ error: 'UPSTREAM_UNAVAILABLE' });
+			expect(asked).toEqual([]);
+			expect(sent).toEqual([]);
+		});
+
+		test.each([
+			/INSERT INTO lakes/,
+			/SELECT source/,
+			/INSERT INTO readings/,
+			/INSERT INTO sources/,
+			/SELECT read_at/,
+			/UPDATE lakes/,
+			/^SELECT max/,
+		])('sends none when our database fails at %s', async (statement) => {
+			await idle();
+			await finish([usgsLake], { ...failing(statement), ...settings });
+
+			expect(sent).toEqual([]);
+		});
+
+		test.each<[string, Answer, number]>([
+			['current readings', (since) => gives(usgsBody, () => feed())(since), 0],
+			['a failure', down, 1],
+		])(
+			'decides after the attempt, when that ends past 8 seconds with %s',
+			async (_, end, count) => {
+				await idle();
+				let release!: () => void;
+				const released = new Promise<void>((resolve) => (release = resolve));
+				usgs = (since) => released.then(() => end(since));
+				const realTimeout = setTimeout;
+				vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+				vi.setSystemTime(old * 1000);
+				const coming = levels({ ...env, ...settings }, [usgsLake]);
+				while (asked.length === 0) await new Promise((resolve) => realTimeout(resolve, 1));
+				vi.advanceTimersByTime(8000);
+				const { body, attempts } = await coming;
+
+				expect(body.lakes['test-lake']).toEqual({ refresh_after: iso(old + minute) });
+				expect(sent).toEqual([]);
+				release();
+				await attempts;
+				expect(criticals()).toHaveLength(count);
+			},
+		);
+	});
 });
 
 describe('the endpoint', () => {
@@ -1156,6 +1337,21 @@ describe('the endpoint', () => {
 			const row = "SELECT read_at FROM lakes WHERE lake = 'pueblo' AND settled_at IS NOT NULL";
 			expect(await env.DB.prepare(row).first('read_at')).toBe(noon + quarter);
 		});
+	});
+
+	test('sends and remembers a critical notice when the caller hangs up', async () => {
+		await request();
+		clock(noon + 2 * day);
+		usgs = state = down;
+		const ctx = createExecutionContext();
+		const waitUntil = vi.spyOn(ctx, 'waitUntil');
+		const extra = { NTFY_URL: 'https://ntfy.example', NTFY_TOPIC: 'made-up-topic' };
+		void worker.fetch(incoming('/v1/levels'), { ...env, ...extra }, ctx);
+		await waitUntil.mock.calls[0][0];
+
+		expect(sent.filter(({ body }) => body.priority === 5)).toHaveLength(lakes.length);
+		const { results } = await env.DB.prepare('SELECT alerted_at FROM lakes').all();
+		expect(results).toEqual(lakes.map(() => ({ alerted_at: noon + 2 * day })));
 	});
 
 	test('hands the attempt to the runtime, to finish if the caller hangs up', async () => {

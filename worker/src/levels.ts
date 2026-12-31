@@ -1,6 +1,6 @@
 import type { Lake, Source } from './lake';
 import { chooseLevel, history } from './level';
-import { append, logged } from './log';
+import { append, logged, newest } from './log';
 import { type Notice, notify, type NotifySettings } from './notify';
 import type { Reading } from './reading';
 import { defaultInterval, minInterval, nextAttempt } from './schedule';
@@ -11,6 +11,7 @@ export interface Env extends Keys, NotifySettings {
 }
 
 const hour = 3600;
+const day = 24 * hour;
 
 /** How long to wait before asking again about an attempt that is still under way. */
 const minute = 60;
@@ -55,6 +56,7 @@ interface Row extends Origin {
 	error: string | null;
 	level_ft: number | null;
 	read_at: number;
+	alerted_at: number | null;
 }
 
 /**
@@ -66,6 +68,8 @@ export async function levels(env: Env, lakes: Lake[]) {
 	const start = unixNow();
 	const failed = new Set<string>();
 	const warnings: Notice[] = [];
+	/** The lakes whose attempt asked a source and logged what it gave. */
+	const checked: { lake: Lake; row: Row }[] = [];
 	let rows: Row[] = [];
 	const read = async () => {
 		rows = await readRows(env.DB).catch(() => rows);
@@ -77,11 +81,15 @@ export async function levels(env: Env, lakes: Lake[]) {
 		rows = [...due.map(({ row }) => row), ...rows];
 		await Promise.all(
 			due.map(({ lake, row }) =>
-				refresh(env, lake, row, warnings).catch(async () => {
-					failed.add(lake.id);
-					// So that later callers are told too, if the database still takes this much.
-					await settle(env.DB, lake, 'INTERNAL_ERROR', unixNow(), row.next_at).catch(() => {});
-				}),
+				refresh(env, lake, row, warnings)
+					.then((asked) => {
+						if (asked) checked.push({ lake, row });
+					})
+					.catch(async () => {
+						failed.add(lake.id);
+						// So that later callers are told too, if the database still takes this much.
+						await settle(env.DB, lake, 'INTERNAL_ERROR', unixNow(), row.next_at).catch(() => {});
+					}),
 			),
 		);
 		await read();
@@ -102,7 +110,10 @@ export async function levels(env: Env, lakes: Lake[]) {
 	return {
 		// Only now, since a slow notification server could hold the connections the gauges need.
 		attempts: attempts.then(async () => {
-			await Promise.all(warnings.map((warning) => notify(env, warning)));
+			await Promise.all([
+				...warnings.map((warning) => notify(env, warning)),
+				...checked.map(({ lake, row }) => tellOfSilence(env, lake, row).catch(() => {})),
+			]);
 		}),
 		body: {
 			now: iso(now),
@@ -168,7 +179,8 @@ async function noteAnswer(db: D1Database, lake: Lake, source: Source, now: numbe
 
 /**
  * Asks the lake's sources in turn, until one gives a level. One that failed in the last hour is
- * left to rest. Adds a warning for each that fails.
+ * left to rest. Adds a warning for each that fails. Gives whether
+ * any was asked.
  */
 async function refresh(env: Env, lake: Lake, held: Row, warnings: Notice[]) {
 	let now = unixNow();
@@ -199,14 +211,16 @@ async function refresh(env: Env, lake: Lake, held: Row, warnings: Notice[]) {
 			// A backup can run behind the source whose level we have. Only that source itself can
 			// take its level back.
 			const older = usable(lake, held, now) && !isFrom(source, held) && held.read_at > level.time;
-			return older
+			await (older
 				? settle(env.DB, lake, null, now, next)
-				: accept(env.DB, lake, source, level, now, next);
+				: accept(env.DB, lake, source, level, now, next));
+			return true;
 		}
 		error = 'READINGS_NOT_TRUSTED';
 		warnings.push(warn(lake, source, 'gave readings that failed the checks'));
 	}
 	await settle(env.DB, lake, error, now, now + defaultInterval);
+	return sources.length > 0;
 }
 
 const warn = (lake: Lake, { kind, station }: Source, what: string): Notice => ({
@@ -215,6 +229,31 @@ const warn = (lake: Lake, { kind, station }: Source, what: string): Notice => ({
 	priority: 3,
 	tags: ['warning'],
 });
+
+/**
+ * Sends a critical notice when the log, as the attempt left it, has no reading from the last 24
+ * hours. No other request can do so at the same time, since the next attempt is at least
+ * `minInterval` away.
+ */
+async function tellOfSilence(env: Env, lake: Lake, row: Row) {
+	if (!env.NTFY_URL || !env.NTFY_TOPIC) return;
+	const now = unixNow();
+	const last = await newest(env.DB, lake, now);
+	if (last === null || last >= now - day) return;
+	// One sent by `last + day` was about an earlier silence.
+	if (row.alerted_at !== null && row.alerted_at > Math.max(last + day, now - day)) return;
+	const sent = await notify(env, {
+		title: `No data for ${lake.id} in 24 hours`,
+		message:
+			`The newest reading of ${lake.id} is from ${iso(last)}. ` +
+			'The address or the format of its gauges may have changed.',
+		priority: 5,
+		tags: ['rotating_light'],
+	});
+	// Only once it is taken, so that the next attempt sends it again otherwise.
+	if (!sent) return;
+	await env.DB.prepare('UPDATE lakes SET alerted_at = ? WHERE lake = ?').bind(now, lake.id).run();
+}
 
 /** Ends an attempt that leaves the level as it was. */
 async function settle(
