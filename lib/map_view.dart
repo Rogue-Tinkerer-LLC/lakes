@@ -111,6 +111,11 @@ double trueNorthOnGrid(GridArea area, double lat, double lon) {
       pi;
 }
 
+/// The same for the star, which is for all of the lake. No part of one is over
+/// 0.15 degrees from it.
+double starNorthOnGrid(GridArea area) =>
+    trueNorthOnGrid(area, area.lat0, area.lon0);
+
 /// The direction on the map, in degrees clockwise from up, of a heading from
 /// magnetic north.
 double headingOnGrid(Lake lake, double lat, double lon, double magneticDeg) =>

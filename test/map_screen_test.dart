@@ -147,6 +147,19 @@ void main() {
     (widget) => widget is CustomPaint && widget.painter is RosePainter,
   );
 
+  testWidgets('the star turns to true north', (tester) async {
+    // Its grid is turned the most.
+    lake = bundledLake('blue-mesa');
+    await show(tester);
+    // Or the map would wait for a position.
+    location.add(const NoFix(NoFixReason.locationOff));
+    await settle(tester);
+
+    final northDeg = starNorthOnGrid(lake.floor);
+    expect(northDeg, closeTo(1.06, 0.01));
+    expect(rose, paints..rotate(angle: northDeg * pi / 180));
+  });
+
   /// With nothing in the way of it, and in the map's lower left.
   void expectRose(WidgetTester tester) {
     final at = tester.getRect(rose);

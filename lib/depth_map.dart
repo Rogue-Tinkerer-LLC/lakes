@@ -691,9 +691,9 @@ class _DepthMapState extends State<DepthMap>
                 // all of its width.
                 Semantics(
                   label: strings.northUp,
-                  child: const CustomPaint(
+                  child: CustomPaint(
                     size: RosePainter.size,
-                    painter: RosePainter(),
+                    painter: RosePainter(northDeg: starNorthOnGrid(_floor)),
                   ),
                 ),
                 MapPlate(
@@ -930,11 +930,13 @@ class CellsPainter extends CustomPainter {
       old.view.exactZoom != view.exactZoom;
 }
 
-/// A star with a longer, red point to the top of the map, under a red N. The map does
-/// not turn, so neither does this. The grid's up is less than half a degree
-/// from true north, which would not show.
+/// A star with a longer, red point to true north, under a red N. That is not
+/// quite the top of the map, which is the survey grid's own north.
 class RosePainter extends CustomPainter {
-  const RosePainter();
+  const RosePainter({required this.northDeg});
+
+  /// Clockwise from the top of the map.
+  final double northDeg;
 
   static const size = Size(32, 46);
 
@@ -969,6 +971,9 @@ class RosePainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round
       ..strokeCap = StrokeCap.round;
     canvas
+      ..translate(_center.dx, _center.dy)
+      ..rotate(northDeg * pi / 180)
+      ..translate(-_center.dx, -_center.dy)
       ..drawPath(star, stroke(MapColors.markEdge, 3))
       ..drawPoints(
         ui.PointMode.polygon,
@@ -981,7 +986,7 @@ class RosePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(RosePainter old) => false;
+  bool shouldRepaint(RosePainter old) => old.northDeg != northDeg;
 }
 
 const _speedStyle = TextStyle(fontSize: 18, fontWeight: FontWeight.bold);

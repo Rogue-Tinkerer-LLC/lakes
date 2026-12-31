@@ -101,8 +101,8 @@ void main() {
     expect(MapView.whole(floor, size).zoom, MapView.defaultZoom);
   });
 
-  test('north is up on every lake, as the star says', () {
-    for (final id in ['pueblo', 'shadow-mountain']) {
+  test('north is where the star says, all over every lake', () {
+    for (final id in ['blue-mesa', 'pueblo', 'shadow-mountain']) {
       final vectors = jsonDecode(
         File('tools/grid/lakes/$id/vectors.json').readAsStringSync(),
       ) as List<Object?>;
@@ -111,7 +111,11 @@ void main() {
         final lat = (vector['lat'] as num).toDouble();
         final lon = (vector['lon'] as num).toDouble();
         if (pointOnGrid(area, lat, lon) == null) continue;
-        expect(trueNorthOnGrid(area, lat, lon).abs(), lessThan(0.55));
+        expect(
+          trueNorthOnGrid(area, lat, lon),
+          closeTo(starNorthOnGrid(area), 0.15),
+          reason: id,
+        );
       }
     }
   });
