@@ -37,7 +37,13 @@ export interface LakeLevel {
 	try_again_after?: string;
 }
 
-interface Row {
+/** Which source a row is about. */
+interface Origin {
+	source: string;
+	station: string;
+}
+
+interface Row extends Origin {
 	lake: string;
 	tried_at: number;
 	next_at: number;
@@ -45,8 +51,6 @@ interface Row {
 	error: string | null;
 	level_ft: number | null;
 	read_at: number;
-	source: string;
-	station: string;
 }
 
 /**
@@ -104,13 +108,40 @@ async function claim(db: D1Database, lakes: Lake[], now: number) {
 	return results.map((row) => ({ row, lake: lakes.find(({ id }) => id === row.lake)! }));
 }
 
-/** Asks the lake's sources in turn, until one gives a level. */
+/** The sources that have failed after a time, and not answered since. */
+async function failedSince(db: D1Database, lake: Lake, time: number) {
+	const { results } = await db
+		.prepare('SELECT source, station FROM sources WHERE lake = ? AND failed_at > ?')
+		.bind(lake.id, time)
+		.all<Origin>();
+	return results;
+}
+
+async function note(db: D1Database, lake: Lake, source: Source, failedAt: number | null) {
+	await db
+		.prepare(
+			`INSERT INTO sources (lake, source, station, failed_at) VALUES (?, ?, ?, ?)
+			ON CONFLICT DO UPDATE SET failed_at = excluded.failed_at`,
+		)
+		.bind(lake.id, source.kind, source.station, failedAt)
+		.run();
+}
+
+/**
+ * Asks the lake's sources in turn, until one gives a level. One that failed in the last hour is
+ * left to rest.
+ */
 async function refresh(env: Env, lake: Lake, held: Row, now: number) {
-	const { sources } = lake.gauge;
+	const resting = await failedSince(env.DB, lake, now - defaultInterval);
+	const sources = lake.gauge.sources.filter(
+		(source) => !resting.some((row) => isFrom(source, row)),
+	);
 	let error: Trouble = 'UPSTREAM_UNAVAILABLE';
 	for (const source of sources) {
 		const readings = await ask(source, now - history, env, upstreamBudgetMs / sources.length);
-		if (readings.length === 0) continue;
+		const failed = readings.length === 0;
+		await note(env.DB, lake, source, failed ? now : null);
+		if (failed) continue;
 		await append(env.DB, lake, source, readings, now);
 		// Not from the log, which still has what the gauge has withdrawn.
 		const level = chooseLevel(readings, lake, now);
@@ -163,7 +194,7 @@ async function accept(
 
 const useUntil = (lake: Lake, row: Row) => row.read_at + lake.level_max_age_hours * hour;
 
-const isFrom = ({ kind, station }: Source, row: Row) =>
+const isFrom = ({ kind, station }: Source, row: Origin) =>
 	kind === row.source && station === row.station;
 
 /** Whether the row has a level that can still be served. */

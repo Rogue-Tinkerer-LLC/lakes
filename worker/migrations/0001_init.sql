@@ -14,6 +14,16 @@ CREATE TABLE readings (
 
 CREATE INDEX readings_by_time ON readings (lake, source, station, read_at);
 
+-- One row per source of a lake that has been asked.
+CREATE TABLE sources (
+	lake TEXT NOT NULL,
+	source TEXT NOT NULL,
+	station TEXT NOT NULL,
+	-- When it last failed to answer. Null once it has answered since.
+	failed_at INTEGER,
+	PRIMARY KEY (lake, source, station)
+);
+
 -- One row per lake: the last attempt to refresh it, and the last level that passed the checks.
 CREATE TABLE lakes (
 	lake TEXT PRIMARY KEY,

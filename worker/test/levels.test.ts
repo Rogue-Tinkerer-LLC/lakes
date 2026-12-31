@@ -276,6 +276,50 @@ describe('the order of sources', () => {
 		});
 	});
 
+	test('lets the first rest an hour after it fails, while the second goes on', async () => {
+		const asks = [];
+		for (let time = noon; time <= attempt(8); time += minute) {
+			clock(time);
+			usgs = time < noon + 2 * hour ? down : usgs;
+			asked = [];
+			const { read_at, source } = await askOne();
+			if (asked.length > 0) asks.push([iso(time).slice(11, 16), ...hosts()]);
+			if (asked.length > 0) expect(read_at).toBe(iso(time - (time % quarter)));
+			expect(source).toBe(time < attempt(8) ? 'state' : 'usgs');
+		}
+
+		expect(asks).toEqual([
+			['12:00', 'usgs', 'state'],
+			['12:16', 'state'],
+			['12:31', 'state'],
+			['12:46', 'state'],
+			['13:01', 'usgs', 'state'],
+			['13:16', 'state'],
+			['13:31', 'state'],
+			['13:46', 'state'],
+			['14:01', 'usgs'],
+		]);
+	});
+
+	test('gives the second all 7 seconds while the first rests', async () => {
+		usgs = down;
+		await askOne();
+		clock(attempt(1));
+		const timeout = vi.spyOn(AbortSignal, 'timeout');
+		await askOne();
+
+		expect(timeout.mock.calls).toEqual([[7000]]);
+	});
+
+	test('does not rest one that answers with readings that fail the checks', async () => {
+		clock(noon, filled(20, 4766.9));
+		state = gives(stateBody, () => feed());
+		await askOne();
+		clock(attempt(1));
+
+		expect(await askOne()).toMatchObject({ source: 'usgs' });
+	});
+
 	test('is the order the lake gives', async () => {
 		usgs = state = down;
 		const sources: Lake['gauge']['sources'] = [
@@ -471,7 +515,7 @@ test('stops asking and serving a source taken out of the lake file', async () =>
 	expect(await askOne()).toMatchObject({ level_ft: 4861.7, source: 'state' });
 
 	expect(await askOne(usgsLake)).not.toHaveProperty('level_ft');
-	clock(attempt(1));
+	clock(noon + hour);
 	usgs = down;
 	asked = [];
 	expect(await askOne(usgsLake)).not.toHaveProperty('level_ft');
