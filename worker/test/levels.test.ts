@@ -1,4 +1,8 @@
-import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
+import {
+	createExecutionContext,
+	createScheduledController,
+	waitOnExecutionContext,
+} from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import worker from '../src/index';
@@ -1352,6 +1356,54 @@ describe('the endpoint', () => {
 		expect(sent.filter(({ body }) => body.priority === 5)).toHaveLength(lakes.length);
 		const { results } = await env.DB.prepare('SELECT alerted_at FROM lakes').all();
 		expect(results).toEqual(lakes.map(() => ({ alerted_at: noon + 2 * day })));
+	});
+
+	describe('the timer', () => {
+		async function tick(extra: object = {}) {
+			const ctx = createExecutionContext();
+			await worker.scheduled(createScheduledController(), { ...env, ...extra }, ctx);
+			await waitOnExecutionContext(ctx);
+		}
+
+		test('does what a request does', async () => {
+			await tick();
+			expect(asked).toHaveLength(lakes.length);
+
+			// The request finds it all done.
+			expect(await (await request()).json()).toMatchObject({
+				lakes: withEvery({ pueblo: { ...trusted, water: { level: 4862.13, unit: 'ft' } } }),
+			});
+			expect(asked).toHaveLength(lakes.length);
+		});
+
+		test('asks nothing when no lake is due', async () => {
+			await request();
+			vi.setSystemTime((attempt(1) - 1) * 1000);
+			await tick();
+
+			expect(asked).toHaveLength(lakes.length);
+		});
+
+		test('makes one attempt together with a request', async () => {
+			await Promise.all([tick(), request(), tick()]);
+
+			expect(asked).toHaveLength(lakes.length);
+		});
+
+		test('sends the notices', async () => {
+			await tick();
+			clock(noon + 2 * day);
+			usgs = state = down;
+			await tick({ NTFY_URL: 'https://ntfy.example', NTFY_TOPIC: 'made-up-topic' });
+
+			expect(sent.filter(({ body }) => body.priority === 5)).toHaveLength(lakes.length);
+		});
+
+		test('does not throw when the whole database is down', async () => {
+			await tick(failing(/./));
+
+			expect(asked).toEqual([]);
+		});
 	});
 
 	test('hands the attempt to the runtime, to finish if the caller hangs up', async () => {
