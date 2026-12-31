@@ -242,6 +242,28 @@ void main() {
     });
   }
 
+  for (final (id, name) in [
+    ('pueblo', 'Pueblo Reservoir'),
+    ('shadow-mountain', 'Shadow Mountain Lake'),
+  ]) {
+    testWidgets('names $name above its survey and credits', (tester) async {
+      final lake = bundledInfo(id);
+      await show(tester, size: const Size(360, 3000), lake: lake);
+
+      final tops = [
+        for (final text in [
+          strings.appName,
+          strings.notAffiliated,
+          name,
+          strings.disclaimer(lake.surveyYear),
+          strings.credit(lake.publisher, lake.surveyYear, lake.license),
+        ])
+          tester.getTopLeft(find.text(text)).dy,
+      ];
+      expect(tops, orderedEquals([...tops]..sort()));
+    });
+  }
+
   testWidgets('fits a narrow phone with large text', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);

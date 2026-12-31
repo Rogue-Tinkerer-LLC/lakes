@@ -49,6 +49,7 @@ class _AboutPageState extends State<AboutPage> {
                     ),
                   ),
                   const SizedBox(height: 16),
+                  Text(lake.name, style: theme.titleMedium),
                   Text(
                     strings.disclaimer(lake.surveyYear),
                     style: theme.bodyLarge,
