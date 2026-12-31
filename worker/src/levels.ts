@@ -179,8 +179,8 @@ async function noteAnswer(db: D1Database, lake: Lake, source: Source, now: numbe
 
 /**
  * Asks the lake's sources in turn, until one gives a level. One that failed in the last hour is
- * left to rest. Adds a warning for each that fails. Gives whether
- * any was asked.
+ * left to rest. Adds a warning for each that fails, but not for one that has too few readings or old
+ * ones, which is silence. Gives whether any was asked.
  */
 async function refresh(env: Env, lake: Lake, held: Row, warnings: Notice[]) {
 	let now = unixNow();
@@ -205,7 +205,8 @@ async function refresh(env: Env, lake: Lake, held: Row, warnings: Notice[]) {
 		// has withdrawn. The log completes an answer that does not go back far enough.
 		const first = Math.min(...readings.map(({ time }) => time));
 		const before = log.filter(({ time }) => time < first);
-		const level = chooseLevel([...before, ...readings], lake, now);
+		const all = [...before, ...readings];
+		const level = chooseLevel(all, lake, now);
 		if (level) {
 			const next = nextAttempt(log, now);
 			// A backup can run behind the source whose level we have. Only that source itself can
@@ -217,7 +218,11 @@ async function refresh(env: Env, lake: Lake, held: Row, warnings: Notice[]) {
 			return true;
 		}
 		error = 'READINGS_NOT_TRUSTED';
-		warnings.push(warn(lake, source, 'gave readings that failed the checks'));
+		// With good values they would have done, so there are enough, and they are current.
+		const good = all.map(({ time }) => ({ time, feet: lake.level_ft.min }));
+		if (chooseLevel(good, lake, now)) {
+			warnings.push(warn(lake, source, 'gave readings whose values failed the checks'));
+		}
 	}
 	await settle(env.DB, lake, error, now, now + defaultInterval);
 	return sources.length > 0;

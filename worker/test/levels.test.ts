@@ -855,12 +855,26 @@ describe('notices', () => {
 		['answered with HTTP status 403', () => new Response('', { status: 403 })],
 		['answered with HTTP status 429', () => new Response('', { status: 429 })],
 		['answered with nothing that can be read as readings', () => new Response('<html>')],
-		['gave readings that failed the checks', gives(usgsBody, () => feed(filled(20, 4766.9)))],
+		[
+			'gave readings whose values failed the checks',
+			gives(usgsBody, () => feed(filled(20, 4766.9))),
+		],
+		['gave readings whose values failed the checks', gives(usgsBody, () => feed([], -999999))],
 	])('says that a source %s', async (what, answer) => {
 		usgs = answer;
 		await finish();
 
 		expect(messages()).toEqual([`The usgs source (USGS-07099350) of test-lake ${what}.`]);
+	});
+
+	test.each<[string, Answer]>([
+		['too few', gives(usgsBody, () => feed().slice(-100))],
+		['too old', gives(usgsBody, () => feed().slice(0, -90))],
+	])('sends no warning when the readings are %s', async (_, answer) => {
+		usgs = answer;
+
+		expect(await finish()).toMatchObject({ error: 'READINGS_NOT_TRUSTED' });
+		expect(sent).toEqual([]);
 	});
 
 	test('sends one warning for each source that fails', async () => {
