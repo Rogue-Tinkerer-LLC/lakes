@@ -18,20 +18,27 @@ void main() {
     double rest = 4861.7,
     int count = 288,
     Duration age = const Duration(minutes: 20),
+    Duration step = const Duration(minutes: 15),
   }) => [
     for (var i = count - 1; i >= 0; i--)
       (
-        time: noon.subtract(age + const Duration(minutes: 15) * i),
+        time: noon.subtract(age + step * i),
         feet: i < newest.length ? newest[i] : rest,
       ),
   ];
 
-  SavedLevel? choose(List<GaugeReading> readings) => chooseGaugeLevel(
+  SavedLevel? choose(
+    List<GaugeReading> readings, {
+    int minReadings = 192,
+    double maxJumpFt = 3,
+  }) => chooseGaugeLevel(
     readings,
     source: LevelSource.state,
     now: noon,
     minFt: 4751.4,
     maxFt: 4898.7,
+    minReadings: minReadings,
+    maxJumpFt: maxJumpFt,
   );
 
   group('chooseGaugeLevel', () {
@@ -124,6 +131,23 @@ void main() {
       expect(choose([]), isNull);
       expect(choose(readings(count: 191)), isNull);
       expect(choose(readings(count: 192))!.feet, 4861.7);
+    });
+
+    test('takes three days of hourly readings only with a lower floor', () {
+      final hourly = readings(count: 72, step: const Duration(hours: 1));
+
+      expect(choose(hourly, minReadings: 48)!.feet, 4861.7);
+      expect(choose(hourly, minReadings: 192), isNull);
+      expect(choose(hourly.sublist(25), minReadings: 48), isNull);
+    });
+
+    test('refuses a jump over the limit it is given', () {
+      List<GaugeReading> jump(double feet) =>
+          readings(newest: List.filled(8, 4861.7 + feet));
+
+      expect(choose(jump(3.9)), isNull);
+      expect(choose(jump(3.9), maxJumpFt: 4)!.feet, 4865.6);
+      expect(choose(jump(4.1), maxJumpFt: 4), isNull);
     });
 
     test('needs the last 8 to be under 24 hours old', () {
@@ -593,6 +617,109 @@ void main() {
       expect(await result, isNull);
       expect(open, 0);
     });
+  });
+
+  group('fetchGaugeLevel for an hourly, state-only lake', () {
+    final lake = lakeOf([
+      [0],
+    ], gauge: hourlyGauge);
+    late List<Uri> asked;
+    setUp(() => asked = []);
+
+    /// The level from the state's hourly readings, which end at noon, by a
+    /// phone whose clock is [slow]. The [newest] come first, then 4861.7 ft.
+    Future<SavedLevel?> fetch({
+      List<double> newest = const [],
+      int count = 72,
+      Duration slow = Duration.zero,
+    }) => fetchGaugeLevel(
+      lake,
+      now: () => noon.subtract(slow),
+      newClient: () => MockClient((request) async {
+        asked.add(request.url);
+        return http.Response(
+          jsonEncode({
+            'ResultList': [
+              for (var i = 0; i < count; i++)
+                {
+                  'measDateTime': noon
+                      .subtract(Duration(hours: i))
+                      .toIso8601String(),
+                  'measValue': i < newest.length ? newest[i] : 4861.7,
+                  'measUnit': 'ft',
+                },
+            ],
+          }),
+          200,
+        );
+      }),
+    );
+
+    test('asks only the state, for its station', () async {
+      final level = (await fetch())!;
+
+      expect(level.feet, 4861.7);
+      expect(level.source, LevelSource.state);
+      expect(level.setAt, noon);
+      expect(asked.single.host, 'dwr.state.co.us');
+      expect(asked.single.queryParameters['abbrev'], 'HOURLY');
+    });
+
+    test('needs 48 readings', () async {
+      expect(await fetch(count: 48), isNotNull);
+      expect(await fetch(count: 47), isNull);
+    });
+
+    test('allows a jump of 4 ft and no more', () async {
+      expect((await fetch(newest: List.filled(8, 4865.7)))!.feet, 4865.7);
+      expect(await fetch(newest: List.filled(8, 4865.8)), isNull);
+    });
+
+    test('judges the clock by the state when there is no USGS', () async {
+      // Exactly 8 of the readings are over an hour ahead at 9 hours slow, and 9
+      // at any more.
+      final level = (await fetch(slow: const Duration(hours: 9)))!;
+      expect(level.setAt, noon.subtract(const Duration(hours: 9)));
+
+      expect(await fetch(slow: const Duration(hours: 9, seconds: 1)), isNull);
+      expect(asked, hasLength(2));
+    });
+  });
+
+  test('fetchGaugeLevel asks in the order the lake gives', () async {
+    final lake = lakeOf(
+      [
+        [0],
+      ],
+      gauge: {
+        ...puebloGauge,
+        'sources': [
+          {'kind': 'state', 'station': 'FIRST'},
+          {'kind': 'usgs', 'station': 'SECOND', 'parameter': '00001'},
+          {'kind': 'state', 'station': 'THIRD'},
+        ],
+      },
+    );
+    final asked = <Uri>[];
+
+    await fetchGaugeLevel(
+      lake,
+      now: () => noon,
+      newClient: () => MockClient((request) async {
+        asked.add(request.url);
+        return http.Response('', 503);
+      }),
+    );
+
+    expect(
+      [
+        for (final url in asked)
+          url.queryParameters['abbrev'] ??
+              '${url.queryParameters['monitoring_location_id']} '
+                  '${url.queryParameters['parameter_code']}',
+      ],
+      ['FIRST', 'SECOND 00001', 'THIRD'],
+    );
   });
 }
 

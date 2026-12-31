@@ -23,11 +23,30 @@ const dlat = 0.000045;
 const dlon = 0.000057;
 const cellFt = 5 * feetPerMetre;
 
+const puebloGauge = {
+  'min_readings': 192,
+  'max_jump_ft': 3.0,
+  'sources': [
+    {'kind': 'usgs', 'station': 'USGS-07099350', 'parameter': '62614'},
+    {'kind': 'state', 'station': 'PUERESCO'},
+  ],
+};
+
+/// The state's alone, read once an hour.
+const hourlyGauge = {
+  'min_readings': 48,
+  'max_jump_ft': 4.0,
+  'sources': [
+    {'kind': 'state', 'station': 'HOURLY'},
+  ],
+};
+
 String lakeJson({
   int rows = 1,
   int cols = 1,
   int format = 3,
   int maxLevelAgeHours = 168,
+  Map<String, Object?> gauge = puebloGauge,
 }) => jsonEncode({
   'format': format,
   'id': 'test-lake',
@@ -58,14 +77,7 @@ String lakeJson({
   },
   'level_ft': {'min': 4751.7, 'max': 4898.7},
   'level_max_age_hours': maxLevelAgeHours,
-  'gauge': {
-    'min_readings': 192,
-    'max_jump_ft': 3.0,
-    'sources': [
-      {'kind': 'usgs', 'station': 'USGS-07099350', 'parameter': '62614'},
-      {'kind': 'state', 'station': 'PUERESCO'},
-    ],
-  },
+  'gauge': gauge,
   'magnetic_declination_deg': 7.24,
 });
 
@@ -96,11 +108,16 @@ List<int> gzipGrid(List<List<int?>> rows) {
 
 /// A lake whose grid holds these raw values, tenths of a foot above 4700, where
 /// null is no data.
-Lake lakeOf(List<List<int?>> rows, {int maxLevelAgeHours = 168}) => Lake.decode(
+Lake lakeOf(
+  List<List<int?>> rows, {
+  int maxLevelAgeHours = 168,
+  Map<String, Object?> gauge = puebloGauge,
+}) => Lake.decode(
   lakeJson(
     rows: rows.length,
     cols: rows.first.length,
     maxLevelAgeHours: maxLevelAgeHours,
+    gauge: gauge,
   ),
   gzipGrid(rows),
 );

@@ -14,8 +14,6 @@ const _history = Duration(days: 3);
 
 const _recentCount = 8;
 
-/// Two days' worth, so that a day of fault is not most of them in a gappy feed.
-const _minReadings = 192;
 const _maxRecentAge = Duration(hours: 24);
 
 /// More than [_maxAheadCount] readings over [_maxAhead] after now mean the
@@ -23,22 +21,18 @@ const _maxRecentAge = Duration(hours: 24);
 const _maxAhead = Duration(hours: 1);
 const _maxAheadCount = 8;
 
-/// The most the lake moves in the history. It rose 7.4 ft in its fastest week.
-const _maxJumpFt = 3.0;
-
 typedef GaugeReading = ({DateTime time, double feet});
 
 /// The U.S. Geological Survey's readings of its gauge for the last few days.
-Uri usgsUrl(DateTime now) {
+Uri usgsUrl(UsgsGauge gauge, DateTime now) {
   final start = now.toUtc().subtract(_history);
   return Uri.https(
     'api.waterdata.usgs.gov',
     '/ogcapi/v1/collections/continuous/items',
     {
       'f': 'json',
-      'monitoring_location_id': 'USGS-07099350',
-      // Feet above NGVD 1929, like the survey.
-      'parameter_code': '62614',
+      'monitoring_location_id': gauge.station,
+      'parameter_code': gauge.parameter,
       'datetime': '${start.toIso8601String().substring(0, 10)}T00:00:00Z/..',
       'properties': 'time,value,unit_of_measure',
       'skipGeometry': 'true',
@@ -48,8 +42,8 @@ Uri usgsUrl(DateTime now) {
   );
 }
 
-/// The same gauge's readings as the state passes them on.
-Uri stateUrl(DateTime now) {
+/// The State of Colorado's readings of a gauge for the last few days.
+Uri stateUrl(StateGauge gauge, DateTime now) {
   // The API takes the date in Colorado, whatever the phone's time zone is. An
   // hour off in summer makes no difference here.
   final start = now.toUtc().subtract(_history + const Duration(hours: 7));
@@ -58,7 +52,7 @@ Uri stateUrl(DateTime now) {
     '/Rest/GET/api/v2/telemetrystations/telemetrytimeseriesraw/',
     {
       'format': 'json',
-      'abbrev': 'PUERESCO',
+      'abbrev': gauge.station,
       'parameter': 'ELEV',
       'startDate': '${start.month}/${start.day}/${start.year}',
       'fields': 'measDateTime,measValue,measUnit',
@@ -68,23 +62,25 @@ Uri stateUrl(DateTime now) {
   );
 }
 
-/// Looks up the water level from the USGS, and from the state when that gives
-/// nothing usable, unless the USGS shows the phone's clock is slow. Null when both fail in any way at all, since there is always
-/// another way to get a level.
+/// Looks up the water level from each of the lake's sources in turn, until one
+/// gives something usable or shows that the phone's clock is slow. Null when
+/// all fail in any way at all, since there is always another way to get a
+/// level.
 Future<SavedLevel?> fetchGaugeLevel(
   Lake lake, {
   http.Client Function() newClient = http.Client.new,
   DateTime Function() now = DateTime.now,
 }) async {
-  for (final (source, url, parse) in [
-    (LevelSource.usgs, usgsUrl, parseUsgs),
-    (LevelSource.state, stateUrl, parseState),
-  ]) {
-    final body = await _get(url(now()), newClient);
+  for (final gauge in lake.gaugeSources) {
+    final (source, url, parse) = switch (gauge) {
+      UsgsGauge() => (LevelSource.usgs, usgsUrl(gauge, now()), parseUsgs),
+      StateGauge() => (LevelSource.state, stateUrl(gauge, now()), parseState),
+    };
+    final body = await _get(url, newClient);
     if (body == null) continue;
     try {
       final readings = parse(body);
-      // The state runs behind the USGS, so it could pass where the USGS did not.
+      // A backup can run behind, so it could pass where this one did not.
       if (_clockIsSlow(readings, now())) return null;
       final level = chooseGaugeLevel(
         readings,
@@ -92,6 +88,8 @@ Future<SavedLevel?> fetchGaugeLevel(
         now: now(),
         minFt: lake.minLevelFt,
         maxFt: lake.maxLevelFt,
+        minReadings: lake.minReadings,
+        maxJumpFt: lake.maxJumpFt,
       );
       if (level != null) return level;
     } on FormatException catch (e) {
@@ -174,6 +172,8 @@ SavedLevel? chooseGaugeLevel(
   required DateTime now,
   required double minFt,
   required double maxFt,
+  required int minReadings,
+  required double maxJumpFt,
 }) {
   if (_clockIsSlow(readings, now)) return null;
   final earliest = now.subtract(_history);
@@ -188,11 +188,11 @@ SavedLevel? chooseGaugeLevel(
           !reading.time.isBefore(earliest))
         reading,
   ]..sort((a, b) => a.time.compareTo(b.time));
-  if (usable.length < _minReadings) return null;
+  if (usable.length < minReadings) return null;
   final recent = usable.sublist(usable.length - _recentCount);
   if (now.difference(recent.first.time) >= _maxRecentAge) return null;
   final feet = median([for (final reading in recent) reading.feet]);
   final usual = median([for (final reading in usable) reading.feet]);
-  if ((feet - usual).abs() > _maxJumpFt) return null;
+  if ((feet - usual).abs() > maxJumpFt) return null;
   return SavedLevel(feet, source, recent.last.time);
 }
