@@ -50,7 +50,7 @@ and [terms of service](TERMS.md) are in the app too.
   [Shadow Mountain Lake (Colorado) Sedimentation Survey Geospatial Data 2019](https://data.usbr.gov/catalog/8066/item/134218).
   CC0 1.0. Reclamation provides the data "as is" and is not responsible for any mistake made in
   preparing it.
-- **Shadow Mountain Lake water level:** Colorado Division of Water Resources, station SHARESCO.
+- **Shadow Mountain Lake water level:** Colorado Division of Water Resources, [station SHARESCO](https://dwr.state.co.us/Tools/Stations/SHARESCO).
 
 ## Building from source
 
