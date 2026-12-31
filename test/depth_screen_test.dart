@@ -1467,15 +1467,21 @@ void main() {
         expectTheGauge(tester, '4861.7', 'USGS gauge, 1 minute ago');
       });
 
-      testWidgets('cannot replace its level', (tester) async {
-        final first = await overtake(tester);
-        first.complete(SavedLevel(4860, LevelSource.state, noon));
-        await tester.pump();
-        await tester.pump();
+      // An older reading would lose to the one held, whichever lookup it is of.
+      for (final (name, minutes) in [('as new a', 5), ('a newer', 6)]) {
+        testWidgets('cannot replace its level with $name reading', (
+          tester,
+        ) async {
+          final first = await overtake(tester);
+          final setAt = noon.add(Duration(minutes: minutes));
+          first.complete(SavedLevel(4860, LevelSource.state, setAt));
+          await tester.pump();
+          await tester.pump();
 
-        expectTheGauge(tester, '4861.7', 'USGS gauge, 1 minute ago');
-        expect(storedGauge, [newer]);
-      });
+          expectTheGauge(tester, '4861.7', 'USGS gauge, 1 minute ago');
+          expect(storedGauge, [newer]);
+        });
+      }
     });
 
     testWidgets('keeps a newer reading over an older one of the backup', (
