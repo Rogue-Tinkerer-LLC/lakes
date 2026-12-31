@@ -34,7 +34,7 @@ The App takes the floor height away from the water level. The water level is one
 
 The lookup can fail or stop for good. Without a water level, the App shows no depth.
 
-Once you agree to these terms, the App keeps your screen on while it is open. This uses more battery.
+Once you agree to these terms, the App keeps your screen on the whole time it is open. If you allow location, it uses GPS the whole time too. This uses more battery.
 
 The App is **not** any of these:
 
