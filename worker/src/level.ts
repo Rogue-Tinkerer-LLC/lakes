@@ -1,0 +1,46 @@
+import type { Lake } from './lake';
+import type { Reading } from './reading';
+
+/**
+ * How far back to count. Faults have lasted almost a day, so a shorter history could be mostly
+ * fault.
+ */
+export const history = 3 * 24 * 3600;
+
+const recentCount = 8;
+const maxRecentAge = 24 * 3600;
+
+/**
+ * The water level from the newest readings of one source, dated by the newest usable one, or null
+ * when they cannot be trusted. Of two readings for one time, the later in the list counts.
+ *
+ * Either feed can carry lone spikes, and also hold a wrong value for most of a day. The median of
+ * the newest readings settles the first. Comparing it with the median of the whole history catches
+ * the second.
+ */
+export function chooseLevel(readings: Reading[], lake: Lake, now: number): Reading | null {
+	const { min, max } = lake.level_ft;
+	const { min_readings, max_jump_ft } = lake.gauge;
+	// The last one for a time replaces the others before the range is checked, as it may be their
+	// correction.
+	const byTime = new Map(readings.map((reading) => [reading.time, reading]));
+	const usable = [...byTime.values()]
+		.filter(({ time, feet }) => feet >= min && feet <= max && time <= now && time >= now - history)
+		.sort((a, b) => a.time - b.time);
+	// The lake can ask for more than the newest few, but never for fewer.
+	if (usable.length < Math.max(min_readings, recentCount)) return null;
+	const recent = usable.slice(-recentCount);
+	if (now - recent[0].time >= maxRecentAge) return null;
+	const feet = median(recent);
+	if (Math.abs(feet - median(usable)) > max_jump_ft) return null;
+	return { time: recent[recentCount - 1].time, feet };
+}
+
+/** To 0.001 ft. */
+function median(readings: Reading[]) {
+	const values = readings.map(({ feet }) => feet).sort((a, b) => a - b);
+	const middle = values.length >> 1;
+	const value = values.length % 2 ? values[middle] : (values[middle - 1] + values[middle]) / 2;
+	// Averaging leaves float residue, enough to round a depth down a whole foot.
+	return Math.round(value * 1000) / 1000;
+}
