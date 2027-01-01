@@ -224,8 +224,8 @@ async function refresh(env: Env, lake: Lake, held: Row, warnings: Notice[]) {
 		const withdrawn = isFrom(source, held) && !keeps;
 		const outside = isOutside(readings, lake, now);
 		// Then the water has left our level since, whichever source that is from. An error beside it
-		// would not do, as the app takes the level all the same. This only stops giving it out: a
-		// phone that has it keeps it until its `use_until`.
+		// would not do, as the app takes the level all the same. Without one, a phone drops the level
+		// it has too, the next time it asks.
 		const left = outside && readings.some(({ time }) => time <= now && time >= held.read_at);
 		if (withdrawn || left) {
 			// In the row itself, as an answer at the time limit is built from it.
