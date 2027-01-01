@@ -72,11 +72,11 @@ function run(all: Reading[]) {
 }
 
 /**
- * Whether the water has fallen since a level was taken, by the newest readings, for when they do not
- * make a new one: after a gap there can be too few for 2 days. It has if they are under all that the
- * level was taken from. One too far off is a fault.
+ * Whether the water has fallen since a level was taken, by the few readings there are after a gap.
+ * It has if they are under all that the level was taken from. One too far off is a fault.
  */
 export function hasFallen(held: Level, readings: Reading[], lake: Lake, now: number) {
+	if (fresh(readings, lake, now).length >= minRecent) return false;
 	const since = current(readings, now)
 		.filter(({ time }) => time > held.time)
 		.slice(-recentCount)

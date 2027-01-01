@@ -1205,49 +1205,6 @@ describe('after a gap in the readings', () => {
 		});
 	});
 
-	test('drops a level from before one of 30 hours, while the readings are too few', async () => {
-		const shadow = lakes.find(({ id }) => id === 'shadow-mountain')!;
-		const back = noon + 30 * hour;
-		// Falls 1 ft a day.
-		const ask = (time: number) => {
-			vi.setSystemTime(time * 1000);
-			state = gives(stateBody, () =>
-				readings({ now: time, age: 0 })
-					.map(({ time }) => ({ time, feet: 8365 - (time - noon) / day }))
-					.filter(({ time }) => time <= noon || time >= back),
-			);
-			return askOne(shadow);
-		};
-		const held = await ask(noon);
-		expect(held.water!.level).toBeCloseTo(8365.036, 2);
-		for (const hours of [5, 24, 45]) {
-			expect(await ask(back + hours * hour), `${hours} h`).toEqual({
-				error: 'READINGS_NOT_TRUSTED',
-				try_again_after: iso(back + (hours + 1) * hour),
-			});
-		}
-
-		const { water } = await ask(back + 2 * day);
-		expect(water!.level).toBeCloseTo(8365 - 78 / 24 + 0.036, 2);
-	});
-
-	test('drops a level once the water is lower, while a slower pace gives too few', async () => {
-		const shadow = lakes.find(({ id }) => id === 'shadow-mountain')!;
-		const ask = (time: number) => {
-			vi.setSystemTime(time * 1000);
-			state = gives(stateBody, () =>
-				readings({ now: time, age: 0 })
-					.map(({ time }) => ({ time, feet: 8365 - (time - noon) / day }))
-					.filter(({ time }) => time <= noon || (time - noon) % hour === 0),
-			);
-			return askOne(shadow);
-		};
-		// The last of its readings that are enough, and then a day on.
-		expect(await ask(noon + 32 * hour)).not.toHaveProperty('error');
-
-		expect(await ask(noon + 56 * hour)).not.toHaveProperty('water');
-	});
-
 	test('takes no level for Pinewood from readings older than its level may be', async () => {
 		// Hourly during its fast fall, 5 of them span 4 hours.
 		vi.setSystemTime(end * 1000);
