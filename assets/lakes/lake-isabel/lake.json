@@ -43,8 +43,8 @@
     }
   },
   "level_ft": {
-    "min": 8455.0,
-    "max": 8479.0
+    "min": 8453.5,
+    "max": 8477.5
   },
   "level_max_age_hours": 24,
   "gauge": {
@@ -54,7 +54,7 @@
       {
         "kind": "state",
         "station": "LKISBLCO",
-        "zero_ft": 8405.0
+        "zero_ft": 8403.5
       }
     ]
   },

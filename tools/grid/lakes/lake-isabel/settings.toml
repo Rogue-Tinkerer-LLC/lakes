@@ -13,9 +13,9 @@ highest_floor_ft = 8479.0
 deep_ft = 8415.0
 # 50.0 ft on the gauge. It has read 71.41 at least since 2016, so this leaves room for a
 # drawdown, and it refuses the faulty 13.8 to 43 of its first days.
-min_level_ft = 8455.0
-# 74.0 ft on the gauge, and all that the grid reaches. The gauge has read 73.75 at most.
-max_level_ft = 8479.0
+min_level_ft = 8453.5
+# 74.0 ft on the gauge, which has read 73.75 at most since 2016.
+max_level_ft = 8477.5
 # The lake has fallen 0.89 ft in a week at most since 2016, so a level would do for longer.
 # A shorter life costs only the level in a rare outage.
 level_max_age_hours = 24
@@ -46,10 +46,12 @@ max_jump_ft = 2.0
 kind = "state"
 station = "LKISBLCO"
 # The gauge reads its height over a zero of its own, and this is the zero in NAVD88. Not
-# confirmed: it is inferred from the state's storage for a level, which is what the survey's
-# capacity table holds with this zero. It is the lowest candidate that fits, and a lower
-# zero makes every depth shallower.
-zero_ft = 8405.0
+# confirmed, and there are two candidates. 8405.0 is the better supported: with it, the
+# survey's capacity table holds what the state says is stored at a level. 8403.5 is the zero
+# of the original gauge, by the survey's report. This is that one, the lower, because a lower
+# zero makes every depth shallower. If 8405.0 is right, depths read 1.5 ft too shallow until
+# the state confirms it. The range of levels above moves with the zero.
+zero_ft = 8403.5
 
 [source]
 publisher = "Bureau of Reclamation"
