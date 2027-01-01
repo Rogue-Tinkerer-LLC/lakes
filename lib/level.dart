@@ -115,8 +115,15 @@ class SavedLevel {
   });
 }
 
-double? _number(String text) =>
-    double.tryParse(text.trim().replaceAll(',', ''));
+final _thousands = RegExp(r'^\d{1,3}(,\d{3})+(\.\d*)?$');
+
+/// Null for a comma that does not part thousands. Some keypads give one for the
+/// decimal point, and without it 4,8 would be 48.
+double? _number(String text) {
+  final typed = text.trim();
+  if (typed.contains(',') && !_thousands.hasMatch(typed)) return null;
+  return double.tryParse(typed.replaceAll(',', ''));
+}
 
 /// Reads typed feet, rounded down to a tenth, or null when it is not a number
 /// from [min] to [max].

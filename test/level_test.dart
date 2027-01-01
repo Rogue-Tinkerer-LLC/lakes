@@ -294,6 +294,44 @@ void main() {
       });
     }
 
+    group('takes a comma only before each three digits', () {
+      double? clearCreek(String text) =>
+          parseLevel(text, 8839.2, 8883.0, 8831.2);
+      double? isabel(String text) => parseLevel(text, 8453.5, 8477.5, 8403.5);
+
+      test('at Clear Creek', () {
+        for (var tenths = 8; tenths <= 51; tenths++) {
+          final text = '${tenths ~/ 10},${tenths % 10}';
+          expect(clearCreek(text), isNull, reason: text);
+        }
+        for (final text in ['4.8', '30,24', '1,2,3', '8,86', '8861,4']) {
+          expect(clearCreek(text), isNull, reason: text);
+        }
+        for (final text in ['8,8614', '88,61', '30.2,400', '8,861,4']) {
+          expect(clearCreek(text), isNull, reason: text);
+        }
+        expect(clearCreek('8,861'), 8861);
+        expect(clearCreek('8,861.4'), 8861.4);
+      });
+
+      test('at Lake Isabel', () {
+        for (var tenths = 50; tenths <= 74; tenths++) {
+          final text = '${tenths ~/ 10},${tenths % 10}';
+          expect(isabel(text), isNull, reason: text);
+        }
+        expect(isabel('8,476.3'), 8476.3);
+      });
+
+      test('at a lake with no zero', () {
+        double? pueblo(String text) => parseLevel(text, 4751.7, 4898.7, null);
+
+        expect(pueblo('4,862'), 4862);
+        for (final text in ['4,86', '48,62', '4862,']) {
+          expect(pueblo(text), isNull, reason: text);
+        }
+      });
+    });
+
     test('takes elevations alone at a lake with no zero', () {
       expect(parseLevel('4861.7', 4751.7, 4898.7, null), 4861.7);
       expect(parseLevel('30.24', 4751.7, 4898.7, null), isNull);
