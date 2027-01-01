@@ -225,8 +225,6 @@ async function refresh(env: Env, lake: Lake, held: Row, failures: Failure[]) {
 		if (!hasWarning) failures.push({ lake, source, what });
 	};
 	let error: Trouble = 'UPSTREAM_UNAVAILABLE';
-	/** When the water was last outside the range, by a source asked before. */
-	let outsideAt = 0;
 	for (const source of sources) {
 		const readings = await ask(source, now - history, env, upstreamBudgetMs / sources.length);
 		// A reading can come while we wait for it.
@@ -248,7 +246,7 @@ async function refresh(env: Env, lake: Lake, held: Row, failures: Failure[]) {
 			const old = last ? 'gave only old readings' : 'gave only readings dated in the future';
 			fail(source, isOutside ? "gave readings outside the lake's range" : old);
 		}
-		if (isCurrent && !isOutside && last.time >= outsideAt) {
+		if (isCurrent && !isOutside) {
 			const log = await logged(env.DB, lake, source, now - history, now);
 			const next = nextAttempt(log, now);
 			// A backup can run behind the source whose level we have, and does not take it back.
@@ -272,10 +270,7 @@ async function refresh(env: Env, lake: Lake, held: Row, failures: Failure[]) {
 			held.level_ft = null;
 			await env.DB.prepare('UPDATE lakes SET level_ft = NULL WHERE lake = ?').bind(lake.id).run();
 		}
-		if (isOutside) {
-			outsideAt = Math.max(outsideAt, last.time);
-			if (isCurrent) await noteFailure(env.DB, lake, source, now);
-		}
+		if (isCurrent) await noteFailure(env.DB, lake, source, now);
 	}
 	await settle(env.DB, lake, error, now, now + defaultInterval);
 	return sources.length > 0;

@@ -1153,27 +1153,6 @@ describe('notices', () => {
 		});
 	});
 
-	test('takes no reading of the backup from before the first source read outside the range', async () => {
-		usgs = gives(usgsBody, () => feed([4751.3]));
-		state = gives(stateBody, () => feed([], 4752.4).slice(0, -16));
-		const refused = { error: 'READINGS_NOT_TRUSTED', try_again_after: iso(noon + hour) };
-		expect(await finish([lake])).toEqual(refused);
-		expect(hosts()).toEqual(['usgs', 'state']);
-		// Nothing is wrong with the backup.
-		expect(messages()).toEqual([
-			"The usgs source (USGS-07099350) of test-lake gave readings outside the lake's range.",
-		]);
-
-		clock(noon + hour);
-		usgs = gives(usgsBody, () => feed([4751.3]));
-		state = gives(stateBody, () => feed([], 4752.4));
-		expect(await finish([lake])).toMatchObject({
-			water: { level: 4752.4, unit: 'ft' },
-			source: 'state',
-			read_at: iso(noon + hour),
-		});
-	});
-
 	test('drops the level when the backup read outside the range at that very time', async () => {
 		await finish([lake]);
 		clock(attempt(1));
