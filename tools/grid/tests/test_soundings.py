@@ -162,6 +162,22 @@ def test_soundings_are_moved_to_the_datum_and_rounded_up():
     assert np.nanmax(floor_ft) == pytest.approx(84.5)
 
 
+def test_only_a_ring_that_closes_exactly_is_a_shore(monkeypatch):
+    ring, almost = square_ring(0, 20, 8478.0), square_ring(0, 30, 8478.0)
+    almost[-1, 1] += 0.005
+    lines = [almost.tolist(), ring.tolist()]
+    monkeypatch.setattr(
+        soundings, "read_geometries", lambda path, layer: [{"coordinates": lines}]
+    )
+
+    rings = soundings.read_rings("survey.gdb", "Contours", 8478.0)
+    assert [found.tolist() for found in rings] == [ring.tolist()]
+
+    lines.pop()
+    with pytest.raises(SystemExit, match="Contours has no closed contour at 8478.0 ft"):
+        soundings.read_rings("survey.gdb", "Contours", 8478.0)
+
+
 @pytest.mark.skipif(not shutil.which("ogr2ogr"), reason="GDAL is not installed")
 def test_soundings_and_closed_contours_are_read(tmp_path):
     def write(layer, kind, shapes):

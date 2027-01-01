@@ -42,9 +42,11 @@ def read_rings(path, layer, level_ft):
     for geometry in read_geometries(path, layer):
         for line in geometry["coordinates"]:
             line = np.array(line)
-            closed = np.allclose(line[0, :2], line[-1, :2], rtol=0, atol=0.01)
+            closed = np.array_equal(line[0, :2], line[-1, :2])
             if closed and np.all(line[:, 2] == level_ft):
                 rings.append(line)
+    if not rings:
+        raise SystemExit(f"{layer} has no closed contour at {level_ft} ft")
     return sorted(rings, key=ring_area, reverse=True)
 
 
