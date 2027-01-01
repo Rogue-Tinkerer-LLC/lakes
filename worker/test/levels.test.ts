@@ -1174,6 +1174,16 @@ describe('notices', () => {
 		});
 	});
 
+	test('drops the level when the backup read outside the range at that very time', async () => {
+		await finish([lake]);
+		clock(attempt(1));
+		usgs = down;
+		const readings = feed([], 4751).filter(({ time }) => time <= noon);
+		state = gives(stateBody, () => readings);
+
+		expect(await finish([lake])).not.toHaveProperty('water');
+	});
+
 	test('keeps the level of one source when the other read under the range before it', async () => {
 		await finish([lake]);
 		clock(noon + 2 * hour);
