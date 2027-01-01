@@ -10,6 +10,7 @@ import subprocess
 import tomllib
 import urllib.request
 import zipfile
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -42,18 +43,23 @@ def load_settings(lake_id):
     return {"id": lake_id, **tomllib.loads(text)}
 
 
+def check_sha256(path, sha256):
+    with path.open("rb") as file:
+        actual = hashlib.file_digest(file, "sha256").hexdigest()
+    if actual != sha256:
+        raise SystemExit(f"{path} has SHA-256 {actual}, expected {sha256}")
+
+
 def download(url, path, sha256):
     if path.exists():
+        check_sha256(path, sha256)
         return
     print(f"Downloading {url}")
     path.parent.mkdir(parents=True, exist_ok=True)
     partial = path.with_name(path.name + ".part")
     with urllib.request.urlopen(url) as response, partial.open("wb") as file:
         shutil.copyfileobj(response, file)
-    with partial.open("rb") as file:
-        actual = hashlib.file_digest(file, "sha256").hexdigest()
-    if actual != sha256:
-        raise SystemExit(f"{partial} has SHA-256 {actual}, expected {sha256}")
+    check_sha256(partial, sha256)
     partial.rename(path)
 
 
@@ -61,14 +67,57 @@ def surface_path(lake):
     return RAW / lake["surface"]
 
 
+def crc32(path):
+    crc = 0
+    with path.open("rb") as file:
+        while block := file.read(1 << 20):
+            crc = zlib.crc32(block, crc)
+    return crc
+
+
+def is_unpacked(archive, folder):
+    """Whether the folder has every file of the archive, unchanged."""
+    return all(
+        (folder / member.filename).is_file()
+        and crc32(folder / member.filename) == member.CRC
+        for member in archive.infolist()
+        if not member.is_dir()
+    )
+
+
+def unpack(archive_path, folder):
+    """Unpack an archive, unless the folder already has all of it.
+
+    GDAL reads a survey that was cut short with no error, and the floor comes out too
+    deep. So the files are compared with the archive each time, and a new survey is
+    moved into place only once all of it is unpacked.
+    """
+    with zipfile.ZipFile(archive_path) as archive:
+        if is_unpacked(archive, folder):
+            return
+        print(f"Unpacking {archive_path}")
+        partial = archive_path.with_name(archive_path.name + ".unpacking")
+        if partial.exists():
+            shutil.rmtree(partial)
+        archive.extractall(partial)
+    for path in list(partial.rglob("*")):
+        if path.is_file():
+            target = folder / path.relative_to(partial)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            path.replace(target)
+    shutil.rmtree(partial)
+
+
 def fetch(lake):
     survey = lake["download"]
     archive_path = RAW / survey["file"]
-    if not surface_path(lake).exists():
-        download(survey["url"], archive_path, survey["sha256"])
-        print(f"Unpacking {archive_path}")
-        with zipfile.ZipFile(archive_path) as archive:
-            archive.extractall(RAW / survey["unpack_to"])
+    if surface_path(lake).exists() and not archive_path.exists():
+        raise SystemExit(
+            f"{surface_path(lake)} cannot be checked without {archive_path}. "
+            "Remove it to download the survey again"
+        )
+    download(survey["url"], archive_path, survey["sha256"])
+    unpack(archive_path, RAW / survey["unpack_to"])
     for name, sha256 in lake.get("proj_grids", {}).items():
         download(PROJ_GRID_URL + name, PROJ_GRIDS / name, sha256)
 

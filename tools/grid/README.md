@@ -16,7 +16,7 @@ data/raw/work/venv/bin/python tools/grid/build.py pueblo
 
 The argument is the name of a folder in `lakes/`.
 
-The first run downloads the survey into `data/raw/`, which git ignores. Pueblo takes about 250 MB with its correction grids, and about 1 GB once unpacked. Every download is checked against a known SHA-256. Files that are already there are not downloaded again.
+The first run downloads the survey into `data/raw/`, which git ignores. Pueblo takes about 250 MB with its correction grids, and about 1 GB once unpacked. Every download is checked against a known SHA-256. Files that are already there are not downloaded again. The unpacked survey is compared with its archive on every run, and unpacked again if any file is missing or differs. So keep the archive.
 
 | Lake | Survey download | Bytes | SHA-256 |
 | --- | --- | --- | --- |

@@ -5,6 +5,7 @@ import hashlib
 import json
 import shutil
 import subprocess
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -517,3 +518,92 @@ def test_download_keeps_only_a_file_with_the_right_hash(tmp_path):
 
     source.unlink()
     build.download(source.as_uri(), target, sha256)  # present, so not fetched again
+
+
+@pytest.fixture
+def archived(tmp_path, monkeypatch):
+    """The settings of a made-up survey that is downloaded, but not unpacked."""
+    monkeypatch.setattr(build, "RAW", tmp_path)
+    archive_path = tmp_path / "lake/survey.zip"
+    archive_path.parent.mkdir()
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr("survey.gdb/shore", b"shore points")
+        archive.writestr("survey.gdb/soundings", b"soundings")
+    return {
+        "surface": "lake/unpacked/survey.gdb",
+        "download": {
+            "url": (tmp_path / "not-there").as_uri(),
+            "sha256": hashlib.sha256(archive_path.read_bytes()).hexdigest(),
+            "file": "lake/survey.zip",
+            "unpack_to": "lake/unpacked",
+        },
+    }
+
+
+def unpacked_files(lake):
+    folder = build.surface_path(lake)
+    return {path.name: path.read_bytes() for path in folder.iterdir()}
+
+
+WHOLE = {"shore": b"shore points", "soundings": b"soundings"}
+
+
+def test_interrupted_unpack_leaves_no_survey(archived, monkeypatch):
+    def interrupted(archive, folder):
+        archive.extract("survey.gdb/shore", folder)
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr(zipfile.ZipFile, "extractall", interrupted)
+        with pytest.raises(KeyboardInterrupt):
+            build.fetch(archived)
+    assert not build.surface_path(archived).exists()
+
+    build.fetch(archived)
+    assert unpacked_files(archived) == WHOLE
+    assert sorted(path.name for path in (build.RAW / "lake").iterdir()) == [
+        "survey.zip",
+        "unpacked",
+    ]
+
+
+@pytest.mark.parametrize(
+    "found",
+    [
+        {"shore": b"shore points"},
+        {"shore": b"shore", "soundings": b"soundings"},
+        {"shore": b"shore \0\0\0\0\0\0", "soundings": b"soundings"},
+    ],
+    ids=["missing file", "short file", "right size"],
+)
+def test_partial_survey_is_unpacked_again(archived, found):
+    folder = build.surface_path(archived)
+    folder.mkdir(parents=True)
+    for name, data in found.items():
+        (folder / name).write_bytes(data)
+
+    build.fetch(archived)
+
+    assert unpacked_files(archived) == WHOLE
+
+
+def test_whole_survey_is_not_unpacked_again(archived, monkeypatch):
+    build.fetch(archived)
+    monkeypatch.setattr(
+        zipfile.ZipFile, "extractall", lambda *args: pytest.fail("unpacked again")
+    )
+
+    build.fetch(archived)
+
+
+def test_survey_that_cannot_be_checked_is_not_used(archived):
+    build.fetch(archived)
+    archive_path = build.RAW / archived["download"]["file"]
+
+    archive_path.write_bytes(b"another archive")
+    with pytest.raises(SystemExit, match="SHA-256"):
+        build.fetch(archived)
+
+    archive_path.unlink()
+    with pytest.raises(SystemExit, match="cannot be checked"):
+        build.fetch(archived)
