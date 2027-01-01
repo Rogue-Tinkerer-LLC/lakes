@@ -73,8 +73,14 @@ export async function levels(env: Env, lakes: Lake[]) {
 	/** The lakes whose attempt asked a source and logged what it gave. */
 	const checked: { lake: Lake; row: Row }[] = [];
 	let rows: Row[] = [];
+	let hasRead = false;
 	const read = async () => {
-		rows = await readRows(env.DB).catch(() => rows);
+		try {
+			rows = await readRows(env.DB);
+			hasRead = true;
+		} catch {
+			// What is known so far has to do.
+		}
 	};
 	const attempts = (async () => {
 		// Read at once too, to have the last levels if time runs out.
@@ -121,6 +127,8 @@ export async function levels(env: Env, lakes: Lake[]) {
 			now: iso(now),
 			lakes: Object.fromEntries(answers.map(({ id, level }) => [id, level])),
 		},
+		/** False when there can be a level we could not read, so that the answer would hide it. */
+		complete: hasRead || lakes.every(({ id }) => rows.some((row) => row.lake === id)),
 		maxAge: answers.some(({ level }) => level.error === 'INTERNAL_ERROR') ? null : keepUntil - now,
 	};
 }

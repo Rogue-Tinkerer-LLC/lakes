@@ -2208,7 +2208,7 @@ describe('the endpoint', () => {
 		expect(asked).toEqual([]);
 	});
 
-	test('still answers in the same shape when the whole database is down', async () => {
+	test('answers 503, to be kept by nobody, when the whole database is down', async () => {
 		const prepare = () => {
 			throw new Error('D1_ERROR: overloaded');
 		};
@@ -2221,14 +2221,32 @@ describe('the endpoint', () => {
 		);
 		await waitUntil.mock.calls[0][0];
 
-		expect(response.status).toBe(200);
-		expect(response.headers.get('Cache-Control')).toBe('no-store');
-		const trouble = { error: 'INTERNAL_ERROR', try_again_after: '2027-06-01T12:01:00Z' };
-		expect(await response.json()).toEqual({
-			now: '2027-06-01T12:00:00Z',
-			lakes: Object.fromEntries(lakes.map(({ id }) => [id, trouble])),
-		});
+		expect(response.status).toBe(503);
+		expect(Object.fromEntries(response.headers)).toEqual({ 'cache-control': 'no-store' });
+		expect(await response.text()).toBe('');
 	});
+
+	test('answers 503 when it cannot read the lakes it does not ask about', async () => {
+		await request();
+		await env.DB.prepare("UPDATE lakes SET next_at = ? WHERE lake = 'pueblo'").bind(noon).run();
+
+		expect((await request('/v1/levels', 'GET', failing(/SELECT \* FROM lakes/))).status).toBe(503);
+	});
+
+	test.each([/INSERT INTO lakes/, /INSERT INTO readings/, /UPDATE lakes/])(
+		'answers 200 with every level it can read when %s fails',
+		async (statement) => {
+			await request();
+			vi.setSystemTime(attempt(1) * 1000);
+			const response = await request('/v1/levels', 'GET', failing(statement));
+
+			expect(response.status).toBe(200);
+			expect(response.headers.get('Cache-Control')).toBe('no-store');
+			expect(await response.json()).toMatchObject({
+				lakes: { pueblo: { water: { level: 4862.13 }, error: 'INTERNAL_ERROR' } },
+			});
+		},
+	);
 
 	describe('when something takes too long', () => {
 		const soon = { refresh_after: iso(attempt(1) + minute) };
@@ -2290,7 +2308,6 @@ describe('the endpoint', () => {
 			['a gauge', /^https/, { ...trusted, ...soon }, 'public, max-age=60'],
 			['the log write', /INSERT INTO readings/, { ...trusted, ...soon }, 'public, max-age=60'],
 			['the end of the attempt', /UPDATE lakes/, { ...trusted, ...soon }, 'public, max-age=60'],
-			['every read', /SELECT \* FROM lakes/, broken, 'no-store'],
 		])('answers after 8 seconds of %s, and lets it finish', async (_, slow, answer, keep) => {
 			clock(noon);
 			await request();
@@ -2304,6 +2321,16 @@ describe('the endpoint', () => {
 			await finish();
 			const row = "SELECT read_at FROM lakes WHERE lake = 'pueblo' AND settled_at IS NOT NULL";
 			expect(await env.DB.prepare(row).first('read_at')).toBe(noon + quarter);
+		});
+
+		test('answers 503 after 8 seconds of every read', async () => {
+			await request();
+			vi.setSystemTime((attempt(1) - minute) * 1000);
+
+			const { response, finish } = await lateAnswer(/SELECT \* FROM lakes/, () => {});
+			expect(response.status).toBe(503);
+			expect(response.headers.get('Cache-Control')).toBe('no-store');
+			await finish();
 		});
 
 		test('does not give a level it has dropped since the attempt began', async () => {

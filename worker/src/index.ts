@@ -7,7 +7,11 @@ export default {
 		if (request.method !== 'GET') {
 			return new Response(null, { status: 405, headers: { Allow: 'GET' } });
 		}
-		const { body, maxAge } = await refresh(env, ctx);
+		const { body, complete, maxAge } = await refresh(env, ctx);
+		// The app drops the level of a lake that has none in a 200, and keeps it after anything else.
+		if (!complete) {
+			return new Response(null, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+		}
 		const keep = maxAge === null ? 'no-store' : `public, max-age=${maxAge}`;
 		return Response.json(body, { headers: { 'Cache-Control': keep } });
 	},
