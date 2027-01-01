@@ -176,17 +176,40 @@ def fit_from_wgs84(lake, grid):
     }
 
 
-def make_asset(lake, floor_ft, west_ft, north_ft):
-    """Cut, trim, and encode a grid with its northwest corner at these feet.
+def make_grid(lake, floor_ft, west_ft, north_ft):
+    """Cut and trim a grid with its northwest corner at these feet.
 
-    Returns the lake.json contents and the full grid of integers.
+    Returns the grid section of lake.json and the floor in feet.
     """
-    cell_ft, base_ft = lake["cell_ft"], lake["base_ft"]
+    cell_ft = lake["cell_ft"]
     floor_ft = np.where(floor_ft > lake["highest_floor_ft"], np.nan, floor_ft)
     valid = ~np.isnan(floor_ft)
     rows = np.flatnonzero(valid.any(axis=1))
     cols = np.flatnonzero(valid.any(axis=0))
     floor_ft = floor_ft[rows[0] : rows[-1] + 1, cols[0] : cols[-1] + 1]
+    grid = {
+        "file": "floor.gz",
+        "rows": floor_ft.shape[0],
+        "cols": floor_ft.shape[1],
+        "west_ft": round(west_ft + int(cols[0]) * cell_ft, 6),
+        "north_ft": round(north_ft - int(rows[0]) * cell_ft, 6),
+        "cell_ft": cell_ft,
+        **(
+            {"survey_cell_ft": lake["survey_cell_ft"]} if merged_cells(lake) > 1 else {}
+        ),
+        "base_ft": lake["base_ft"],
+        "step_ft": STEP_FT,
+        "highest_floor_ft": lake["highest_floor_ft"],
+    }
+    return grid, floor_ft
+
+
+def make_asset(lake, floor_ft, west_ft, north_ft):
+    """Cut, trim, and encode a grid with its northwest corner at these feet.
+
+    Returns the lake.json contents and the full grid of integers.
+    """
+    grid, floor_ft = make_grid(lake, floor_ft, west_ft, north_ft)
     header = {
         "format": 3,
         "id": lake["id"],
@@ -194,22 +217,7 @@ def make_asset(lake, floor_ft, west_ft, north_ft):
         "source": lake["source"],
         "horizontal_datum": "WGS84",
         "vertical_datum": lake["vertical_datum"],
-        "grid": {
-            "file": "floor.gz",
-            "rows": floor_ft.shape[0],
-            "cols": floor_ft.shape[1],
-            "west_ft": round(west_ft + int(cols[0]) * cell_ft, 6),
-            "north_ft": round(north_ft - int(rows[0]) * cell_ft, 6),
-            "cell_ft": cell_ft,
-            **(
-                {"survey_cell_ft": lake["survey_cell_ft"]}
-                if merged_cells(lake) > 1
-                else {}
-            ),
-            "base_ft": base_ft,
-            "step_ft": STEP_FT,
-            "highest_floor_ft": lake["highest_floor_ft"],
-        },
+        "grid": grid,
         "level_ft": {
             "min": math.floor(float(np.nanmin(floor_ft)) * 10) / 10,
             "max": lake["max_level_ft"],
@@ -225,7 +233,7 @@ def make_asset(lake, floor_ft, west_ft, north_ft):
     ):
         if key in lake:
             header[key] = lake[key]
-    return header, lakegrid.encode_floor(floor_ft, base_ft, STEP_FT)
+    return header, lakegrid.encode_floor(floor_ft, lake["base_ft"], STEP_FT)
 
 
 def make_vectors(lake, grid, values):
