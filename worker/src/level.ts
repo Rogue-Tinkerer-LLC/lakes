@@ -24,14 +24,11 @@ export interface Level extends Reading {
  * the second.
  */
 export function chooseLevel(readings: Reading[], lake: Lake, now: number): Level | null {
+	// Without the newest ones, the level would be from before the water left the range.
+	if (isOutside(readings, lake, now)) return null;
 	const { min, max } = lake.level_ft;
 	const { min_readings, max_jump_ft } = lake.gauge;
-	// The last one for a time replaces the others before the range is checked, as it may be their
-	// correction.
-	const byTime = new Map(readings.map((reading) => [reading.time, reading]));
-	const usable = [...byTime.values()]
-		.filter(({ time, feet }) => feet >= min && feet <= max && time <= now && time >= now - history)
-		.sort((a, b) => a.time - b.time);
+	const usable = current(readings, now).filter(({ feet }) => feet >= min && feet <= max);
 	// The lake can ask for more than the newest few, but never for fewer.
 	if (usable.length < Math.max(min_readings, recentCount)) return null;
 	const recent = usable.slice(-recentCount);
@@ -39,6 +36,23 @@ export function chooseLevel(readings: Reading[], lake: Lake, now: number): Level
 	const feet = median(recent);
 	if (Math.abs(feet - median(usable)) > max_jump_ft) return null;
 	return { time: recent[recentCount - 1].time, feet, from: recent };
+}
+
+/** Whether the newest readings of one source, taken together, are outside the lake's range. */
+export function isOutside(readings: Reading[], lake: Lake, now: number) {
+	const newest = current(readings, now).slice(-recentCount);
+	if (newest.length === 0) return false;
+	const feet = median(newest);
+	return feet < lake.level_ft.min || feet > lake.level_ft.max;
+}
+
+/** The readings that count by their time, in its order. */
+function current(readings: Reading[], now: number) {
+	// The last one for a time replaces the others before any is judged, as it may be their correction.
+	const byTime = new Map(readings.map((reading) => [reading.time, reading]));
+	return [...byTime.values()]
+		.filter(({ time }) => time <= now && time >= now - history)
+		.sort((a, b) => a.time - b.time);
 }
 
 /**

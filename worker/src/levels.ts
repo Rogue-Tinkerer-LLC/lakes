@@ -1,5 +1,5 @@
 import { gaugeId, type Lake, type Source } from './lake';
-import { chooseLevel, history, type Level, stands } from './level';
+import { chooseLevel, history, isOutside, type Level, stands } from './level';
 import { append, logged, newest } from './log';
 import { type Notice, notify, type NotifySettings } from './notify';
 import { defaultInterval, minInterval, nextAttempt } from './schedule';
@@ -206,8 +206,7 @@ async function refresh(env: Env, lake: Lake, held: Row, warnings: Notice[]) {
 		const level = chooseLevel(readings, lake, now);
 		if (level) {
 			const next = nextAttempt(log, now);
-			// A backup can run behind the source whose level we have. Only that source itself can
-			// take its level back.
+			// A backup can run behind the source whose level we have, and does not take it back.
 			const older = usable(lake, held, now) && !isFrom(source, held) && held.read_at > level.time;
 			await (older
 				? settle(env.DB, lake, null, now, next)
@@ -218,14 +217,20 @@ async function refresh(env: Env, lake: Lake, held: Row, warnings: Notice[]) {
 		// The gauge has withdrawn readings of our level, or cut its answer short, and we cannot tell
 		// which. Or it has corrected them, and our level is too high.
 		const from = JSON.parse(held.taken_from ?? 'null');
-		if (isFrom(source, held) && !(from && stands(from, readings, since))) {
+		const withdrawn = isFrom(source, held) && !(from && stands(from, readings, since));
+		const outside = isOutside(readings, lake, now);
+		// Then the water has left our level since, whichever source that is from. An error beside it
+		// would not do, as the app shows the level all the same.
+		const left = outside && readings.some(({ time }) => time <= now && time >= held.read_at);
+		if (withdrawn || left) {
 			held = { ...held, level_ft: null };
 			await env.DB.prepare('UPDATE lakes SET level_ft = NULL WHERE lake = ?').bind(lake.id).run();
 		}
 		// With good values they would have done, so there are enough, and they are current.
 		const good = readings.map(({ time }) => ({ time, feet: lake.level_ft.min }));
 		if (chooseLevel(good, lake, now)) {
-			warnings.push(warn(lake, source, 'gave readings whose values failed the checks'));
+			const what = outside ? "outside the lake's range" : 'whose values failed the checks';
+			warnings.push(warn(lake, source, `gave readings ${what}`));
 			await noteFailure(env.DB, lake, source, now);
 		}
 	}

@@ -22,8 +22,7 @@ test.each([
 	['a spike up inside the range', [4890]],
 	['three spikes', [4767, 4890, 4767]],
 	['zeros', [0, 0, 0]],
-	['hours of zeros', filled(40, 0)],
-	['readings above the lake', [4992.7, 6110.7, 4898.8, 4898.8, 4898.8]],
+	['readings above the lake', [4992.7, 6110.7, 4898.8]],
 ])('ignores %s', (_, newest) => {
 	expect(choose(readings({ newest }))!.feet).toBe(4861.7);
 });
@@ -39,6 +38,16 @@ test('gives no level when half of the last 8 are bad', () => {
 	expect(choose(readings({ newest: filled(3, 4766.9) }))!.feet).toBe(4861.7);
 	for (const bad of [4, 5, 8, 20]) {
 		expect(choose(readings({ newest: filled(bad, 4766.9) })), `${bad} bad`).toBeNull();
+	}
+});
+
+test.each([
+	['under', 0],
+	['over', 4898.8],
+])('gives no level when most of the last 8 are %s the range', (_, feet) => {
+	expect(choose(readings({ newest: filled(3, feet) }))!.feet).toBe(4861.7);
+	for (const bad of [5, 8, 40]) {
+		expect(choose(readings({ newest: filled(bad, feet) })), `${bad} bad`).toBeNull();
 	}
 });
 

@@ -1051,11 +1051,6 @@ describe('for Pinewood, read every 5 minutes', () => {
 		state = paged(real.slice(-576));
 		expect(await askOne(lake)).toMatchObject({ water: { level: 6572.625, unit: 'ft' } });
 	});
-
-	test('has no level while the gauge sits flat under its range', async () => {
-		state = paged(real.map(({ time }) => ({ time, feet: 6555.65 })));
-		expect(await askOne(lake)).toMatchObject({ error: 'READINGS_NOT_TRUSTED' });
-	});
 });
 
 test('answers for a lake it has not seen before', async () => {
@@ -1127,15 +1122,21 @@ describe('notices', () => {
 		});
 
 		test.each([
-			['a change of over 3 ft', () => feed(filled(20, 33.3), 30.24)],
-			['elevations, which it then adds its zero to', () => feed([], 8861.44)],
-		])('refuses %s, and names the station alone in the warning', async (_, make) => {
+			[
+				'a change of over 3 ft',
+				'whose values failed the checks',
+				() => feed(filled(20, 33.3), 30.24),
+			],
+			[
+				'elevations, which it then adds its zero to',
+				"outside the lake's range",
+				() => feed([], 8861.44),
+			],
+		])('refuses %s, and names the station alone in the warning', async (_, what, make) => {
 			state = gives(stateBody, make);
 
 			expect(await finish([local])).toMatchObject({ error: 'READINGS_NOT_TRUSTED' });
-			expect(messages()).toEqual([
-				'The state source (LOCAL) of test-lake gave readings whose values failed the checks.',
-			]);
+			expect(messages()).toEqual([`The state source (LOCAL) of test-lake gave readings ${what}.`]);
 		});
 
 		test('starts afresh when the zero is corrected', async () => {
@@ -1153,6 +1154,120 @@ describe('notices', () => {
 				{ station: 'LOCAL/8831.2', feet: 8861.44 },
 			]);
 		});
+	});
+
+	describe.each([
+		{ id: 'pinewood', station: 'PINRESCO', spacing: 5 * minute, min: 6556, max: 6581 },
+		{ id: 'shadow-mountain', station: 'SHARESCO', spacing: quarter, min: 8333, max: 8369 },
+	])('about $id, when its gauge reads outside its range', ({ id, station, spacing, min, max }) => {
+		const one = lakes.find((lake) => lake.id === id)!;
+		const low = min - 0.35;
+		const usual = min + 1;
+		const outside = `The state source (${station}) of ${id} gave readings outside the lake's range.`;
+		const refused = (time: number) => ({
+			error: 'READINGS_NOT_TRUSTED',
+			try_again_after: iso(time + hour),
+		});
+
+		/** Asks at a time, when the gauge has given 3 days of readings up to then. */
+		function askAt(time: number, feet: (time: number) => number) {
+			vi.setSystemTime(time * 1000);
+			state = gives(stateBody, () =>
+				readings({ now: time, age: 0, step: spacing, count: (3 * day) / spacing }).map(
+					({ time }) => ({ time, feet: feet(time) }),
+				),
+			);
+			return finish([one]);
+		}
+		const newest = (...feet: number[]) =>
+			askAt(noon, (time) => feet[(noon - time) / spacing] ?? usual);
+		/** Falls through the lowest level at 14:00, and sits flat under it from 14:42. */
+		const falls = (time: number) => Math.max(low, usual - (0.5 * Math.max(0, time - noon)) / hour);
+		const forget = () =>
+			env.DB.batch(['lakes', 'sources'].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
+
+		test('has no level while it sits flat under it', async () => {
+			expect(await askAt(noon, () => low)).toEqual(refused(noon));
+			expect(messages()).toEqual([outside]);
+		});
+
+		test('takes no level from before a fall', async () => {
+			const time = noon + 5 * hour;
+
+			expect(await askAt(time, falls)).toEqual(refused(time));
+			expect(messages()).toEqual([outside]);
+		});
+
+		test('drops the level it had before the fall', async () => {
+			const before = noon + 1.75 * hour;
+			expect(await askAt(before, falls)).toMatchObject({ read_at: iso(before) });
+			expect(sent).toEqual([]);
+
+			// Each is within the life of that level.
+			for (const time of [before + 2 * hour, before + 3 * hour]) {
+				expect(await askAt(time, falls)).toEqual(refused(time));
+			}
+		});
+
+		test('has a level again once 5 of the newest 8 are back in range', async () => {
+			const back = noon + 6 * hour;
+			const returns = (time: number) => (time <= noon ? usual : time < back ? low : min + 0.1);
+			const fourth = back + 3 * spacing;
+			expect(await askAt(fourth, returns)).toEqual(refused(fourth));
+
+			await forget();
+			const { water, read_at } = await askAt(fourth + spacing, returns);
+			expect(water!.level).toBeCloseTo(min + 0.1, 6);
+			expect(read_at).toBe(iso(fourth + spacing));
+		});
+
+		test('needs 2 days in range after a day out of it', async () => {
+			const back = noon + 25 * hour;
+			const returns = (time: number) => (time <= noon || time >= back ? usual : low);
+			const early = back + 2 * day - 3 * spacing;
+			expect(await askAt(early, returns)).toEqual(refused(early));
+
+			await forget();
+			expect(await askAt(back + 2 * day, returns)).toMatchObject({ water: { level: usual } });
+		});
+
+		test.each([
+			['the newest is 0', [0]],
+			['the 4th newest is 0', [usual, usual, usual, 0]],
+			['3 of the newest 8 are bad', [0, usual, max + 1, usual, usual, 0]],
+		])('still has a level when %s', async (_, feet) => {
+			const answer = await newest(...feet);
+
+			expect(answer).toMatchObject({ water: { level: usual } });
+			expect(answer).not.toHaveProperty('error');
+			expect(sent).toEqual([]);
+		});
+
+		test('has no level while it reads over the top', async () => {
+			const rises = (time: number) => (time <= noon ? max - 0.5 : max + 0.5);
+			expect(await askAt(noon, rises)).toMatchObject({ water: { level: max - 0.5 } });
+
+			const time = noon + 2 * hour;
+			expect(await askAt(time, rises)).toEqual(refused(time));
+			expect(messages()).toEqual([outside]);
+		});
+	});
+
+	test('drops the level of one source when the other reads under the range', async () => {
+		await finish([lake]);
+		clock(noon + 2 * hour, filled(8, 4751));
+		usgs = down;
+
+		expect(await finish([lake])).not.toHaveProperty('water');
+	});
+
+	test('keeps the level of one source when the other read under the range before it', async () => {
+		await finish([lake]);
+		clock(noon + 2 * hour, filled(20, 4751));
+		usgs = down;
+		state = gives(stateBody, () => feed(filled(20, 4751)).filter(({ time }) => time < noon));
+
+		expect(await finish([lake])).toMatchObject({ water: trusted.water, read_at: iso(noon) });
 	});
 
 	describe('about Blue Mesa, whose gauge is hourly and whose level is good for a day', () => {
@@ -1483,7 +1598,7 @@ describe('notices', () => {
 			'gave readings whose values failed the checks',
 			gives(usgsBody, () => feed(filled(20, 4766.9))),
 		],
-		['gave readings whose values failed the checks', gives(usgsBody, () => feed([], -999999))],
+		["gave readings outside the lake's range", gives(usgsBody, () => feed([], -999999))],
 	])('says that a source %s', async (what, answer) => {
 		usgs = answer;
 		await finish();
