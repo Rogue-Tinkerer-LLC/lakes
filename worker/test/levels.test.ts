@@ -1152,11 +1152,7 @@ describe('after a gap in the readings', () => {
 		const one = lakes.find(({ id }) => id === 'lake-isabel')!;
 		const [{ zero_ft }] = one.gauge.sources;
 		/** Gives its readings at some minutes before noon, newest first, and what came before them. */
-		function give(
-			minutes: number[],
-			spacing: number,
-			feet: (minutes: number) => number = () => 8460,
-		) {
+		function give(minutes: number[], spacing: number, feet = (_minutes: number) => 8460) {
 			vi.setSystemTime(noon * 1000);
 			const first = minutes.at(-1)!;
 			const before = Array.from({ length: 300 }, (_, i) => first + (i + 1) * spacing);
