@@ -87,7 +87,7 @@ export async function levels(env: Env, lakes: Lake[]) {
 	/** The lakes that an attempt saw lower than their last level, or outside their range. */
 	const lower = new Set<string>();
 	const failures: Failure[] = [];
-	/** The lakes whose attempt asked a source and logged what it gave. */
+	/** The lakes whose attempt asked a source and got no level. */
 	const checked: { lake: Lake; row: Row }[] = [];
 	let rows: Row[] = [];
 	let hasRead = false;
@@ -107,8 +107,8 @@ export async function levels(env: Env, lakes: Lake[]) {
 		await Promise.all(
 			due.map(({ lake, row }) =>
 				refresh(env, lake, row, failures, lower)
-					.then((asked) => {
-						if (asked) checked.push({ lake, row });
+					.then((inVain) => {
+						if (inVain) checked.push({ lake, row });
 					})
 					.catch(async () => {
 						failed.add(lake.id);
@@ -215,7 +215,7 @@ async function noteAnswer(
 /**
  * Asks the lake's sources in turn, until one gives a level. One that failed in the last hour is
  * left to rest. Adds a failure for each that gives none, but only the first since it last gave one.
- * Gives whether any was asked.
+ * Gives whether any was asked in vain.
  */
 async function refresh(env: Env, lake: Lake, held: Row, failures: Failure[], lower: Set<string>) {
 	let now = unixNow();
@@ -262,7 +262,7 @@ async function refresh(env: Env, lake: Lake, held: Row, failures: Failure[], low
 			await (older
 				? settle(env.DB, lake, null, now, next)
 				: accept(env.DB, lake, source, last, now, next, held));
-			return true;
+			return false;
 		}
 		error = 'READINGS_NOT_TRUSTED';
 		// The gauge has withdrawn our level or corrected it.

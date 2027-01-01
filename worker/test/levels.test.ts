@@ -1766,6 +1766,18 @@ describe('notices', () => {
 			expect(sent.map(({ body }) => body)).toEqual([warning]);
 		});
 
+		test('sends none while a gauge whose clock is an hour ahead gives a level', async () => {
+			await finish();
+			for (let i = 1; i <= 72; i++) {
+				clock(noon + i * hour);
+				const ahead = feed().map(({ time, feet }) => ({ time: time + hour, feet }));
+				usgs = gives(usgsBody, () => ahead);
+				expect(await finish()).toMatchObject({ water: trusted.water });
+			}
+
+			expect(sent).toEqual([]);
+		});
+
 		test('does not count a reading dated in the future', async () => {
 			await idle();
 			usgs = gives(usgsBody, () => [{ time: old + hour, feet: 4861.7 }]);
