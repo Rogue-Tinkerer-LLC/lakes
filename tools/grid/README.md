@@ -43,9 +43,9 @@ The tests in `test_lakegrid.py` and `test_soundings.py` need only the repository
 
 ## What the tool does
 
-1. It reads the survey surface as it is, in the survey's own cells. Nothing is resampled, moved, or averaged. Where a lake sets `survey_cell_ft` smaller than its `cell_ft`, the survey's cells that fill one of the lake's are merged into it, with the highest floor in it, rounded up to 0.1 ft. So no cell is deeper than any part of the survey it covers. Navajo goes from 5 ft cells to 10 ft, and Clear Creek from 1 ft to 5 ft. Where a survey's positions are in meters, the lake sets `survey_m_per_ft`, the meters in one foot, and the tool divides them by it. Floors are never converted, so a survey must have them in feet. Lake Isabel and Pinewood have no surface to read, so the tool makes one. See [A floor from soundings](#a-floor-from-soundings).
+1. It reads the survey surface as it is, in the survey's own cells. Nothing is resampled, moved, or averaged. Each floor is rounded up to 0.1 ft, so no cell is deeper than the survey. Where a lake sets `survey_cell_ft` smaller than its `cell_ft`, the survey's cells that fill one of the lake's are merged into it, with the highest floor in it. So no cell is deeper than any part of the survey it covers. Navajo goes from 5 ft cells to 10 ft, and Clear Creek from 1 ft to 5 ft. Where a survey's positions are in meters, the lake sets `survey_m_per_ft`, the meters in one foot, and the tool divides them by it. Floors are never converted, so a survey must have them in feet. Lake Isabel and Pinewood have no surface to read, so the tool makes one. See [A floor from soundings](#a-floor-from-soundings).
 2. It drops every cell with a floor above the lake's `highest_floor_ft` and trims the grid to what is left.
-3. It stores each floor elevation as a 16-bit integer, rounded to 0.1 ft.
+3. It stores each floor elevation as a 16-bit integer, in steps of 0.1 ft.
 4. It fits the formula that turns a WGS84 position into the survey's own coordinates.
 
 `grid_to_wgs84.pipeline` holds the exact conversion from the survey's coordinates, and `wgs84_to_grid.pipeline` is its inverse.

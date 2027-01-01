@@ -174,10 +174,8 @@ def merge_cells(floor_ft, count):
     """Merge each count by count block of cells into one, from the northwest corner.
 
     Each takes the highest floor in its block, rounded up to the step of the format, so
-    that none is deeper than any part of the survey it covers.
+    that none is deeper than any part of the survey it covers. A block can be one cell.
     """
-    if count == 1:
-        return floor_ft
     rows, cols = floor_ft.shape
     whole = np.pad(
         floor_ft, ((0, -rows % count), (0, -cols % count)), constant_values=np.nan
@@ -185,8 +183,7 @@ def merge_cells(floor_ft, count):
     blocks = whole.reshape(-1, count, whole.shape[1] // count, count)
     # Leaves out cells with no data, unless the whole block has none.
     highest = np.fmax.reduce(np.fmax.reduce(blocks, axis=3), axis=1).astype("f8")
-    steps_per_ft = round(1 / STEP_FT)
-    return np.ceil(highest * steps_per_ft) / steps_per_ft
+    return soundings.round_up(highest, STEP_FT)
 
 
 def grid_soundings(lake, points, rings):

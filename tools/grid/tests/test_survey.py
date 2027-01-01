@@ -169,10 +169,10 @@ def test_accurate_datum_shift_is_not_the_fallback(bundled):
     assert from_fallback == pytest.approx(1.0, abs=0.2)
 
 
-def test_merged_cells_are_never_deeper_than_the_survey(lake, any_bundled):
+def test_cells_are_never_deeper_than_the_survey(lake, any_bundled):
+    if "points" in lake:
+        pytest.skip("the survey is soundings")
     count = build.merged_cells(lake)
-    if count == 1:
-        pytest.skip("cells are the survey's own")
     source_ft, west_ft, north_ft = build.read_survey(lake)
     header, values = any_bundled
     grid = header["grid"]
@@ -197,7 +197,7 @@ def test_merged_cells_are_never_deeper_than_the_survey(lake, any_bundled):
             least_ft = np.fmin(least_ft, stored_ft - part)
     above_ft = least_ft[has_data]
     print(
-        f"\n{has_data.sum()} merged cells are {above_ft.min():.4f} to "
+        f"\n{has_data.sum()} cells are {above_ft.min():.4f} to "
         f"{above_ft.max():.4f} ft above the highest survey cell in them"
     )
 
@@ -287,7 +287,7 @@ def test_clear_creek_is_read_as_its_publisher_describes_it():
     assert np.isnan(floor_ft).mean() == pytest.approx(0.431, abs=0.001)
 
 
-def test_source_cells_are_read_back_unchanged(lake, any_bundled):
+def test_source_cells_are_read_back_rounded_up(lake, any_bundled):
     if "points" in lake:
         pytest.skip("the survey is soundings")
     if build.merged_cells(lake) > 1:
@@ -295,9 +295,10 @@ def test_source_cells_are_read_back_unchanged(lake, any_bundled):
     lon, lat, source_ft = survey_cells(lake)
     header, values = any_bundled
     found = lakegrid.read_floor(header["grid"], values, lat, lon)
-    # Half a step is the rounding, and the source is stored to 32 bits.
-    same = np.abs(found - source_ft) <= header["grid"]["step_ft"] / 2 + 0.001
-    print(f"\n{same.mean():.3%} of {len(same)} survey cells read back unchanged")
+    above_ft = found - source_ft
+    # Rounded up, and the survey is printed to fewer digits than it has.
+    same = (above_ft > -0.001) & (above_ft < header["grid"]["step_ft"] + 0.001)
+    print(f"\n{same.mean():.3%} of {len(same)} survey cells read back rounded up")
 
     assert len(same) >= 30_000
     assert same.all()

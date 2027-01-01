@@ -361,10 +361,28 @@ def test_asset_tells_of_a_fast_lake_only():
     assert "fast_fall_ft" not in header
 
 
-def test_one_cell_to_a_cell_changes_nothing():
-    floor_ft = np.array([[5731.51]])
+@needs_gdal
+def test_no_floor_of_an_unmerged_survey_is_rounded_down(write_survey):
+    # On both sides of a half step, and on a step.
+    floors = np.array([[4750.52, 4750.58], [4750.5, 4750.55]], dtype="<f4")
+    lake = write_survey(floors, -9999.0, 1000.0, 9000.0, 5.0)
 
-    assert build.merge_cells(floor_ft, 1) is floor_ft
+    _, values = build.make_asset(lake, *build.read_floor(lake))
+
+    stored_ft = lake["base_ft"] + values * build.STEP_FT
+    expected = np.array([[4750.6, 4750.6], [4750.5, 4750.6]])
+    assert stored_ft == pytest.approx(expected, abs=1e-6)
+
+
+@pytest.mark.parametrize("count", [1, 2])
+def test_floor_on_a_step_is_not_raised(count):
+    # A sum can have a residue, and be a hair over the step.
+    steps = np.arange(83000, 89000)
+    floor_ft = np.repeat(steps / 10 + 1e-9, count)[None]
+
+    found = build.merge_cells(floor_ft, count)
+
+    assert np.array_equal(np.rint(found[0] * 10), steps)
 
 
 def test_bundled_header_matches_the_settings(lake, bundled):
