@@ -245,8 +245,8 @@ async function refresh(env: Env, lake: Lake, held: Row, failures: Failure[]) {
 		const isFresh = isCurrent && !isOutside && now <= useUntil(lake, last.time);
 		await noteAnswer(env.DB, lake, source, now, isFresh);
 		if (!isFresh) {
-			const what = isOutside ? "gave readings outside the lake's range" : 'gave only old readings';
-			fail(source, what);
+			const old = last ? 'gave only old readings' : 'gave only readings dated in the future';
+			fail(source, isOutside ? "gave readings outside the lake's range" : old);
 		}
 		if (isCurrent && !isOutside && last.time >= outsideAt) {
 			const log = await logged(env.DB, lake, source, now - history, now);

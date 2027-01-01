@@ -1559,6 +1559,15 @@ describe('notices', () => {
 		]);
 	});
 
+	test('warns of readings that are all dated in the future', async () => {
+		usgs = gives(usgsBody, () => [{ time: noon + hour, feet: 4861.7 }]);
+		await finish();
+
+		expect(messages()).toEqual([
+			'The usgs source (USGS-07099350) of test-lake gave only readings dated in the future.',
+		]);
+	});
+
 	test('warns of readings past the life of a level at a lake that gives it only 3 hours', async () => {
 		const pinewoodLake = lakes.find(({ id }) => id === 'pinewood')!;
 		const last = recorded(pinewood).at(-1)!.time;
