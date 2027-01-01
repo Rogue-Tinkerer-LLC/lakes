@@ -289,9 +289,9 @@ String helpType(String limit, {bool onGauge = false}) =>
 const helpNoLevelTitle = 'Enter the water level';
 const helpNoLevel =
     'This message means the app has no level, so it cannot show a depth or '
-    'the map. The About page links to the gauge pages, where you can find '
-    "today's level. Type it in the water level field. If the field is not "
-    'showing, tap the anchor at the top right.';
+    'the map. The links under the water level field open the gauge pages, '
+    "where you can find today's level. Type it in the water level field. If "
+    'the field is not showing, tap the anchor at the top right.';
 const helpReadingsTitle = 'What the readings mean';
 const helpDepthTitle = 'Depth';
 const helpDepth =
