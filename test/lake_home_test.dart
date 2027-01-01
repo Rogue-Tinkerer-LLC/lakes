@@ -1067,10 +1067,11 @@ void main() {
         Duration time,
         Future<void> Function() respond, {
         void Function()? check,
+        Duration step = minute,
       }) async {
         final end = now.add(time);
         while (now.isBefore(end)) {
-          now = now.add(minute);
+          now = now.add(step);
           final before = requests.length;
           await tester.pump(const Duration(seconds: 1));
           expect(requests.length, lessThanOrEqualTo(before + 1));
@@ -1155,6 +1156,144 @@ void main() {
         expect(requests, hasLength(2));
         await say(tester, fresh());
         expect(appliedUntil(), findsOneWidget);
+      });
+
+      group('for an hour', () {
+        const tick = Duration(seconds: 10);
+
+        /// Lets an hour go by. Gives the times of the requests, and for how
+        /// long there was no level.
+        Future<(List<Duration>, Duration)> anHour(
+          WidgetTester tester,
+          Future<void> Function() respond,
+        ) async {
+          final start = now;
+          final asks = [Duration.zero];
+          var without = Duration.zero;
+          await wait(
+            tester,
+            const Duration(hours: 1),
+            () {
+              asks.add(now.difference(start));
+              return respond();
+            },
+            check: () {
+              if (appliedUntil().evaluate().isEmpty) without += tick;
+            },
+            step: tick,
+          );
+          return (asks, without);
+        }
+
+        /// Ends 2 minutes after the next one is due.
+        Map<String, Object?> endsAfter12() => {
+          ...fresh(good: minute * 12),
+          'refresh_after': now.add(minute * 10).toIso8601String(),
+        };
+
+        testWidgets('are asked as the level ends, after a failure too', (
+          tester,
+        ) async {
+          await start(tester, first: 'reed');
+          await say(tester, endsAfter12());
+          await openPanel(tester);
+          final back = now.add(minute * 11);
+          final (asks, without) = await anHour(
+            tester,
+            () => now.isBefore(back) ? fail(tester) : say(tester, fresh()),
+          );
+
+          expect(asks.take(3), [
+            Duration.zero,
+            minute * 10,
+            minute * 12 + tick,
+          ]);
+          expect(without, Duration.zero);
+        });
+
+        testWidgets('are asked as the level ends by a clock that is ahead', (
+          tester,
+        ) async {
+          const ahead = Duration(minutes: 10);
+          Future<void> sayRight(
+            Duration age, [
+            Map<String, Object?> more = const {},
+          ]) async {
+            final right = now.subtract(ahead);
+            final readAt = right.subtract(age);
+            requests.last.complete(
+              http.Response(
+                jsonEncode({
+                  'now': right.toIso8601String(),
+                  'lakes': {
+                    'reed': {
+                      ...gaugeLevel(4861),
+                      'read_at': readAt.toIso8601String(),
+                      'use_until': readAt
+                          .add(const Duration(hours: 3))
+                          .toIso8601String(),
+                      'refresh_after': right.add(minute * 15).toIso8601String(),
+                      ...more,
+                    },
+                  },
+                }),
+                200,
+              ),
+            );
+            await settle(tester);
+          }
+
+          await start(tester, first: 'reed');
+          await sayRight(const Duration(hours: 2, minutes: 15), {
+            'error': 'UPSTREAM_UNAVAILABLE',
+            'try_again_after': now
+                .subtract(ahead)
+                .add(const Duration(hours: 1))
+                .toIso8601String(),
+          });
+          await openPanel(tester);
+          final (asks, without) = await anHour(
+            tester,
+            () => sayRight(Duration.zero),
+          );
+
+          expect(asks.take(2), [Duration.zero, minute * 35 + tick]);
+          expect(without, Duration.zero);
+        });
+
+        testWidgets('are asked once more as the level ends, and then every 5 '
+            'minutes, while the server fails', (tester) async {
+          await start(tester, first: 'reed');
+          await say(tester, endsAfter12());
+          await openPanel(tester);
+          final (asks, _) = await anHour(tester, () => fail(tester));
+
+          expect(asks, [
+            Duration.zero,
+            minute * 10,
+            for (var at = 12; at < 60; at += 5) minute * at + tick,
+          ]);
+          expect(asks, hasLength(12));
+        });
+
+        testWidgets('are left alone for a minute as the level ends', (
+          tester,
+        ) async {
+          await start(tester, first: 'reed');
+          await say(tester, {
+            ...fresh(good: minute * 10 + tick * 2),
+            'refresh_after': now.add(minute * 10).toIso8601String(),
+          });
+          await openPanel(tester);
+          final (asks, _) = await anHour(tester, () => fail(tester));
+
+          expect(asks.take(4), [
+            Duration.zero,
+            minute * 10,
+            minute * 11,
+            minute * 16,
+          ]);
+        });
       });
 
       testWidgets('are asked at most once a minute, whatever the server says', (

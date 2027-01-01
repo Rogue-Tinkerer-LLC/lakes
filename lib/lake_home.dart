@@ -147,7 +147,8 @@ class _LakeHomeState extends State<LakeHome> {
   /// The last level the server gave for a lake, once it has been asked if that
   /// is due.
   Future<SavedLevel?> _gaugeLevel(String id) async {
-    if (_gaugeIsDue(id, widget.now())) _asking ??= _askGauges();
+    final lake = widget.lakes.firstWhere((lake) => lake.id == id);
+    if (_gaugeIsDue(lake, widget.now())) _asking ??= _askGauges();
     await _asking;
     return _gaugeByPhone(id);
   }
@@ -155,11 +156,22 @@ class _LakeHomeState extends State<LakeHome> {
   SavedLevel? _gaugeByPhone(String id) =>
       _gaugeLevels[id]?.byClock(_clockBehind);
 
-  bool _gaugeIsDue(String id, DateTime now) => switch (_gaugeWaits[id]) {
-    null => true,
+  bool _gaugeIsDue(LakeInfo lake, DateTime now) {
+    final waiting = _gaugeWaits[lake.id];
+    if (waiting == null) return true;
+    final (:from, :wait) = waiting;
+    final waited = now.difference(from);
     // Either way, since the clock can be set back.
-    (:final from, :final wait) => now.difference(from).abs() >= wait,
-  };
+    if (waited.abs() >= wait) return true;
+    // A wait from a failure, or by a clock that is ahead, can outlast the
+    // level. Its end counts once, or a server that fails would be asked on and
+    // on.
+    final end = _gaugeByPhone(lake.id)?.endsAt(lake.maxLevelAge);
+    return end != null &&
+        !end.isBefore(from) &&
+        now.isAfter(end) &&
+        waited >= shortestWait;
+  }
 
   Future<void> _askGauges() async {
     // The state has no widget once the app has closed.
@@ -168,10 +180,11 @@ class _LakeHomeState extends State<LakeHome> {
       final answers = await home.fetchGaugeLevels(home.lakes);
       final now = home.now();
       if (answers != null) _clockBehind = answers.behind;
-      for (final LakeInfo(:id) in home.lakes) {
+      for (final lake in home.lakes) {
+        final id = lake.id;
         final wait = answers?.lakes[id]?.wait;
         // A failure takes back no wait that the server gave before.
-        if (wait != null || _gaugeIsDue(id, now)) {
+        if (wait != null || _gaugeIsDue(lake, now)) {
           _gaugeWaits[id] = (from: now, wait: wait ?? gaugeInterval);
         }
         // Every lake's, for when there is no signal at the next one. None is
