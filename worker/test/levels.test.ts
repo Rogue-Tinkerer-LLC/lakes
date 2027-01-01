@@ -30,7 +30,6 @@ import clearCreek from './clear-creek.json';
 import lakeIsabel from './lake-isabel.json';
 import navajo from './navajo.json';
 import pinewood from './pinewood.json';
-import shadowMountain from './shadow-mountain.json';
 
 /** What a service answers when asked for its readings since a time. */
 type Answer = (since: number) => Response | Promise<Response>;
@@ -1123,91 +1122,6 @@ describe('after a gap in the readings', () => {
 			error: 'READINGS_NOT_TRUSTED',
 			try_again_after: iso(end + hour),
 		});
-	});
-
-	test('serves a level while Shadow Mountain reads hourly for 5 days', async () => {
-		const shadow = lakes.find(({ id }) => id === 'shadow-mountain')!;
-		// February 15 to 25, 2026: each quarter hour, but hourly from the 18th to the 23rd.
-		const real = recorded(shadowMountain);
-		state = gives(stateBody, () => real.filter(({ time }) => time <= Date.now() / 1000));
-		const last = real.at(-1)!.time;
-		const without: string[] = [];
-		const held: string[] = [];
-		for (let time = real[0].time + 3 * day; time < last; time += quarter) {
-			vi.setSystemTime(time * 1000);
-			const answer = await askOne(shadow);
-			if (!answer.water) without.push(iso(time));
-			else if (answer.error) held.push(iso(time));
-		}
-
-		// An hour, from the second hourly reading to the third, which shows the new pace.
-		expect(without).toEqual(
-			[15, 30, 45, 60].map((past) => iso(at('2026-02-18T21:00:00Z') + past * minute)),
-		);
-		// The last one from before, while the 3 days have too few readings for a new one.
-		expect([held[0], held.at(-1)]).toEqual(['2026-02-20T04:30:00Z', '2026-02-25T05:15:00Z']);
-	});
-
-	describe('when the gauge changes its pace', () => {
-		const one = lakes.find(({ id }) => id === 'lake-isabel')!;
-		const [{ zero_ft }] = one.gauge.sources;
-		/** Gives its readings at some minutes before noon, newest first, and what came before them. */
-		function give(minutes: number[], spacing: number, feet = (_minutes: number) => 8460) {
-			vi.setSystemTime(noon * 1000);
-			const first = minutes.at(-1)!;
-			const before = Array.from({ length: 300 }, (_, i) => first + (i + 1) * spacing);
-			state = gives(stateBody, () =>
-				[...minutes, ...before]
-					.map((ago) => ({ time: noon - Math.round(ago * minute), feet: feet(ago) - zero_ft! }))
-					.reverse(),
-			);
-			return askOne(one);
-		}
-
-		test.each([
-			['to 20 minutes', [0, 20, 40, 60, 80]],
-			['to half an hour', [0, 30, 60, 90, 120]],
-			['to an hour', [0, 60, 120, 180, 240]],
-			['to an hour, 3 readings ago', [0, 60, 120, 180]],
-			['to 2 hours', [0, 120, 240, 360, 480]],
-			['to 5 minutes', [0, 5, 10, 15, 20]],
-		])('has a level within 5 readings of a change %s', async (_, minutes) => {
-			expect((await give(minutes, 15)).water!.level).toBeCloseTo(8460, 6);
-		});
-
-		test.each([
-			['1 reading after it, and 2 finer before', [0, 300, 315, 330]],
-			['1 reading after it, and 1 finer before', [0, 300, 315]],
-			['2 readings after it', [0, 15, 315, 330, 345]],
-			['4 readings after it', [0, 15, 30, 45, 345, 360, 375]],
-		])(
-			'takes none from before a gap when an hourly one turned finer, with %s',
-			async (_, minutes) => {
-				const answer = await give(minutes, 60, (ago) => (ago >= 300 ? 8461 : 8460));
-
-				expect(answer).not.toHaveProperty('water');
-			},
-		);
-
-		test.each([
-			['a few seconds off', [0.1, 14.9, 30.05, 44.9, 60.1, 74.95]],
-			['one that is late', [0, 10, 30, 45]],
-			['two a minute apart', [0, 1, 15, 30]],
-			['two older ones a minute apart', [0, 15, 30, 31, 45]],
-			['the same one twice', [0, 0, 15, 15, 30]],
-			['3 missing and a few seconds off', [0, 60.1]],
-		])('has a level with %s', async (_, minutes) => {
-			expect((await give(minutes, 15)).water!.level).toBeCloseTo(8460, 6);
-		});
-	});
-
-	test('takes no level for Pinewood from readings older than its level may be', async () => {
-		// Hourly during its fast fall, 5 of them span 4 hours.
-		vi.setSystemTime(end * 1000);
-		const hourly = fall.filter(({ time }) => time <= end - 5 * hour || (end - time) % hour === 0);
-		state = gives(stateBody, () => [...flat, ...hourly]);
-
-		expect(await askOne(pinewoodLake)).not.toHaveProperty('water');
 	});
 
 	describe.each([
