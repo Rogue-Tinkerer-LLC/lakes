@@ -1,12 +1,12 @@
-# Lake Pueblo Depth Map
+# Colorado Lake Depths
 
 [![License: MPL 2.0](https://img.shields.io/badge/license-MPL--2.0-blue)](LICENSE)
 [![Dart ^3.14.4](https://img.shields.io/badge/Dart-%5E3.14.4-blue?logo=dart)](https://dart.dev)
 
-Lake Pueblo is a depth map of four lakes for Android and iPhone. Pueblo Reservoir, Shadow Mountain
-Lake, and Blue Mesa Reservoir are in Colorado. Navajo Reservoir is in New Mexico and Colorado. The app
-is for reference only. It shows estimated depths, worked out from a survey of each lake floor and the
-lake's water level.
+Colorado Lake Depths is a depth map of four lakes for Android and iPhone. Pueblo Reservoir, Shadow
+Mountain Lake, and Blue Mesa Reservoir are in Colorado. Navajo Reservoir is in New Mexico and Colorado.
+The app is for reference only. It shows estimated depths, worked out from a survey of each lake floor
+and the lake's water level.
 
 **Estimate only. Not for navigation.** Nothing in the app measures the water. We make no claim about
 how accurate any depth is, or that any water is safe.
