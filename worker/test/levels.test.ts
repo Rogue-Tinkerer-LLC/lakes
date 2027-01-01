@@ -1253,12 +1253,43 @@ describe('notices', () => {
 		});
 	});
 
-	test('drops the level of one source when the other reads under the range', async () => {
+	test.each([1, 3, 7])('keeps the level of one source when the other gives %i zeros', async (n) => {
 		await finish([lake]);
-		clock(noon + 2 * hour, filled(8, 4751));
+		clock(noon + 2 * hour);
 		usgs = down;
+		state = gives(stateBody, () => feed(filled(n, 0)).slice(-n));
 
-		expect(await finish([lake])).not.toHaveProperty('water');
+		expect(await finish([lake])).toEqual({
+			...trusted,
+			error: 'READINGS_NOT_TRUSTED',
+			try_again_after: iso(noon + 3 * hour),
+		});
+	});
+
+	// Both measure the same water, so 8 are as good as the first one's own.
+	test.each([8, 288])(
+		'drops the level of one source when the other gives %i readings under the range',
+		async (n) => {
+			await finish([lake]);
+			clock(noon + 2 * hour);
+			usgs = down;
+			state = gives(stateBody, () => feed(filled(n, 4751)).slice(-n));
+
+			expect(await finish([lake])).not.toHaveProperty('water');
+		},
+	);
+
+	test.each([1, 7])('drops the level of a source that now gives only %i zeros', async (n) => {
+		await finish();
+		clock(noon + 2 * hour);
+		usgs = gives(usgsBody, () => feed(filled(n, 0)).slice(-n));
+
+		// It no longer has the readings of the level.
+		expect(await finish()).toEqual({
+			error: 'READINGS_NOT_TRUSTED',
+			try_again_after: iso(noon + 3 * hour),
+		});
+		expect(sent).toEqual([]);
 	});
 
 	test('keeps the level of one source when the other read under the range before it', async () => {

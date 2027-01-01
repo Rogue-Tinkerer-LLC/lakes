@@ -38,10 +38,13 @@ export function chooseLevel(readings: Reading[], lake: Lake, now: number): Level
 	return { time: recent[recentCount - 1].time, feet, from: recent };
 }
 
-/** Whether the newest readings of one source, taken together, are outside the lake's range. */
+/**
+ * Whether the newest readings of one source, taken together, are outside the lake's range. Fewer
+ * than a level is taken from do not tell.
+ */
 export function isOutside(readings: Reading[], lake: Lake, now: number) {
 	const newest = current(readings, now).slice(-recentCount);
-	if (newest.length === 0) return false;
+	if (newest.length < recentCount) return false;
 	const feet = median(newest);
 	return feet < lake.level_ft.min || feet > lake.level_ft.max;
 }
