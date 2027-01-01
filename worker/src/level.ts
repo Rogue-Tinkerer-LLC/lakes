@@ -7,9 +7,13 @@ import type { Reading } from './reading';
  */
 export const history = 3 * 24 * 3600;
 
-/** How many of the newest readings a level is taken from. */
-export const recentCount = 8;
+const recentCount = 8;
 const maxRecentAge = 24 * 3600;
+
+/** A water level, and the readings it is the median of. */
+export interface Level extends Reading {
+	from: Reading[];
+}
 
 /**
  * The water level from the newest readings of one source, dated by the newest usable one, or null
@@ -19,7 +23,7 @@ const maxRecentAge = 24 * 3600;
  * the newest readings settles the first. Comparing it with the median of the whole history catches
  * the second.
  */
-export function chooseLevel(readings: Reading[], lake: Lake, now: number): Reading | null {
+export function chooseLevel(readings: Reading[], lake: Lake, now: number): Level | null {
 	const { min, max } = lake.level_ft;
 	const { min_readings, max_jump_ft } = lake.gauge;
 	// The last one for a time replaces the others before the range is checked, as it may be their
@@ -34,7 +38,18 @@ export function chooseLevel(readings: Reading[], lake: Lake, now: number): Readi
 	if (now - recent[0].time >= maxRecentAge) return null;
 	const feet = median(recent);
 	if (Math.abs(feet - median(usable)) > max_jump_ft) return null;
-	return { time: recent[recentCount - 1].time, feet };
+	return { time: recent[recentCount - 1].time, feet, from: recent };
+}
+
+/**
+ * Whether a level taken from some readings still stands by its gauge's answer since a time: all of
+ * them are in it, and no correction has made them lower. Those from before that time cannot be.
+ */
+export function stands(from: Reading[], answer: Reading[], since: number) {
+	const byTime = new Map(answer.map((reading) => [reading.time, reading]));
+	const due = from.filter(({ time }) => time >= since);
+	const given = due.flatMap(({ time }) => byTime.get(time) ?? []);
+	return given.length === due.length && (due.length === 0 || median(given) >= median(due));
 }
 
 /** To 0.001 ft. */

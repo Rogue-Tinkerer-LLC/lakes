@@ -1,8 +1,7 @@
 import { gaugeId, type Lake, type Source } from './lake';
-import { chooseLevel, history, recentCount } from './level';
+import { chooseLevel, history, type Level, stands } from './level';
 import { append, logged, newest } from './log';
 import { type Notice, notify, type NotifySettings } from './notify';
-import type { Reading } from './reading';
 import { defaultInterval, minInterval, nextAttempt } from './schedule';
 import { ask, type Keys } from './upstream';
 
@@ -57,6 +56,8 @@ interface Row extends Origin {
 	error: string | null;
 	level_ft: number | null;
 	read_at: number;
+	/** The readings of the level, as JSON. */
+	taken_from: string | null;
 	alerted_at: number | null;
 }
 
@@ -189,7 +190,8 @@ async function refresh(env: Env, lake: Lake, held: Row, warnings: Notice[]) {
 	);
 	let error: Trouble = 'UPSTREAM_UNAVAILABLE';
 	for (const source of sources) {
-		const readings = await ask(source, now - history, env, upstreamBudgetMs / sources.length);
+		const since = now - history;
+		const readings = await ask(source, since, env, upstreamBudgetMs / sources.length);
 		// A reading can come while we wait for it.
 		now = unixNow();
 		if (typeof readings === 'string') {
@@ -213,11 +215,10 @@ async function refresh(env: Env, lake: Lake, held: Row, warnings: Notice[]) {
 			return true;
 		}
 		error = 'READINGS_NOT_TRUSTED';
-		// The gauge has withdrawn some of what our level was taken from, or cut its answer short. We
-		// cannot tell which. Readings too old to be in any answer are not in this log either.
-		const given = new Set(readings.map(({ time }) => time));
-		const taken = log.filter(({ time }) => time <= held.read_at).slice(-recentCount);
-		if (isFrom(source, held) && taken.some(({ time }) => !given.has(time))) {
+		// The gauge has withdrawn readings of our level, or cut its answer short, and we cannot tell
+		// which. Or it has corrected them, and our level is too high.
+		const from = JSON.parse(held.taken_from ?? 'null');
+		if (isFrom(source, held) && !(from && stands(from, readings, since))) {
 			held = { ...held, level_ft: null };
 			await env.DB.prepare('UPDATE lakes SET level_ft = NULL WHERE lake = ?').bind(lake.id).run();
 		}
@@ -281,17 +282,26 @@ async function accept(
 	db: D1Database,
 	lake: Lake,
 	source: Source,
-	level: Reading,
+	level: Level,
 	now: number,
 	next: number,
 ) {
 	await db
 		.prepare(
 			`UPDATE lakes SET settled_at = ?, next_at = ?, error = NULL,
-				level_ft = ?, read_at = ?, source = ?, station = ?
+				level_ft = ?, read_at = ?, source = ?, station = ?, taken_from = ?
 			WHERE lake = ?`,
 		)
-		.bind(now, next, level.feet, level.time, source.kind, gaugeId(source), lake.id)
+		.bind(
+			now,
+			next,
+			level.feet,
+			level.time,
+			source.kind,
+			gaugeId(source),
+			JSON.stringify(level.from),
+			lake.id,
+		)
 		.run();
 }
 

@@ -388,8 +388,13 @@ describe('when an answer has only the last hours', () => {
 		expect(await askOne(usgsLake)).toMatchObject({ water: { level: 4861.7, unit: 'ft' } });
 	});
 
-	test.each<[string, number[]?]>([['as before'], ['50 ft low', filled(12, 4811.7)]])(
-		'keeps the last level while it still has that reading, with values %s',
+	test.each<[string, number[]?]>([
+		['as before'],
+		['50 ft low since then', filled(4, 4811.7)],
+		// The level served is then too low, if anything.
+		['corrected upward', filled(12, 4863.7)],
+	])(
+		'keeps the last level while it still has the readings of it, with values %s',
 		async (_, newest) => {
 			expect(await cutOff(3, newest)).toMatchObject({
 				water: { level: 4861.7, unit: 'ft' },
@@ -398,6 +403,25 @@ describe('when an answer has only the last hours', () => {
 			});
 		},
 	);
+
+	test('serves no level once the readings of the last one are corrected downward', async () => {
+		expect(await cutOff(3, filled(12, 4859.7))).toEqual({
+			error: 'READINGS_NOT_TRUSTED',
+			try_again_after: iso(noon + 2 * day + hour),
+		});
+	});
+
+	test('keeps the last level through a fault, if what was withdrawn came before it', async () => {
+		const spike = { time: noon - 5 * minute, feet: 4870 };
+		usgs = gives(usgsBody, () => [...feed(), spike]);
+		await askOne(usgsLake);
+		clock(attempt(1));
+		await askOne(usgsLake);
+		const held = { water: { level: 4861.7, unit: 'ft' }, read_at: iso(noon + quarter) };
+		clock(noon + 5 * hour + quarter, filled(20, 4811.7));
+
+		expect(await askOne(usgsLake)).toMatchObject({ ...held, error: 'READINGS_NOT_TRUSTED' });
+	});
 
 	test('serves no level when only the newest it was taken from is left', async () => {
 		await askOne(usgsLake);
@@ -1019,6 +1043,18 @@ describe('notices', () => {
 				try_again_after: iso(noon + 2 * hour + minute),
 			});
 			expect(sent).toEqual([]);
+		});
+
+		test('serves no level of readings withdrawn, when the rest are corrected', async () => {
+			usace = gives(usaceBody, () => hourly(filled(72, 6080)));
+			await finish([navajoLake]);
+			vi.setSystemTime((noon + hour + minute) * 1000);
+			usace = gives(usaceBody, () => hourly().slice(-4));
+
+			expect(await finish([navajoLake])).toEqual({
+				error: 'READINGS_NOT_TRUSTED',
+				try_again_after: iso(noon + 2 * hour + minute),
+			});
 		});
 
 		test('asks again within an hour once a gauge 15 hours behind has caught up', async () => {

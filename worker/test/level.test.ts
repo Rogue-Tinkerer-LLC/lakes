@@ -10,7 +10,11 @@ const choose = (readings: Reading[], gauge: Partial<Lake['gauge']> = {}) =>
 test('takes the middle of the last 8 readings, dated by the newest', () => {
 	const newest = [4862.8, 4862.7, 4862.6, 4862.5, 4862.3, 4862.2];
 
-	expect(choose(readings({ newest }))).toEqual({ time: noon - 20 * minute, feet: 4862.4 });
+	expect(choose(readings({ newest }))).toEqual({
+		time: noon - 20 * minute,
+		feet: 4862.4,
+		from: readings({ newest }).slice(-8),
+	});
 });
 
 test.each([
@@ -101,7 +105,10 @@ test('needs the last 8 to be under 24 hours old', () => {
 test('ignores readings from the future, however many', () => {
 	const ahead = Array.from({ length: 20 }, (_, i) => ({ time: noon + 1 + i * hour, feet: 4862 }));
 
-	expect(choose([...readings(), ...ahead])).toEqual({ time: noon - 20 * minute, feet: 4861.7 });
+	expect(choose([...readings(), ...ahead])).toMatchObject({
+		time: noon - 20 * minute,
+		feet: 4861.7,
+	});
 });
 
 describe('with older readings', () => {
@@ -155,5 +162,5 @@ describe('with two readings for one time', () => {
 test('takes readings in any order', () => {
 	const newestFirst = readings({ newest: filled(8, 4862.5) }).reverse();
 
-	expect(choose(newestFirst)).toEqual({ time: noon - 20 * minute, feet: 4862.5 });
+	expect(choose(newestFirst)).toMatchObject({ time: noon - 20 * minute, feet: 4862.5 });
 });
