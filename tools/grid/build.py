@@ -252,6 +252,7 @@ def make_asset(lake, floor_ft, west_ft, north_ft):
             "max": lake["max_level_ft"],
         },
         "level_max_age_hours": lake["level_max_age_hours"],
+        **({"fast_fall_ft": lake["fast_fall_ft"]} if "fast_fall_ft" in lake else {}),
         "gauge": lake["gauge"],
     }
     for key in (

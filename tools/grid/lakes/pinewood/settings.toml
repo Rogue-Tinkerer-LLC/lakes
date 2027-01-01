@@ -17,9 +17,11 @@ deep_ft = 6530.0
 min_level_ft = 6556.0
 # A foot over the spillway. The gauge has read 6579.00 at most since 2012.
 max_level_ft = 6581.0
-# A pumped forebay, so the water can fall fast: over 1.6 ft in 3 hours one time in a
-# hundred.
+# A pumped forebay, so the water can fall fast.
 level_max_age_hours = 3
+# In the 3 hours after a reading, it fell by less than this 99 times in 100, and by over
+# 1 ft 5 times in 100. Counted in the gauge's record of 2012 to 2026.
+fast_fall_ft = 1.63
 
 # How far magnetic north is east of true north at 40.36 N, 105.29 W on this date. See
 # Pueblo's settings for the model and how to update it.

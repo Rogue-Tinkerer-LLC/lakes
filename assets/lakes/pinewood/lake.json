@@ -48,6 +48,7 @@
     "max": 6581.0
   },
   "level_max_age_hours": 3,
+  "fast_fall_ft": 1.63,
   "gauge": {
     "min_readings": 576,
     "max_jump_ft": 18.0,

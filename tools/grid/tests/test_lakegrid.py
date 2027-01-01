@@ -325,6 +325,16 @@ def test_asset_tells_of_soundings_only():
     assert "longest_edge_ft" not in header["grid"]
 
 
+def test_asset_tells_of_a_fast_lake_only():
+    floor_ft = np.array([[4800.0]])
+
+    header, _ = build.make_asset(PUEBLO | {"fast_fall_ft": 1.5}, floor_ft, 0.0, 0.0)
+    assert header["fast_fall_ft"] == 1.5
+
+    header, _ = build.make_asset(PUEBLO, floor_ft, 0.0, 0.0)
+    assert "fast_fall_ft" not in header
+
+
 def test_one_cell_to_a_cell_changes_nothing():
     floor_ft = np.array([[5731.51]])
 

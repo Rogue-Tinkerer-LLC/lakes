@@ -162,6 +162,7 @@ Its tables are `row_runs` = 0, 2, 3, `run_col` = 1, 4, 0, `run_values` = 0, 2, 3
 | `level_ft.min` | Lowest water level to accept: the lowest floor elevation, rounded down to 0.1 ft, unless the lake's `settings.toml` sets a higher one and says why |
 | `level_ft.max` | Highest water level to accept. The lake's `settings.toml` says why |
 | `level_max_age_hours` | How long a water level stays usable |
+| `fast_fall_ft` | Only where the water falls so fast that a usable level can make depths read too deep. In `level_max_age_hours` after a reading, it falls by less than this 99 times in 100 |
 | `gauge.sources` | Where to look the water level up, tried first to last |
 | `gauge.sources[].kind` | `usgs` for the U.S. Geological Survey, `state` for Colorado's Division of Water Resources, or `usace` for the U.S. Army Corps of Engineers |
 | `gauge.sources[].station` | The service's own ID for the gauge |
