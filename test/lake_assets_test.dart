@@ -68,6 +68,7 @@ void main() {
         ('clear-creek', 'Clear Creek Reservoir'),
         ('lake-isabel', 'Lake Isabel'),
         ('navajo', 'Navajo Reservoir'),
+        ('pinewood', 'Pinewood Reservoir'),
         ('pueblo', 'Pueblo Reservoir'),
         ('shadow-mountain', 'Shadow Mountain Lake'),
       ],

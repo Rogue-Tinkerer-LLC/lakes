@@ -1,0 +1,62 @@
+{
+  "format": 3,
+  "id": "pinewood",
+  "name": "Pinewood Reservoir",
+  "source": {
+    "publisher": "Bureau of Reclamation",
+    "title": "Pinewood Reservoir - Rattlesnake Dam 2012 Bathymetric Survey",
+    "url": "https://www.usbr.gov/tsc/techreferences/reservoir.html",
+    "survey_year": 2012,
+    "license": "Public Domain"
+  },
+  "horizontal_datum": "WGS84",
+  "vertical_datum": "RPVD",
+  "grid": {
+    "file": "floor.gz",
+    "rows": 798,
+    "cols": 743,
+    "west_ft": 3058000.0,
+    "north_ft": 1377025.0,
+    "cell_ft": 5.0,
+    "base_ft": 6500.0,
+    "step_ft": 0.1,
+    "highest_floor_ft": 6581.0,
+    "from_wgs84": {
+      "lon0": -105.285,
+      "lat0": 40.363,
+      "easting_ft": [
+        3059916.815358,
+        278661.503738,
+        -883.243108,
+        -3.806227,
+        -4108.186898,
+        -0.090775
+      ],
+      "northing_ft": [
+        1375152.406077,
+        675.626281,
+        364292.893334,
+        1571.262145,
+        -9.951696,
+        37.787176
+      ]
+    }
+  },
+  "level_ft": {
+    "min": 6556.0,
+    "max": 6581.0
+  },
+  "level_max_age_hours": 3,
+  "gauge": {
+    "min_readings": 576,
+    "max_jump_ft": 18.0,
+    "sources": [
+      {
+        "kind": "state",
+        "station": "PINRESCO"
+      }
+    ]
+  },
+  "magnetic_declination_deg": 7.69,
+  "magnetic_declination_date": "2026-12-31"
+}

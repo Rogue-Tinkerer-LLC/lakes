@@ -130,10 +130,12 @@ void main() {
   });
 
   for (final (id, level, refused) in [
-    // The first refused is what the gauge itself says of that level. The server
-    // adds the zero to it.
+    // The first refused is what the gauge itself says of that level, where the
+    // server adds the zero to it.
     ('clear-creek', 8861.44, [30.24, 8839.1, 8883.1]),
     ('lake-isabel', 8477.89, [72.89, 8454.9, 8479.1]),
+    // Where the gauge sits flat.
+    ('pinewood', 6571.73, [6555.6, 6555.9, 6581.1]),
   ]) {
     test('takes an elevation in the range of $id, and no other', () async {
       final lake = bundledInfo(id);

@@ -119,6 +119,7 @@ void main() {
             'Clear Creek Reservoir',
             'Lake Isabel',
             'Navajo Reservoir',
+            'Pinewood Reservoir',
             'Pueblo Reservoir',
             'Shadow Mountain Lake',
           ],

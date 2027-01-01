@@ -1,7 +1,4 @@
 name = "Pinewood Reservoir"
-# Settings for the grid only, so build.py does not write this lake's files yet. Nothing
-# about its gauge is set.
-#
 # Reclamation Project Vertical Datum, 5.54 ft lower than NAVD88 at this lake. The gauge
 # at the dam reads in it.
 vertical_datum = "RPVD"
@@ -11,11 +8,23 @@ surface = "pinewood/unpacked/Pinewood Reservoir - Rattlesnake Dam 2012 Bathymetr
 # at three in four of them.
 cell_ft = 5.0
 base_ft = 6500.0
-# A foot above the spillway, 6580.0 ft. Look at it again once there is a level limit: the
-# limit must not be above this.
+# A foot above the spillway, 6580.0 ft.
 highest_floor_ft = 6581.0
 # Sample points called deep are below this.
 deep_ft = 6530.0
+# Below this the gauge has sat flat for weeks, at 6555.6 to 6555.7 ft, while the water may
+# be lower. The floor goes down to 6516.2 ft.
+min_level_ft = 6556.0
+# A foot over the spillway. The gauge has read 6579.00 at most since 2012.
+max_level_ft = 6581.0
+# A pumped forebay, so the water can fall fast: over 1.6 ft in 3 hours one time in a
+# hundred.
+level_max_age_hours = 3
+
+# How far magnetic north is east of true north at 40.36 N, 105.29 W on this date. See
+# Pueblo's settings for the model and how to update it.
+magnetic_declination_deg = 7.69
+magnetic_declination_date = "2026-12-31"
 
 # The survey is soundings, not a surface, and they are in NAVD88.
 [points]
@@ -32,11 +41,26 @@ longest_edge_ft = 150.0
 # 0.04 ft high.
 to_datum_ft = -5.5
 
+[gauge]
+# Two days of the readings it takes every 5 minutes.
+min_readings = 576
+# The water moves by up to 16.24 ft by this measure, in March 2026, so a lower limit would
+# refuse real levels. That leaves the range as the only guard.
+max_jump_ft = 18.0
+
+# It reads in the grid's datum, so it has no zero. The shift is in the floor already.
+[[gauge.sources]]
+kind = "state"
+station = "PINRESCO"
+
 [source]
 publisher = "Bureau of Reclamation"
 title = "Pinewood Reservoir - Rattlesnake Dam 2012 Bathymetric Survey"
 url = "https://www.usbr.gov/tsc/techreferences/reservoir.html"
 survey_year = 2012
+# The publisher gives no terms with this survey. It is a work of the U.S. Government, so
+# it has no copyright: 17 U.S.C. 105.
+license = "Public Domain"
 
 [download]
 url = "https://www.usbr.gov/tsc/techreferences/reservoir/Pinewood%20Reservoir%20-%20Rattlesnake%20Dam%202012%20Bathymetric%20Survey.gdb.zip"

@@ -307,6 +307,7 @@ void main() {
       ),
       ('clear-creek', 'Clear Creek Reservoir', ['state CLRRESCO'], 24),
       ('lake-isabel', 'Lake Isabel', ['state LKISBLCO'], 24),
+      ('pinewood', 'Pinewood Reservoir', ['state PINRESCO'], 3),
     ]) {
       test('$credited for $id', () {
         final lake = bundledLake(id);
@@ -324,6 +325,7 @@ void main() {
     'clear-creek',
     'lake-isabel',
     'navajo',
+    'pinewood',
     'pueblo',
     'shadow-mountain',
   ]) {

@@ -335,12 +335,14 @@ def test_bundled_header_matches_the_settings(lake, bundled):
         assert header["grid"][key] == written["grid"][key], key
 
 
-def test_bundled_gauge_can_be_looked_up(bundled):
+def test_bundled_gauge_can_be_looked_up(lake, bundled):
     header, _ = bundled
     gauge = header["gauge"]
 
     assert header["level_max_age_hours"] > 0
-    assert 0 < gauge["min_readings"] < 288  # the most that 3 days have held
+    # The most that 3 days have held. Only Pinewood is read every 5 minutes.
+    most = 864 if lake["id"] == "pinewood" else 288
+    assert 0 < gauge["min_readings"] < most
     assert gauge["max_jump_ft"] > 0
     assert gauge["sources"]
     for source in gauge["sources"]:

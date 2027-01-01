@@ -109,6 +109,7 @@ void main() {
       'clear-creek',
       'lake-isabel',
       'navajo',
+      'pinewood',
       'pueblo',
       'shadow-mountain',
     ]) {

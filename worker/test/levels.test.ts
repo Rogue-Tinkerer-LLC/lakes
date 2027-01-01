@@ -29,6 +29,7 @@ import {
 import clearCreek from './clear-creek.json';
 import lakeIsabel from './lake-isabel.json';
 import navajo from './navajo.json';
+import pinewood from './pinewood.json';
 
 /** What a service answers when asked for its readings since a time. */
 type Answer = (since: number) => Response | Promise<Response>;
@@ -941,6 +942,17 @@ describe.each([
 		jump: 2,
 		hours: 24,
 	},
+	{
+		id: 'pinewood',
+		gauge: pinewood,
+		// It reads elevations. The water had risen 9.69 ft by the jump measure.
+		zero: 0,
+		level: [6572.625, 6572.625],
+		lowest: [6556, 6556],
+		highest: [6581, 6581],
+		jump: 18,
+		hours: 3,
+	},
 ])('for $id', ({ id, gauge, zero, level, lowest, highest, jump, hours }) => {
 	const one = lakes.find((lake) => lake.id === id)!;
 	const real = recorded(gauge);
@@ -1006,6 +1018,43 @@ describe.each([
 		state = steady(rest - jump + 0.1);
 		const { water } = await askOne(one);
 		expect(water!.level).toBeCloseTo(rest - jump + 0.1 + zero, 6);
+	});
+});
+
+describe('for Pinewood, read every 5 minutes', () => {
+	const lake = lakes.find(({ id }) => id === 'pinewood')!;
+	const real = recorded(pinewood);
+	const last = real.at(-1)!.time;
+	/** As the state's service pages: 50,000 rows unless it is asked for another number. */
+	const paged = (readings: Reading[]): Answer =>
+		gives(stateBody, () =>
+			readings.slice(0, Number(asked.at(-1)!.searchParams.get('pageSize') ?? 50_000)),
+		);
+
+	beforeEach(() => vi.setSystemTime(last * 1000));
+
+	test('gets all 3 days in one answer', async () => {
+		state = paged(real);
+		expect(await askOne(lake)).toMatchObject({ water: { level: 6572.625, unit: 'ft' } });
+
+		expect(asked).toHaveLength(1);
+		const { results } = await env.DB.prepare('SELECT read_at FROM readings').all();
+		expect(results).toHaveLength(real.length);
+		expect(real.filter(({ time }) => time > last - 3 * day)).toHaveLength(864);
+	});
+
+	test('needs 2 days of them', async () => {
+		state = paged(real.slice(-575));
+		expect(await askOne(lake)).toMatchObject({ error: 'READINGS_NOT_TRUSTED' });
+
+		vi.setSystemTime((last + hour) * 1000);
+		state = paged(real.slice(-576));
+		expect(await askOne(lake)).toMatchObject({ water: { level: 6572.625, unit: 'ft' } });
+	});
+
+	test('has no level while the gauge sits flat under its range', async () => {
+		state = paged(real.map(({ time }) => ({ time, feet: 6555.65 })));
+		expect(await askOne(lake)).toMatchObject({ error: 'READINGS_NOT_TRUSTED' });
 	});
 });
 

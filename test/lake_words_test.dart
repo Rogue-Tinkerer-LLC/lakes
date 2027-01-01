@@ -20,6 +20,7 @@ void main() {
     expect(formatLimit(const Duration(hours: 48)), '2 days');
     expect(formatLimit(const Duration(hours: 24)), '24 hours');
     expect(formatLimit(const Duration(hours: 36)), '36 hours');
+    expect(formatLimit(const Duration(hours: 3)), '3 hours');
   });
 
   for (final (name, lake, limit, year, agencies) in [
@@ -152,7 +153,7 @@ void main() {
     addTearDown(LicenseRegistry.reset);
     addTearDown(rootBundle.clear);
     registerLicenses();
-    final entries = await LicenseRegistry.licenses.take(9).toList();
+    final entries = await LicenseRegistry.licenses.take(10).toList();
     String survey(String title, int feet) =>
         'Lake floor data: Bureau of Reclamation, "$title". CC0 1.0, a public '
         'domain dedication.\n\n'
@@ -184,7 +185,7 @@ void main() {
           'ground above 8883 ft is left out. ',
         ),
         // Its second paragraph is for a survey that has cells. This one is of
-        // soundings.
+        // soundings, as is Pinewood's.
         startsWith(
           'Lake floor data: Bureau of Reclamation, "Lake Isabel 2012 Reservoir '
           'Survey". Public domain, a work of the U.S. Government.\n\n',
@@ -197,6 +198,11 @@ void main() {
             'ft, and ground above 6087 ft is left out. Reclamation gives no '
             'warranty with its report on the survey, and is not responsible '
             'for any mistake made in preparing the data.',
+        startsWith(
+          'Lake floor data: Bureau of Reclamation, "Pinewood Reservoir - '
+          'Rattlesnake Dam 2012 Bathymetric Survey". Public domain, a work of '
+          'the U.S. Government.\n\n',
+        ),
         survey(
           'Pueblo Reservoir (Colorado) Sedimentation Survey Geospatial Data '
           '2023',
@@ -216,6 +222,8 @@ void main() {
             'CLRRESCO.\n\n'
             'Water level data: Colorado Division of Water Resources, station '
             'LKISBLCO.\n\n'
+            'Water level data: Colorado Division of Water Resources, station '
+            'PINRESCO.\n\n'
             'Water level data: Colorado Division of Water Resources, station '
             'PUERESCO, from U.S. Geological Survey gauge 07099350.\n\n'
             'Water level data: Colorado Division of Water Resources, station '
