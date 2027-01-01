@@ -66,6 +66,7 @@ String lakeJson({
   int maxLevelAgeHours = 168,
   Map<String, Object?> gauge = puebloGauge,
   double? longestEdgeFt,
+  double? fastFallFt,
 }) => jsonEncode({
   'format': format,
   'id': id,
@@ -98,6 +99,7 @@ String lakeJson({
   },
   'level_ft': {'min': 4751.7, 'max': 4898.7},
   'level_max_age_hours': maxLevelAgeHours,
+  'fast_fall_ft': ?fastFallFt,
   'gauge': gauge,
   'magnetic_declination_deg': 7.24,
 });
@@ -134,12 +136,14 @@ Lake lakeOf(
   int? cols,
   int maxLevelAgeHours = 168,
   double? longestEdgeFt,
+  double? fastFallFt,
 }) => Lake.decode(
   lakeJson(
     rows: rows.length,
     cols: cols ?? rows.first.length,
     maxLevelAgeHours: maxLevelAgeHours,
     longestEdgeFt: longestEdgeFt,
+    fastFallFt: fastFallFt,
   ),
   gzipGrid(rows),
 );

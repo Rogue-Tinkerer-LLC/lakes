@@ -35,6 +35,7 @@ class LakeInfo {
        minLevelFt = (level['min'] as num).toDouble(),
        maxLevelFt = (level['max'] as num).toDouble(),
        maxLevelAge = Duration(hours: lake['level_max_age_hours'] as int),
+       fastFallFt = (lake['fast_fall_ft'] as num?)?.toDouble(),
        gaugeSources = [
          for (final source in gauge['sources'] as List<Object?>)
            GaugeSource.decode(source as Map<String, Object?>),
@@ -74,6 +75,10 @@ class LakeInfo {
 
   /// How long a level is good for, however it was set.
   final Duration maxLevelAge;
+
+  /// How far the water can fall in [maxLevelAge], where that is fast enough to
+  /// make depths read too deep. Null where it is not.
+  final double? fastFallFt;
 
   /// Where our server looks up the level, first choice first. For the credits.
   final List<GaugeSource> gaugeSources;

@@ -465,7 +465,10 @@ class _DepthScreenState extends State<DepthScreen> {
     final inset = MediaQuery.viewPaddingOf(context).bottom;
     // Not inside the Scaffold, which hides these.
     final keyboard = max(0.0, MediaQuery.viewInsetsOf(context).bottom - inset);
-    final notes = [if (widget.lake.longestEdgeFt != null) strings.betweenLines];
+    final notes = [
+      if (widget.lake.fastFallFt != null) strings.fastLevel,
+      if (widget.lake.longestEdgeFt != null) strings.betweenLines,
+    ];
     return PopScope(
       // Back closes an open menu first.
       canPop: !_panelOpen || _menuOpen,

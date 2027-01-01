@@ -540,16 +540,24 @@ void main() {
 
     /// What its file says of the lake, and the notes that come of it.
     final cases = [
-      ((longestEdgeFt: 125.0), [strings.betweenLines]),
+      ((fastFallFt: null, longestEdgeFt: 125.0), [strings.betweenLines]),
+      ((fastFallFt: 1.5, longestEdgeFt: null), [strings.fastLevel]),
+      (
+        (fastFallFt: 1.5, longestEdgeFt: 125.0),
+        [strings.fastLevel, strings.betweenLines],
+      ),
     ];
 
     for (final (facts, notes) in cases) {
-      void noteThem() =>
-          lake = lakeOf(floors, longestEdgeFt: facts.longestEdgeFt);
+      void noteThem() => lake = lakeOf(
+        floors,
+        longestEdgeFt: facts.longestEdgeFt,
+        fastFallFt: facts.fastFallFt,
+      );
 
       for (final size in const [Size(320, 640), Size(360, 800)]) {
         for (final scale in [1.0, 1.5, 2.0, 3.0]) {
-          testWidgets('${notes.length} under the caution, below the key, at '
+          testWidgets('$notes under the caution, below the key, at '
               '$size and scale $scale', (tester) async {
             noteThem();
             await show(tester, size: size, scale: scale);
@@ -568,7 +576,7 @@ void main() {
       }
 
       for (final scale in [1.0, 1.5, 2.0]) {
-        testWidgets('${notes.length} make way for the keyboard at scale '
+        testWidgets('$notes make way for the keyboard at scale '
             '$scale', (tester) async {
           const size = Size(320, 640);
           noteThem();
@@ -612,7 +620,11 @@ void main() {
         tester,
       ) async {
         final (facts, notes) = cases.last;
-        lake = lakeOf(floors, longestEdgeFt: facts.longestEdgeFt);
+        lake = lakeOf(
+          floors,
+          longestEdgeFt: facts.longestEdgeFt,
+          fastFallFt: facts.fastFallFt,
+        );
         await show(tester, theme: theme);
 
         for (final text in [strings.caution, ...notes]) {
@@ -639,7 +651,7 @@ void main() {
     for (final (id, notes) in [
       ('pueblo', <String>[]),
       ('lake-isabel', [strings.betweenLines]),
-      ('pinewood', [strings.betweenLines]),
+      ('pinewood', [strings.fastLevel, strings.betweenLines]),
     ]) {
       testWidgets('are ${notes.length} at $id', (tester) async {
         lake = bundledLake(id);
