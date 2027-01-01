@@ -15,8 +15,6 @@ export const lake: Lake = {
 	level_ft: { min: 4751.4, max: 4898.7 },
 	level_max_age_hours: 168,
 	gauge: {
-		min_readings: 192,
-		max_jump_ft: 3,
 		sources: [
 			{ kind: 'usgs', station: 'USGS-07099350', parameter: '62614' },
 			{ kind: 'state', station: 'PUERESCO' },
@@ -58,8 +56,6 @@ export const recorded = (gauge: { from: string; step_minutes: number; feet: (num
 	gauge.feet.flatMap((feet, i): Reading[] =>
 		feet === null ? [] : [{ time: at(gauge.from) + i * gauge.step_minutes * minute, feet }],
 	);
-
-export const filled = (count: number, feet: number) => Array<number>(count).fill(feet);
 
 export const usgsBody = (readings: Reading[]) =>
 	JSON.stringify({

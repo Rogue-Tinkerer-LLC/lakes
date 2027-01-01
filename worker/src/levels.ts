@@ -1,7 +1,8 @@
 import { gaugeId, type Lake, type Source } from './lake';
-import { chooseLevel, history, isOutside, type Level, stands } from './level';
+import { isInRange, newestReading } from './level';
 import { append, logged, newest } from './log';
 import { type Notice, notify, type NotifySettings } from './notify';
+import type { Reading } from './reading';
 import { defaultInterval, minInterval, nextAttempt } from './schedule';
 import { ask, type Keys } from './upstream';
 
@@ -11,6 +12,9 @@ export interface Env extends Keys, NotifySettings {
 
 const hour = 3600;
 const day = 24 * hour;
+
+/** How far back to ask, to fill the log and to see what a gauge has withdrawn or corrected. */
+const history = 3 * day;
 
 /** How long to wait before asking again about an attempt that is still under way. */
 const minute = 60;
@@ -24,7 +28,7 @@ const answerBudgetMs = 8000;
 type Trouble =
 	/** No source gave any reading. */
 	| 'UPSTREAM_UNAVAILABLE'
-	/** A source answered, and its readings failed the checks. */
+	/** A source answered, and its newest reading is too old or outside the lake's range. */
 	| 'READINGS_NOT_TRUSTED'
 	/** The trouble is ours. */
 	| 'INTERNAL_ERROR';
@@ -56,8 +60,6 @@ interface Row extends Origin {
 	error: string | null;
 	level_ft: number | null;
 	read_at: number;
-	/** The readings of the level, as JSON. */
-	taken_from: string | null;
 	alerted_at: number | null;
 }
 
@@ -187,8 +189,8 @@ async function noteAnswer(db: D1Database, lake: Lake, source: Source, now: numbe
 
 /**
  * Asks the lake's sources in turn, until one gives a level. One that failed in the last hour is
- * left to rest. Adds a warning for each that fails, but not for one that has too few readings or old
- * ones, which is silence. Gives whether any was asked.
+ * left to rest. Adds a warning for each that fails, but not for one that has only old readings, which
+ * is silence. Gives whether any was asked.
  */
 async function refresh(env: Env, lake: Lake, held: Row, warnings: Notice[]) {
 	let now = unixNow();
@@ -211,36 +213,34 @@ async function refresh(env: Env, lake: Lake, held: Row, warnings: Notice[]) {
 		await noteAnswer(env.DB, lake, source, now);
 		const log = await logged(env.DB, lake, source, now - history, now);
 		// The answer alone counts, since the log still has what the gauge has withdrawn.
-		const level = chooseLevel(readings, lake, now);
-		if (level) {
+		const last = newestReading(readings, now);
+		const isCurrent = last !== undefined && now - last.time < day;
+		const isOutside = last !== undefined && !isInRange(last.feet, lake);
+		if (isCurrent && !isOutside) {
 			const next = nextAttempt(log, now);
 			// A backup can run behind the source whose level we have, and does not take it back.
-			const older = usable(lake, held, now) && !isFrom(source, held) && held.read_at > level.time;
+			const older = usable(lake, held, now) && !isFrom(source, held) && held.read_at > last.time;
 			await (older
 				? settle(env.DB, lake, null, now, next)
-				: accept(env.DB, lake, source, level, now, next));
+				: accept(env.DB, lake, source, last, now, next));
 			return true;
 		}
 		error = 'READINGS_NOT_TRUSTED';
-		// The gauge has withdrawn readings of our level, or cut its answer short, and we cannot tell
-		// which. Or it has corrected them, and our level is too high.
-		const from = JSON.parse(held.taken_from ?? 'null');
-		const withdrawn = isFrom(source, held) && !(from && stands(from, readings, since));
-		const outside = isOutside(readings, lake, now);
+		// The gauge has withdrawn our level or corrected it. An answer that starts after it cannot tell.
+		const given = readings.findLast(({ time }) => time === held.read_at);
+		const isWithdrawn =
+			isFrom(source, held) && held.read_at >= since && given?.feet !== held.level_ft;
 		// Then the water has left our level since, whichever source that is from. An error beside it
 		// would not do, as the app takes the level all the same. Without one, a phone drops the level
 		// it has too, the next time it asks.
-		const left = outside && readings.some(({ time }) => time <= now && time >= held.read_at);
-		if (withdrawn || left) {
+		const hasLeft = isOutside && last.time >= held.read_at;
+		if (isWithdrawn || hasLeft) {
 			// In the row itself, as an answer at the time limit is built from it.
 			held.level_ft = null;
 			await env.DB.prepare('UPDATE lakes SET level_ft = NULL WHERE lake = ?').bind(lake.id).run();
 		}
-		// With good values they would have done, so there are enough, and they are current.
-		const good = readings.map(({ time }) => ({ time, feet: lake.level_ft.min }));
-		if (chooseLevel(good, lake, now)) {
-			const what = outside ? "outside the lake's range" : 'whose values failed the checks';
-			warnings.push(warn(lake, source, `gave readings ${what}`));
+		if (isCurrent) {
+			warnings.push(warn(lake, source, "gave readings outside the lake's range"));
 			await noteFailure(env.DB, lake, source, now);
 		}
 	}
@@ -297,26 +297,17 @@ async function accept(
 	db: D1Database,
 	lake: Lake,
 	source: Source,
-	level: Level,
+	level: Reading,
 	now: number,
 	next: number,
 ) {
 	await db
 		.prepare(
 			`UPDATE lakes SET settled_at = ?, next_at = ?, error = NULL,
-				level_ft = ?, read_at = ?, source = ?, station = ?, taken_from = ?
+				level_ft = ?, read_at = ?, source = ?, station = ?, taken_from = NULL
 			WHERE lake = ?`,
 		)
-		.bind(
-			now,
-			next,
-			level.feet,
-			level.time,
-			source.kind,
-			gaugeId(source),
-			JSON.stringify(level.from),
-			lake.id,
-		)
+		.bind(now, next, level.feet, level.time, source.kind, gaugeId(source), lake.id)
 		.run();
 }
 
@@ -329,8 +320,7 @@ const isFrom = (source: Source, row: Origin) =>
 const usable = (lake: Lake, row: Row, now: number) =>
 	row.level_ft !== null &&
 	// The lake file can have changed since the level was taken.
-	row.level_ft >= lake.level_ft.min &&
-	row.level_ft <= lake.level_ft.max &&
+	isInRange(row.level_ft, lake) &&
 	now <= useUntil(lake, row) &&
 	// A source taken out of the lake file is no longer ours to pass on.
 	lake.gauge.sources.some((source) => isFrom(source, row));

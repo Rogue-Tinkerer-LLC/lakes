@@ -27,10 +27,6 @@ export interface Lake {
 	/** How long a level is good for. */
 	level_max_age_hours: number;
 	gauge: {
-		/** The fewest readings in the last 3 days to take a level from. */
-		min_readings: number;
-		/** The most the lake moves in 3 days. */
-		max_jump_ft: number;
 		/** First choice first. */
 		sources: Source[];
 	};
