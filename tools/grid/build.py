@@ -241,7 +241,9 @@ def make_asset(lake, floor_ft, west_ft, north_ft):
         "vertical_datum": lake["vertical_datum"],
         "grid": grid,
         "level_ft": {
-            "min": math.floor(float(np.nanmin(floor_ft)) * 10) / 10,
+            "min": lake.get(
+                "min_level_ft", math.floor(float(np.nanmin(floor_ft)) * 10) / 10
+            ),
             "max": lake["max_level_ft"],
         },
         "level_max_age_hours": lake["level_max_age_hours"],

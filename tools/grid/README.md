@@ -158,7 +158,7 @@ Its tables are `row_runs` = 0, 2, 3, `run_col` = 1, 4, 0, `run_values` = 0, 2, 3
 | `grid.base_ft`, `grid.step_ft` | How to turn a stored value into feet |
 | `grid.highest_floor_ft` | Ground above this elevation is left out |
 | `grid.from_wgs84` | Converts a latitude and longitude to the survey's own coordinates, see below |
-| `level_ft.min` | Lowest floor elevation, rounded down to 0.1 ft |
+| `level_ft.min` | Lowest water level to accept: the lowest floor elevation, rounded down to 0.1 ft, unless the lake's `settings.toml` sets a higher one and says why |
 | `level_ft.max` | Highest water level to accept. The lake's `settings.toml` says why |
 | `level_max_age_hours` | How long a water level stays usable |
 | `gauge.sources` | Where to look the water level up, tried first to last |

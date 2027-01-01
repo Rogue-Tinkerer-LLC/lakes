@@ -217,6 +217,16 @@ def test_asset_takes_its_cells_and_base_from_the_settings():
     assert header["level_ft"] == {"min": 7200.0, "max": 7520.0}
 
 
+def test_lake_can_set_its_lowest_level_above_its_floor():
+    lake = PUEBLO | {"min_level_ft": 4800.0}
+
+    header, values = build.make_asset(lake, np.array([[4751.96]]), 0.0, 0.0)
+
+    assert header["level_ft"] == {"min": 4800.0, "max": 4898.7}
+    # The floor below it stays.
+    assert values.tolist() == [[520]]
+
+
 @needs_gdal
 def test_positions_in_meters_are_read_in_feet(write_survey):
     floors = np.array([[8830.0, 8831.0]], dtype="<f4")
@@ -312,7 +322,7 @@ def test_one_cell_to_a_cell_changes_nothing():
 
 def test_bundled_header_matches_the_settings(lake, bundled):
     header, _ = bundled
-    # Built from one cell, so only the grid and the lowest level differ.
+    # Built from one cell, so only the grid and a lowest level of the floor's differ.
     one_cell = np.array([[lake["base_ft"] + 1]])
     written, _ = build.make_asset(lake, one_cell, 0.0, 0.0)
 
@@ -347,7 +357,10 @@ def test_bundled_grid_agrees_with_its_header(lake, bundled):
     valid = values != lakegrid.NODATA
     floor_ft = grid["base_ft"] + values[valid] * grid["step_ft"]
 
-    assert 0 <= floor_ft.min() - header["level_ft"]["min"] < 0.15
+    if "min_level_ft" in lake:
+        assert floor_ft.min() < header["level_ft"]["min"] == lake["min_level_ft"]
+    else:
+        assert 0 <= floor_ft.min() - header["level_ft"]["min"] < 0.15
     assert header["level_ft"]["max"] <= lake["highest_floor_ft"]
     assert floor_ft.max() <= lake["highest_floor_ft"] + 1e-6
     for edge in (valid[0], valid[-1], valid[:, 0], valid[:, -1]):
