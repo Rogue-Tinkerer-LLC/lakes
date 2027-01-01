@@ -607,3 +607,19 @@ def test_survey_that_cannot_be_checked_is_not_used(archived):
     archive_path.unlink()
     with pytest.raises(SystemExit, match="cannot be checked"):
         build.fetch(archived)
+
+
+def test_navajo_survey_is_unpacked_where_it_is_read(tmp_path, monkeypatch):
+    monkeypatch.setattr(build, "RAW", tmp_path)
+    lake = build.load_settings("navajo")
+    archive_path = tmp_path / lake["download"]["file"]
+    archive_path.parent.mkdir()
+    # The files of the real one are not in a folder of their own either.
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr("hdr.adf", b"header")
+        archive.writestr("w001001.adf", b"floors")
+    lake["download"]["sha256"] = hashlib.sha256(archive_path.read_bytes()).hexdigest()
+
+    build.fetch(lake)
+
+    assert unpacked_files(lake) == {"hdr.adf": b"header", "w001001.adf": b"floors"}
