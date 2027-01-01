@@ -28,7 +28,7 @@ The first run downloads the survey into `data/raw/`, which git ignores. Pueblo t
 | `pueblo` | <https://data.usbr.gov/rise/content-rise-public/rise/catalog-item/binary/Pueblo%20Reservoir%202023%20-%20Topobathymetric%20Data_0.zip> | 132,520,661 | `72343da95f8a63f99de1d1b3acf5a4c75726e798f76eae144fdcefad8ea3c9a2` |
 | `shadow-mountain` | <https://data.usbr.gov/rise/content-rise-public/rise/catalog-item/binary/Shadow%20Mountain%20Lake%202019%20-%20Topobathymetric%20Data.zip> | 4,976,349 | `a7a4daf8c52dd6c88fde79ae3e590c6583a56123cfe2cab260124a760170c7a8` |
 
-Lake Isabel and Pinewood have settings for their grids only. The gauge's zero is not settled at the first, and nothing about Pinewood's gauge is set. `build.py` stops on them, and the tests build their grids from the surveys.
+Pinewood has settings for its grid only, since nothing about its gauge is set. `build.py` stops on it, and the tests build its grid from the survey.
 
 The tool writes `lake.json`, `floor.gz`, and the lake's `vectors.json`. A second run on the same machine writes identical bytes. Another zlib version may compress `floor.gz` differently, but the unpacked contents should match.
 

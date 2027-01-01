@@ -75,6 +75,7 @@ flutter:
   assets:
     - assets/lakes/blue-mesa/
     - assets/lakes/clear-creek/
+    - assets/lakes/lake-isabel/
     - assets/lakes/navajo/
     - assets/lakes/pueblo/
     - assets/lakes/shadow-mountain/

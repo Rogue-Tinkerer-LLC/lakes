@@ -1,0 +1,63 @@
+{
+  "format": 3,
+  "id": "lake-isabel",
+  "name": "Lake Isabel",
+  "source": {
+    "publisher": "Bureau of Reclamation",
+    "title": "Lake Isabel 2012 Reservoir Survey",
+    "url": "https://www.usbr.gov/tsc/techreferences/reservoir.html",
+    "survey_year": 2012,
+    "license": "Public Domain"
+  },
+  "horizontal_datum": "WGS84",
+  "vertical_datum": "NAVD88",
+  "grid": {
+    "file": "floor.gz",
+    "rows": 330,
+    "cols": 419,
+    "west_ft": 3127890.0,
+    "north_ft": 1481040.0,
+    "cell_ft": 5.0,
+    "base_ft": 8400.0,
+    "step_ft": 0.1,
+    "highest_floor_ft": 8479.0,
+    "from_wgs84": {
+      "lon0": -105.053,
+      "lat0": 37.985,
+      "easting_ft": [
+        3128832.721873,
+        288204.268345,
+        -1742.515783,
+        -7.388699,
+        -3898.257057,
+        -0.187754
+      ],
+      "northing_ft": [
+        1480340.263025,
+        1379.15197,
+        364137.161735,
+        1542.687424,
+        -18.670719,
+        39.356558
+      ]
+    }
+  },
+  "level_ft": {
+    "min": 8455.0,
+    "max": 8479.0
+  },
+  "level_max_age_hours": 24,
+  "gauge": {
+    "min_readings": 192,
+    "max_jump_ft": 2.0,
+    "sources": [
+      {
+        "kind": "state",
+        "station": "LKISBLCO",
+        "zero_ft": 8405.0
+      }
+    ]
+  },
+  "magnetic_declination_deg": 7.34,
+  "magnetic_declination_date": "2026-12-31"
+}

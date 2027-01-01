@@ -107,6 +107,7 @@ void main() {
     for (final id in [
       'blue-mesa',
       'clear-creek',
+      'lake-isabel',
       'navajo',
       'pueblo',
       'shadow-mountain',

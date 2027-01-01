@@ -27,6 +27,7 @@ import {
 	usgsBody,
 } from './fixtures';
 import clearCreek from './clear-creek.json';
+import lakeIsabel from './lake-isabel.json';
 import navajo from './navajo.json';
 
 /** What a service answers when asked for its readings since a time. */
@@ -928,6 +929,16 @@ describe.each([
 		lowest: [8, 8839.2],
 		highest: [51.8, 8883],
 		jump: 4,
+		hours: 24,
+	},
+	{
+		id: 'lake-isabel',
+		gauge: lakeIsabel,
+		zero: 8405,
+		level: [73.005, 8478.005],
+		lowest: [50, 8455],
+		highest: [74, 8479],
+		jump: 2,
 		hours: 24,
 	},
 ])('for $id', ({ id, gauge, zero, level, lowest, highest, jump, hours }) => {

@@ -475,7 +475,7 @@ def floor_above(lake, floor_ft, west_ft, north_ft, points):
 
 def test_no_cell_is_deeper_than_a_sounding_in_it(sounded):
     lake, points, _ = sounded
-    header, values = built_from_survey(lake["id"])
+    header, values = load_grid(lake)
     grid = header["grid"]
     has_data = values != lakegrid.NODATA
     floor_ft = np.where(has_data, grid["base_ft"] + values * grid["step_ft"], np.nan)
@@ -525,8 +525,8 @@ def test_soundings_left_out_are_rarely_below_the_floor(sounded):
     ],
 )
 def test_share_of_the_lake_with_no_data(lake_id, least, most):
-    header, values = built_from_survey(lake_id)
     lake = build.load_settings(lake_id)
+    header, values = load_grid(lake)
     points = lake["points"]
     shore = soundings.read_rings(
         build.surface_path(lake), points["shore_layer"], points["shore_ft"]
@@ -554,7 +554,7 @@ def test_share_of_the_lake_with_no_data(lake_id, least, most):
     ],
 )
 def test_lake_made_from_soundings_is_a_little_small(lake_id, level_ft, table_acres):
-    header, values = built_from_survey(lake_id)
+    header, values = load_grid(build.load_settings(lake_id))
     grid = header["grid"]
     below = values <= round((level_ft - grid["base_ft"]) / grid["step_ft"])
     acres = below.sum() * grid["cell_ft"] ** 2 / SQ_FT_PER_ACRE
@@ -567,7 +567,7 @@ def test_lake_made_from_soundings_is_a_little_small(lake_id, level_ft, table_acr
 
 def test_sample_points_can_be_made_for_soundings(sounded):
     lake = sounded[0]
-    header, values = built_from_survey(lake["id"])
+    header, values = load_grid(lake)
 
     vectors = build.make_vectors(lake, header["grid"], values)
 

@@ -152,7 +152,7 @@ void main() {
     addTearDown(LicenseRegistry.reset);
     addTearDown(rootBundle.clear);
     registerLicenses();
-    final entries = await LicenseRegistry.licenses.take(8).toList();
+    final entries = await LicenseRegistry.licenses.take(9).toList();
     String survey(String title, int feet) =>
         'Lake floor data: Bureau of Reclamation, "$title". CC0 1.0, a public '
         'domain dedication.\n\n'
@@ -183,6 +183,12 @@ void main() {
           'the highest floor in it. Elevations are rounded up to 0.1 ft, and '
           'ground above 8883 ft is left out. ',
         ),
+        // Its second paragraph is for a survey that has cells. This one is of
+        // soundings.
+        startsWith(
+          'Lake floor data: Bureau of Reclamation, "Lake Isabel 2012 Reservoir '
+          'Survey". Public domain, a work of the U.S. Government.\n\n',
+        ),
         'Lake floor data: Bureau of Reclamation, "Navajo Reservoir 2019 '
             'Sedimentation Survey". Public domain, a work of the U.S. '
             'Government.\n\n'
@@ -208,6 +214,8 @@ void main() {
             'BLMRESCO.\n\n'
             'Water level data: Colorado Division of Water Resources, station '
             'CLRRESCO.\n\n'
+            'Water level data: Colorado Division of Water Resources, station '
+            'LKISBLCO.\n\n'
             'Water level data: Colorado Division of Water Resources, station '
             'PUERESCO, from U.S. Geological Survey gauge 07099350.\n\n'
             'Water level data: Colorado Division of Water Resources, station '

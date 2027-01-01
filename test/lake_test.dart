@@ -306,6 +306,7 @@ void main() {
         24,
       ),
       ('clear-creek', 'Clear Creek Reservoir', ['state CLRRESCO'], 24),
+      ('lake-isabel', 'Lake Isabel', ['state LKISBLCO'], 24),
     ]) {
       test('$credited for $id', () {
         final lake = bundledLake(id);
@@ -321,6 +322,7 @@ void main() {
   for (final id in [
     'blue-mesa',
     'clear-creek',
+    'lake-isabel',
     'navajo',
     'pueblo',
     'shadow-mountain',
