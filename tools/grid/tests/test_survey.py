@@ -541,6 +541,8 @@ def test_soundings_left_out_are_rarely_below_the_floor(sounded):
 )
 def test_share_of_the_lake_with_no_data(lake_id, least, most):
     lake = build.load_settings(lake_id)
+    if not build.surface_path(lake).exists():
+        pytest.skip("survey is not in data/raw/ (see tools/grid/README.md)")
     header, values = load_grid(lake)
     points = lake["points"]
     shore = soundings.read_rings(
