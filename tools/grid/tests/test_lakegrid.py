@@ -1,4 +1,4 @@
-"""Checks that need nothing but the repository."""
+"""Checks that need nothing but the repository and the GDAL tools."""
 
 import gzip
 import hashlib
@@ -229,6 +229,35 @@ def test_positions_in_meters_are_read_in_feet(write_survey):
     assert (west_ft, north_ft) == pytest.approx((1000.0, 10000.0))
     # Only positions are converted. The floors are in feet already.
     assert floor_ft.tolist() == [[8830.0, 8831.0]]
+
+
+@needs_gdal
+@pytest.mark.parametrize(
+    ("dtype", "nodata"),
+    [("<f4", float(np.finfo("f4").min)), ("<f8", 1.79e308)],
+)
+def test_survey_says_which_cells_have_no_data(write_survey, dtype, nodata):
+    floors = np.array([[4750.5, nodata], [nodata, 4751.5]], dtype=dtype)
+    lake = write_survey(floors, nodata, 1000.0, 9000.0, 5.0)
+
+    floor_ft, west_ft, north_ft = build.read_survey(lake)
+
+    assert (west_ft, north_ft) == (1000.0, 9000.0)
+    assert np.array_equal(
+        floor_ft, [[4750.5, np.nan], [np.nan, 4751.5]], equal_nan=True
+    )
+
+
+@needs_gdal
+def test_no_floor_of_a_64_bit_survey_is_rounded_down(write_survey):
+    # In 32 bits this is 8830.0996, which would be stored as 8830.1.
+    floors = np.full((2, 2), 8830.10001)
+    lake = write_survey(floors, 1.79e308, 1000.0, 9000.0, 5.0)
+
+    floor_ft, _, _ = build.read_survey(lake)
+    values = lakegrid.encode_floor(build.merge_cells(floor_ft, 2), 8800.0, 0.1)
+
+    assert values.tolist() == [[302]]
 
 
 def test_merged_cells_take_the_highest_floor():

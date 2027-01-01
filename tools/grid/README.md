@@ -34,7 +34,7 @@ cd tools/grid
 ../../data/raw/work/venv/bin/python -m pytest -rs
 ```
 
-The tests in `test_lakegrid.py` need only the repository. The tests in `test_survey.py` compare the bundled grids with the raw surveys, and are skipped when a survey is missing. Pueblo's also need the storage table, which the tool does not download. Save `PuebloReservoir_PuebloDam_CO00299_2023_ACAP2_RISE.csv` from <https://data.usbr.gov/catalog/4596/item/133866> into `data/raw/`. Add `-s` to see the measured errors.
+The tests in `test_lakegrid.py` need only the repository and the GDAL tools. The tests in `test_survey.py` compare the bundled grids with the raw surveys, and are skipped when a survey is missing. Pueblo's also need the storage table, which the tool does not download. Save `PuebloReservoir_PuebloDam_CO00299_2023_ACAP2_RISE.csv` from <https://data.usbr.gov/catalog/4596/item/133866> into `data/raw/`. Add `-s` to see the measured errors.
 
 ## What the tool does
 

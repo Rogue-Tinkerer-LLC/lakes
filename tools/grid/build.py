@@ -100,8 +100,11 @@ def read_survey(lake):
     subprocess.run(
         ["gdal_translate", "-q", "-of", "ENVI", str(surface), str(output)], check=True
     )
-    floor_ft = np.fromfile(output, dtype="<f4").reshape(rows, cols)
-    floor_ft[floor_ft == np.finfo("f4").min] = np.nan
+    band = info["bands"][0]
+    # Kept as precise as the survey, because rounding here could make a floor deeper.
+    dtype = np.dtype({"Float32": "<f4", "Float64": "<f8"}[band["type"]])
+    floor_ft = np.fromfile(output, dtype=dtype).reshape(rows, cols)
+    floor_ft[floor_ft == dtype.type(band["noDataValue"])] = np.nan
     return floor_ft, west_ft, north_ft
 
 
