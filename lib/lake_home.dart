@@ -148,7 +148,9 @@ class _LakeHomeState extends State<LakeHome> {
   /// is due.
   Future<SavedLevel?> _gaugeLevel(String id) async {
     final lake = widget.lakes.firstWhere((lake) => lake.id == id);
-    if (_gaugeIsDue(lake, widget.now())) _asking ??= _askGauges();
+    if (_gaugeIsDue(lake, widget.now())) {
+      _asking ??= _askGauges().whenComplete(() => _asking = null);
+    }
     await _asking;
     return _gaugeByPhone(id);
   }
@@ -177,7 +179,13 @@ class _LakeHomeState extends State<LakeHome> {
     // The state has no widget once the app has closed.
     final home = widget;
     if (await inView(closed: _closed.future)) {
-      final answers = await home.fetchGaugeLevels(home.lakes);
+      GaugeAnswers? answers;
+      try {
+        answers = await home.fetchGaugeLevels(home.lakes);
+      } on Object catch (e) {
+        // An Error too, which then waits as any other failure does.
+        debugPrint('No levels: $e');
+      }
       final now = home.now();
       if (answers != null) _clockBehind = answers.behind;
       for (final lake in home.lakes) {
@@ -196,7 +204,6 @@ class _LakeHomeState extends State<LakeHome> {
         }
       }
     }
-    _asking = null;
   }
 
   void _pick(String id) {

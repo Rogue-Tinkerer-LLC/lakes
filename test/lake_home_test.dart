@@ -1140,6 +1140,27 @@ void main() {
         expect(requests, hasLength(1 + 12));
       });
 
+      testWidgets('are asked every 5 minutes through an error in the code', (
+        tester,
+      ) async {
+        var asks = 0;
+        await show(
+          tester,
+          first: 'reed',
+          fetch: (_) async {
+            asks++;
+            throw StateError('broken');
+          },
+        );
+        // Nothing is on its way, so the panel comes out by itself.
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(TextField), findsOneWidget);
+        await wait(tester, minute * 60, () async {});
+
+        expect(asks, 1 + 12);
+        expect(tester.takeException(), isNull);
+      });
+
       testWidgets('are asked as the level ends, if that is sooner', (
         tester,
       ) async {

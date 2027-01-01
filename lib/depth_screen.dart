@@ -175,8 +175,12 @@ class _DepthScreenState extends State<DepthScreen> {
   Future<void> _askGauge() async {
     if (_asking) return;
     _asking = true;
-    final level = await widget.fetchGaugeLevel();
-    _asking = false;
+    final SavedLevel? level;
+    try {
+      level = await widget.fetchGaugeLevel();
+    } finally {
+      _asking = false;
+    }
     if (!mounted) return;
     setState(() {
       _lookedUp = true;

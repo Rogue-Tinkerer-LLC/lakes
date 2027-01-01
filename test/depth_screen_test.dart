@@ -1701,6 +1701,19 @@ void main() {
       expectTheGauge(tester, '4861.7', 'USGS gauge, just now');
     });
 
+    testWidgets('is asked again after an error in the code', (tester) async {
+      final errors = <Object>[];
+      await runZonedGuarded(() => show(tester), (e, _) => errors.add(e));
+      lookups.last.completeError(StateError('broken'));
+      await tester.pump();
+      expect(errors, [isStateError]);
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(lookups, hasLength(2));
+      await answer(tester, read);
+      expectTheGauge(tester, '4861.7', 'USGS gauge, just now');
+    });
+
     testWidgets('keeps the age when a later lookup fails', (tester) async {
       await show(tester);
       await answer(tester, read);
