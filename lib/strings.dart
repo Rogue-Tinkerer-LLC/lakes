@@ -37,8 +37,11 @@ String surveyLicense({
 
   /// Null when the cells are the survey's own.
   String? surveyCellFt,
+
+  /// Whether the survey is soundings, and has no cells.
+  bool fromSoundings = false,
 }) {
-  final (terms, warranty) = switch (license) {
+  final (terms, reclamationWarranty) = switch (license) {
     'CC0-1.0' => (
       'CC0 1.0, a public domain dedication',
       'Reclamation provides the data "as is" and is not responsible for any '
@@ -56,11 +59,21 @@ String surveyLicense({
           'data.',
     ),
   };
+  final warranty = publisher == 'U.S. Geological Survey'
+      ? 'The U.S. Geological Survey gives no warranty for this data. Neither it '
+            'nor the U.S. Government is liable for damages from its use.'
+      : reclamationWarranty;
+  final cells = fromSoundings
+      ? "This app makes the lake floor from the survey's soundings. Each "
+            '$cellFt ft cell takes the shallowest of the measurements around it. '
+            'Elevations are rounded up to 0.1 ft'
+      : surveyCellFt == null
+      ? "This app keeps the survey's own cells. Elevations are rounded to 0.1 ft"
+      : "This app merges the survey's $surveyCellFt ft cells into $cellFt ft "
+            'cells, each with the highest floor in it. Elevations are rounded '
+            'up to 0.1 ft';
   return 'Lake floor data: $publisher, "$title". $terms.\n\n'
-      '${surveyCellFt == null ? "This app keeps the survey's own cells. Elevations are rounded to "
-                '0.1 ft' : "This app merges the survey's $surveyCellFt ft cells into $cellFt "
-                'ft cells, each with the highest floor in it. Elevations are '
-                'rounded up to 0.1 ft'}, '
+      '$cells, '
       'and ground above $highestFloorFt ft is left out. $warranty';
 }
 

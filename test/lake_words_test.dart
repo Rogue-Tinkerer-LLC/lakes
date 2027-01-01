@@ -161,6 +161,14 @@ void main() {
         'ft, and ground above $feet ft is left out. Reclamation provides the '
         'data "as is" and is not responsible for any mistake made in preparing '
         'it.';
+    String sounded(String title, int feet) =>
+        'Lake floor data: Bureau of Reclamation, "$title". Public domain, a '
+        'work of the U.S. Government.\n\n'
+        "This app makes the lake floor from the survey's soundings. Each 5 ft "
+        'cell takes the shallowest of the measurements around it. Elevations '
+        'are rounded up to 0.1 ft, and ground above $feet ft is left out. '
+        'Reclamation gives no warranty with its report on the survey, and is '
+        'not responsible for any mistake made in preparing the data.';
 
     expect(
       [
@@ -175,21 +183,15 @@ void main() {
             '0.1 ft, and ground above 7521 ft is left out. Reclamation gives '
             'no warranty with its report on the survey, and is not responsible '
             'for any mistake made in preparing the data.',
-        // Its second paragraph speaks for Reclamation, whose survey it is not.
-        startsWith(
-          'Lake floor data: U.S. Geological Survey, "Gridded bathymetry data '
-          'of Clear Creek Reservoir, Chaffee County, Colorado, 2016". Public '
-          'domain, a work of the U.S. Government.\n\n'
-          "This app merges the survey's 1 ft cells into 5 ft cells, each with "
-          'the highest floor in it. Elevations are rounded up to 0.1 ft, and '
-          'ground above 8883 ft is left out. ',
-        ),
-        // Its second paragraph is for a survey that has cells. This one is of
-        // soundings, as is Pinewood's.
-        startsWith(
-          'Lake floor data: Bureau of Reclamation, "Lake Isabel 2012 Reservoir '
-          'Survey". Public domain, a work of the U.S. Government.\n\n',
-        ),
+        'Lake floor data: U.S. Geological Survey, "Gridded bathymetry data '
+            'of Clear Creek Reservoir, Chaffee County, Colorado, 2016". Public '
+            'domain, a work of the U.S. Government.\n\n'
+            "This app merges the survey's 1 ft cells into 5 ft cells, each "
+            'with the highest floor in it. Elevations are rounded up to 0.1 '
+            'ft, and ground above 8883 ft is left out. The U.S. Geological '
+            'Survey gives no warranty for this data. Neither it nor the U.S. '
+            'Government is liable for damages from its use.',
+        sounded('Lake Isabel 2012 Reservoir Survey', 8479),
         'Lake floor data: Bureau of Reclamation, "Navajo Reservoir 2019 '
             'Sedimentation Survey". Public domain, a work of the U.S. '
             'Government.\n\n'
@@ -198,10 +200,9 @@ void main() {
             'ft, and ground above 6087 ft is left out. Reclamation gives no '
             'warranty with its report on the survey, and is not responsible '
             'for any mistake made in preparing the data.',
-        startsWith(
-          'Lake floor data: Bureau of Reclamation, "Pinewood Reservoir - '
-          'Rattlesnake Dam 2012 Bathymetric Survey". Public domain, a work of '
-          'the U.S. Government.\n\n',
+        sounded(
+          'Pinewood Reservoir - Rattlesnake Dam 2012 Bathymetric Survey',
+          6581,
         ),
         survey(
           'Pueblo Reservoir (Colorado) Sedimentation Survey Geospatial Data '

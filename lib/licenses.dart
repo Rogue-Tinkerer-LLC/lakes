@@ -22,6 +22,7 @@ void registerLicenses() => LicenseRegistry.addLicense(() async* {
         highestFloorFt: lake.highestFloorFt.toStringAsFixed(0),
         cellFt: lake.area.cellFt.toStringAsFixed(0),
         surveyCellFt: lake.surveyCellFt?.toStringAsFixed(0),
+        fromSoundings: lake.longestEdgeFt != null,
       ),
     );
   }
