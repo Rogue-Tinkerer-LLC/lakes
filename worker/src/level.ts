@@ -1,6 +1,5 @@
 import type { Lake } from './lake';
 import type { Reading } from './reading';
-import { usualGap } from './schedule';
 
 /**
  * How far back to count. Faults have lasted almost a day, so a shorter history could be mostly
@@ -9,8 +8,6 @@ import { usualGap } from './schedule';
 export const history = 3 * 24 * 3600;
 
 const recentCount = 8;
-/** The fewest of them to take a level from, when the others are missing or out of range. */
-const minRecent = 5;
 const maxRecentAge = 24 * 3600;
 
 /** A water level, and the readings it is the median of. */
@@ -20,48 +17,25 @@ export interface Level extends Reading {
 
 /**
  * The water level from the newest readings of one source, dated by the newest usable one, or null
- * when they cannot be trusted. At least 5 of the last 8 that were due must be there and in range. Of two readings for one time, the later in the list counts.
+ * when they cannot be trusted. Of two readings for one time, the later in the list counts.
  *
  * Either feed can carry lone spikes, and also hold a wrong value for most of a day. The median of
  * the newest readings settles the first. Comparing it with the median of the whole history catches
  * the second.
  */
 export function chooseLevel(readings: Reading[], lake: Lake, now: number): Level | null {
+	// Without the newest ones, the level would be from before the water left the range.
+	if (isOutside(readings, lake, now)) return null;
+	const { min, max } = lake.level_ft;
 	const { min_readings, max_jump_ft } = lake.gauge;
-	const usable = current(readings, now).filter((reading) => inRange(reading, lake));
+	const usable = current(readings, now).filter(({ feet }) => feet >= min && feet <= max);
 	// The lake can ask for more than the newest few, but never for fewer.
 	if (usable.length < Math.max(min_readings, recentCount)) return null;
-	const recent = fresh(readings, lake, now);
-	if (recent.length < minRecent) return null;
+	const recent = usable.slice(-recentCount);
 	if (now - recent[0].time >= maxRecentAge) return null;
 	const feet = median(recent);
 	if (Math.abs(feet - median(usable)) > max_jump_ft) return null;
-	return { time: recent[recent.length - 1].time, feet, from: recent };
-}
-
-/**
- * The usable ones of the last 8 readings that were due. None from further back takes the place of
- * one that is missing or out of range: after a gap it can be from when the water was higher.
- */
-function fresh(readings: Reading[], lake: Lake, now: number) {
-	const all = current(readings, now);
-	const newest = all.slice(-recentCount);
-	const start = newest.at(-1)?.time ?? now;
-	const span = recentCount * usualGap(all.map(({ time }) => time));
-	return newest.filter((reading) => start - reading.time < span && inRange(reading, lake));
-}
-
-/**
- * Whether the water has fallen since a level was taken, by the few readings there are after a gap.
- * It has if they are under all that the level was taken from. One too far off is a fault.
- */
-export function hasFallen(held: Level, readings: Reading[], lake: Lake, now: number) {
-	if (fresh(readings, lake, now).length >= minRecent) return false;
-	const since = current(readings, now)
-		.filter(({ time }) => time > held.time)
-		.slice(-recentCount)
-		.filter(({ feet }) => Math.abs(feet - held.feet) <= lake.gauge.max_jump_ft);
-	return since.length > 0 && median(since) < Math.min(...held.from.map(({ feet }) => feet));
+	return { time: recent[recentCount - 1].time, feet, from: recent };
 }
 
 /**
@@ -74,8 +48,6 @@ export function isOutside(readings: Reading[], lake: Lake, now: number) {
 	const feet = median(newest);
 	return feet < lake.level_ft.min || feet > lake.level_ft.max;
 }
-
-const inRange = ({ feet }: Reading, { level_ft: { min, max } }: Lake) => feet >= min && feet <= max;
 
 /** The readings that count by their time, in its order. */
 function current(readings: Reading[], now: number) {

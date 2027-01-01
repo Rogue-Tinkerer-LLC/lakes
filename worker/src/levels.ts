@@ -1,5 +1,5 @@
 import { gaugeId, type Lake, type Source } from './lake';
-import { chooseLevel, hasFallen, history, isOutside, type Level, stands } from './level';
+import { chooseLevel, history, isOutside, type Level, stands } from './level';
 import { append, logged, newest } from './log';
 import { type Notice, notify, type NotifySettings } from './notify';
 import { defaultInterval, minInterval, nextAttempt } from './schedule';
@@ -223,13 +223,9 @@ async function refresh(env: Env, lake: Lake, held: Row, warnings: Notice[]) {
 		}
 		error = 'READINGS_NOT_TRUSTED';
 		// The gauge has withdrawn readings of our level, or cut its answer short, and we cannot tell
-		// which. Or it has corrected them, or the water has fallen in a gap, and our level is too high.
+		// which. Or it has corrected them, and our level is too high.
 		const from = JSON.parse(held.taken_from ?? 'null');
-		const keeps =
-			from &&
-			stands(from, readings, since) &&
-			!hasFallen({ time: held.read_at, feet: held.level_ft!, from }, readings, lake, now);
-		const withdrawn = isFrom(source, held) && !keeps;
+		const withdrawn = isFrom(source, held) && !(from && stands(from, readings, since));
 		const outside = isOutside(readings, lake, now);
 		// Then the water has left our level since, whichever source that is from. An error beside it
 		// would not do, as the app takes the level all the same. Without one, a phone drops the level
