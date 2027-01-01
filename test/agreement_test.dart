@@ -207,7 +207,7 @@ void main() {
       privacyAsset,
     );
     expect(
-      find.text('Lake Pueblo Depth Map: Privacy Policy').hitTestable(),
+      find.text('Colorado Lake Depths: Privacy Policy').hitTestable(),
       findsOneWidget,
     );
     expect(channels, isNot(usesLocation));

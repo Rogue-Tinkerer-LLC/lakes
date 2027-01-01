@@ -1,4 +1,4 @@
-# Lake Pueblo Depth Map: Terms of Service
+# Colorado Lake Depths: Terms of Service
 
 2027-01-02
 
@@ -12,7 +12,7 @@
 
 ## 1. Agreement
 
-These terms are an agreement between you and Rogue Tinkerer, LLC, a Colorado limited liability company. "We" and "us" mean that company. "The App" means the Lake Pueblo app.
+These terms are an agreement between you and Rogue Tinkerer, LLC, a Colorado limited liability company. "We" and "us" mean that company. "The App" means the Colorado Lake Depths app.
 
 When you tap "I agree", you accept these terms. If you do not accept them, please do not use the App.
 

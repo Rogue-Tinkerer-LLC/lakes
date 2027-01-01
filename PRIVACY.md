@@ -1,4 +1,4 @@
-# Lake Pueblo Depth Map: Privacy Policy
+# Colorado Lake Depths: Privacy Policy
 
 2027-01-02
 

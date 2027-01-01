@@ -15,7 +15,7 @@ const termsVersion = '2027-01-02';
 /// exact text a user agreed to. A new hash asks everyone to agree again, so any
 /// edit to the file does, even under the same date.
 const termsSha256 =
-    '9545edfc780423a0a468505ee6a67d0f477d01969c2eeb118fa4b6086f555420';
+    '82b3f9d1380ec10d74373ce2a024dc84357c2e7adccb3aa40832c5e2c17350f9';
 
 const _key = 'terms_agreement';
 

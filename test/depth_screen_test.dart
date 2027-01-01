@@ -1689,11 +1689,8 @@ void main() {
       ('Settings', find.byType(SettingsPage)),
       ('About', find.byType(AboutPage)),
       ('Help', find.byType(HelpPage)),
-      (
-        'Terms of service',
-        find.text('Lake Pueblo Depth Map: Terms of Service'),
-      ),
-      ('Privacy policy', find.text('Lake Pueblo Depth Map: Privacy Policy')),
+      ('Terms of service', find.text('Colorado Lake Depths: Terms of Service')),
+      ('Privacy policy', find.text('Colorado Lake Depths: Privacy Policy')),
       ('Licenses', find.byType(LicensePage)),
     ]) {
       testWidgets('opens $title and comes back', (tester) async {
