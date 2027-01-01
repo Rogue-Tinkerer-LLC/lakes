@@ -58,10 +58,15 @@ void main() {
             'which gets the gauge readings from $agencies. The level is the middle of several recent readings. Tap the anchor to '
             'see the level. When the field is empty, the fainter text in it is '
             'the level in use. The line under it says where the level came '
-            'from and how old it is.',
-        'The app uses the last gauge level for up to $limit. Our server '
-            "leaves out readings that look wrong. If the phone's clock is far "
-            'ahead, the level can look too old to use.',
+            'from and how old it is. The level comes from readings that '
+            'government agencies publish. We provide it as a courtesy. We do '
+            'not check it against the lake, and we are not responsible for its '
+            'accuracy.',
+        'If the app cannot reach our server, it keeps using the last gauge '
+            'level for up to $limit. If our server answers that it has no '
+            'level for that lake, the app stops using the last gauge level. If '
+            "the phone's clock is far ahead, the level can look too old to "
+            'use.',
         'A level you enter replaces the gauge level. It is used for $limit, or '
             'until you enter another. '
             '${lake.gaugeZeroFt == null ? 'Enter the elevation of the lake '

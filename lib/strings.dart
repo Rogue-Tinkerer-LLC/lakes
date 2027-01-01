@@ -265,12 +265,16 @@ String helpGauge(String agency, {String? backup}) =>
     '${backup == null ? '' : ', with $backup as backup'}. The level is the '
     'middle of several recent readings. Tap the anchor to see the level. When '
     'the field is empty, the fainter text in it is the level in use. The line '
-    'under it says where the level came from and how old it is.';
+    'under it says where the level came from and how old it is. The level '
+    'comes from readings that government agencies publish. We provide it as a '
+    'courtesy. We do not check it against the lake, and we are not responsible '
+    'for its accuracy.';
 const helpLookupTitle = 'If the lookup fails';
 String helpLookup(String limit) =>
-    'The app uses the last gauge level for up to $limit. Our server leaves out '
-    'readings that look wrong. If the phone\'s clock is far ahead, the level can '
-    'look too old to use.';
+    'If the app cannot reach our server, it keeps using the last gauge level '
+    'for up to $limit. If our server answers that it has no level for that '
+    'lake, the app stops using the last gauge level. If the phone\'s clock is '
+    'far ahead, the level can look too old to use.';
 const helpTypeTitle = 'Your own level';
 
 /// With [onGauge], the gauge's page gives the height above its own zero.
