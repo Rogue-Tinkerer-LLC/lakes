@@ -7,7 +7,7 @@
 - **The depth is an estimate.** The app does not measure the water under your boat.
 - **It can be badly wrong.** The error can be more than the whole depth. The water can be shallower than any number you see.
 - **It is a depth map, for reference only.** It is not a depth sounder, and it is not for navigation. Watch the water. Where depth matters, carry a real depth sounder.
-- **The app collects nothing.** It uses the internet only to look up water levels. It does not send your position to anyone.
+- **The app collects nothing, except a rough location guessed from your network address.** It uses the internet only to look up water levels. It does not send your position to anyone.
 - **The app is free and open source.** It comes with no warranty, and we limit what we are liable for.
 
 ## 1. Agreement
@@ -107,7 +107,7 @@ In plain words, you may use, copy, change, and share the code under that license
 
 ## 8. Privacy
 
-The App collects nothing. The Privacy Policy, in the App's menu, says what stays on your phone and what others can see. If we change that policy in a way that matters, we change the date of these terms too. The App then asks you to agree again.
+The App collects nothing, except the rough location the Privacy Policy explains. The Privacy Policy, in the App's menu, says what stays on your phone and what others can see. If we change that policy in a way that matters, we change the date of these terms too. The App then asks you to agree again.
 
 ## 9. The data, and who we are not
 

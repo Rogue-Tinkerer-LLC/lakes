@@ -4,7 +4,7 @@
 
 ## The short version
 
-The app collects nothing. There are no accounts, no ads, no analytics, and no tracking. The app gets water levels from our own small server. That server keeps no record of who asked. The app uses the internet only to look up water levels. The server runs on Cloudflare, which sees your phone's IP address, the number that identifies your internet connection.
+The app collects nothing, except the rough location explained below. There are no accounts, no ads, no analytics, and no tracking. The app gets water levels from our own small server. That server keeps no record of who asked. The app uses the internet only to look up water levels. The server runs on Cloudflare, which sees your phone's IP address, the number that identifies your internet connection.
 
 ## Your location
 
@@ -21,6 +21,8 @@ One request gets every lake, so it does not say which lake you are looking at or
 The app does not send your position, an account or device ID, or anything you typed.
 
 Our server runs on Cloudflare. Cloudflare handles every request, so it sees your IP address, the time, and the usual details that come with any web request. Our server keeps gauge readings and nothing about who asked, and its request logging is off. Cloudflare still counts requests and records security events, which can include your IP address. We can see those. Cloudflare's own privacy policy says what it does with what it sees.
+
+That is why Google Play lists approximate location, and the App Store lists coarse location, for this app. It means only a rough location, such as a country, that can be guessed from your network address (your IP address). Cloudflare sees that address. Our server does not record it, and your phone's GPS position never leaves your phone. Cloudflare also shows us request counts by country, and we can see its security records for about a month at most. We do not use any of this to identify or follow anyone.
 
 Versions before 1.2.0 do not use our server. They ask the U.S. Geological Survey and the Colorado Division of Water Resources directly. Each agency they ask sees your phone's IP address and which lake's gauge was asked for. If your location opened that map, the agency can work out that you are at or near that lake. Its own privacy policy says what it does with what it sees. It may keep it.
 
