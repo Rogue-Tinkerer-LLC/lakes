@@ -1181,7 +1181,7 @@ describe('notices', () => {
 
 	describe.each([
 		{ id: 'pinewood', station: 'PINRESCO', spacing: 5 * minute, min: 6556, max: 6581 },
-		{ id: 'shadow-mountain', station: 'SHARESCO', spacing: quarter, min: 8333, max: 8369 },
+		{ id: 'shadow-mountain', station: 'SHARESCO', spacing: quarter, min: 8333.1, max: 8369 },
 	])('about $id, when its gauge reads outside its range', ({ id, station, spacing, min, max }) => {
 		const one = lakes.find((lake) => lake.id === id)!;
 		const low = min - 0.35;
