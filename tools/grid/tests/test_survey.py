@@ -71,8 +71,7 @@ def built_from_survey(lake_id):
     lake = build.load_settings(lake_id)
     if not build.surface_path(lake).exists():
         pytest.skip("survey is not in data/raw/ (see tools/grid/README.md)")
-    floor_ft, west_ft, north_ft = build.read_survey(lake)
-    floor_ft = build.merge_cells(floor_ft, build.merged_cells(lake))
+    floor_ft, west_ft, north_ft = build.read_floor(lake)
     grid, floor_ft = build.make_grid(lake, floor_ft, west_ft, north_ft)
     grid["from_wgs84"] = build.fit_from_wgs84(lake, grid)
     values = lakegrid.encode_floor(floor_ft, grid["base_ft"], grid["step_ft"])
@@ -437,6 +436,18 @@ def test_surface_area_matches_the_report(lake_id, level_ft, table_acres):
     print(f"\n{lake_id} below {level_ft} ft: {acres:.1f}, report {table_acres} acres")
 
     assert acres == pytest.approx(table_acres, rel=0.01)
+
+
+def test_bundled_surveys_still_build_the_same_grid(lake):
+    if "gauge" not in lake:
+        pytest.skip("the lake is not bundled")
+    header, values = lakegrid.load(build.ASSETS / lake["id"])
+
+    built, built_values = build.make_asset(lake, *build.read_floor(lake))
+    built["grid"]["from_wgs84"] = build.fit_from_wgs84(lake, built["grid"])
+
+    assert built == header
+    assert np.array_equal(built_values, values)
 
 
 @needs_pueblo

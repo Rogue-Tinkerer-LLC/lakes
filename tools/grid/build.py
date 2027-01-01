@@ -16,6 +16,7 @@ import numpy as np
 import pyproj
 
 import lakegrid
+import soundings
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -133,6 +134,27 @@ def merge_cells(floor_ft, count):
     highest = np.fmax.reduce(np.fmax.reduce(blocks, axis=3), axis=1).astype("f8")
     steps_per_ft = round(1 / STEP_FT)
     return np.ceil(highest * steps_per_ft) / steps_per_ft
+
+
+def grid_soundings(lake, points, rings):
+    """The lake's own cells from soundings and the shore, like those of read_floor."""
+    settings = lake["points"]
+    floor_ft, west_ft, north_ft = soundings.make_floor(
+        points, rings, lake["cell_ft"], settings["longest_edge_ft"]
+    )
+    floor_ft = soundings.round_up(floor_ft + settings.get("to_datum_ft", 0), STEP_FT)
+    return floor_ft, west_ft, north_ft
+
+
+def read_floor(lake):
+    """The floor of the lake's own cells in feet, NaN for no data, and the grid's west
+    and north edges.
+    """
+    if "points" in lake:
+        survey = soundings.read_survey(surface_path(lake), lake["points"])
+        return grid_soundings(lake, *survey)
+    floor_ft, west_ft, north_ft = read_survey(lake)
+    return merge_cells(floor_ft, merged_cells(lake)), west_ft, north_ft
 
 
 def points_over(lake, grid, count):
@@ -324,8 +346,7 @@ def main():
         raise SystemExit(f"{lake['id']} has settings for its grid only, not its level")
     fetch(lake)
     pyproj.datadir.append_data_dir(str(PROJ_GRIDS))
-    floor_ft, west_ft, north_ft = read_survey(lake)
-    floor_ft = merge_cells(floor_ft, merged_cells(lake))
+    floor_ft, west_ft, north_ft = read_floor(lake)
     header, values = make_asset(lake, floor_ft, west_ft, north_ft)
     header["grid"]["from_wgs84"] = fit_from_wgs84(lake, header["grid"])
     assets = ASSETS / lake["id"]
