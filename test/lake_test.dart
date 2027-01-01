@@ -97,6 +97,22 @@ void main() {
       );
     });
 
+    test('takes a gauge that reads from a zero of its own', () {
+      final json = changed((lake) {
+        (lake['gauge'] as Map<String, Object?>)['sources'] = [
+          {'kind': 'state', 'station': 'LOCAL', 'zero_ft': 8831.2},
+        ];
+      });
+      final lake = Lake.decode(
+        json,
+        gzipGrid([
+          [0],
+        ]),
+      );
+
+      expect(lake.gaugeSources.single.station, 'LOCAL');
+    });
+
     test('reads how far east magnetic north is', () {
       final lake = lakeOf([
         [0],
