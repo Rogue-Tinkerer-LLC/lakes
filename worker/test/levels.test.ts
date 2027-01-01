@@ -1053,6 +1053,131 @@ describe('for Pinewood, read every 5 minutes', () => {
 	});
 });
 
+describe('after a gap in the readings', () => {
+	const pinewoodLake = lakes.find(({ id }) => id === 'pinewood')!;
+	const step = 5 * minute;
+	// Its real fall of 1.3 ft an hour, down to 6556.32 ft, after days at the level it starts from.
+	const fall = recorded(pinewood).slice(0, 240);
+	const end = fall.at(-1)!.time;
+	const flat = Array.from({ length: 800 }, (_, i) => ({
+		time: fall[0].time - (800 - i) * step,
+		feet: fall[0].feet,
+	}));
+
+	/** Asks for Pinewood when its gauge has given all it read up to now but for a gap. */
+	function askAfter(gap: number, now = end) {
+		vi.setSystemTime(now * 1000);
+		state = gives(stateBody, () =>
+			[...flat, ...fall].filter(({ time }) => time <= now && (time <= end - gap || time >= end)),
+		);
+		return askOne(pinewoodLake);
+	}
+
+	test('takes the level of the same fall with no gap', async () => {
+		expect(await askAfter(0)).toMatchObject({ water: { level: 6556.605 } });
+	});
+
+	test.each([1, 3, 8])('takes no level from before one of %i hours', async (hours) => {
+		expect(await askAfter(hours * hour)).toEqual({
+			error: 'READINGS_NOT_TRUSTED',
+			try_again_after: iso(end + hour),
+		});
+	});
+
+	test.each([1, 2])('drops a level from before one of %i hours, if lower since', async (hours) => {
+		const before = end - hours * hour;
+		const held = await askAfter(0, before);
+		expect(held).toMatchObject({ read_at: iso(before) });
+
+		expect(await askAfter(hours * hour)).toEqual({
+			error: 'READINGS_NOT_TRUSTED',
+			try_again_after: iso(end + hour),
+		});
+	});
+
+	test('keeps a level from before one if the water is no lower since', async () => {
+		const before = end - hour;
+		const held = await askAfter(0, before);
+		const readings = [...flat, ...fall].filter(({ time }) => time <= before);
+		vi.setSystemTime(end * 1000);
+		state = gives(stateBody, () => [...readings, { time: end, feet: held.water!.level }]);
+
+		expect(await askOne(pinewoodLake)).toMatchObject({
+			water: held.water,
+			read_at: held.read_at,
+			error: 'READINGS_NOT_TRUSTED',
+		});
+	});
+
+	test.each([0, 6])('takes none from 4 of the newest 8 after one of %i hours', async (hours) => {
+		// The other 4 are out of range, and yet the median of all 8 is in it.
+		vi.setSystemTime(end * 1000);
+		const newest = [6555.75, 6555.75, 6555.75, 6555.75, 6556.29, 6556.29, 6556.29, 6556.29].map(
+			(feet, i) => ({ time: end - (7 - i) * step, feet }),
+		);
+		const before = [...flat, ...fall].filter(({ time }) => time <= end - hours * hour - 8 * step);
+		state = gives(stateBody, () => [...before, ...newest]);
+
+		expect(await askOne(pinewoodLake)).toEqual({
+			error: 'READINGS_NOT_TRUSTED',
+			try_again_after: iso(end + hour),
+		});
+	});
+
+	describe.each([
+		['pinewood', 5 * minute],
+		['clear-creek', quarter],
+		['lake-isabel', quarter],
+		['pueblo', quarter],
+		['shadow-mountain', quarter],
+		['blue-mesa', hour],
+		['navajo', hour],
+	])('for %s', (id, spacing) => {
+		const one = lakes.find((lake) => lake.id === id)!;
+		const [source] = one.gauge.sources;
+		const level = one.level_ft.min + 2;
+		/** Three days of it, without the newest readings that are `missing`, by number. */
+		function give(missing: (i: number) => boolean, now = noon) {
+			vi.setSystemTime(now * 1000);
+			const all = readings({
+				now,
+				age: 0,
+				step: spacing,
+				count: (3 * day) / spacing,
+				rest: level - (source.zero_ft ?? 0),
+			});
+			const there = () => all.filter((_, i) => !missing(all.length - 1 - i));
+			usgs = gives(usgsBody, there);
+			state = gives(stateBody, there);
+			usace = gives(usaceBody, there);
+			return askOne(one);
+		}
+
+		test.each<[string, number[]]>([
+			['none', []],
+			['one', [3]],
+			['two', [1, 2]],
+			['two apart', [2, 6]],
+			['three', [4, 5, 6]],
+		])('has a level with %s missing of the newest', async (_, missing) => {
+			const answer = await give((i) => missing.includes(i));
+
+			expect(answer.water!.level).toBeCloseTo(level, 6);
+			expect(answer).toMatchObject({ read_at: iso(noon), source: source.kind });
+			expect(answer).not.toHaveProperty('error');
+		});
+
+		test('has one again at the 5th reading after a long gap', async () => {
+			const since = (count: number) => (i: number) =>
+				i >= count && i < count + 8 * (hour / spacing);
+			expect(await give(since(4))).toMatchObject({ error: 'READINGS_NOT_TRUSTED' });
+
+			await env.DB.batch(['lakes', 'sources'].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+			expect((await give(since(5))).water!.level).toBeCloseTo(level, 6);
+		});
+	});
+});
+
 test('answers for a lake it has not seen before', async () => {
 	await ask(lake);
 	const answer = await ask(lake, { ...lake, id: 'new-lake' });
