@@ -1053,6 +1053,28 @@ describe('for Pinewood, read every 5 minutes', () => {
 	});
 });
 
+test('takes a level from before an outage, until newer readings outnumber it', async () => {
+	// Known and accepted by the owner (2026-12-31): simplicity over a freshness rule per gauge.
+	const pinewoodLake = lakes.find(({ id }) => id === 'pinewood')!;
+	const step = 5 * minute;
+	// Its real fall of 1.3 ft an hour, down to 6556.32 ft, after days at the level it starts from.
+	const fall = recorded(pinewood).slice(0, 240);
+	const end = fall.at(-1)!.time;
+	const flat = Array.from({ length: 800 }, (_, i) => ({
+		time: fall[0].time - (i + 1) * step,
+		feet: fall[0].feet,
+	}));
+	const there = [...flat, ...fall].filter(({ time }) => time <= end - hour || time === end);
+	vi.setSystemTime(end * 1000);
+	state = gives(stateBody, () => there);
+
+	expect(there.at(-1)!.feet).toBe(6556.32);
+	expect(await askOne(pinewoodLake)).toMatchObject({
+		water: { level: 6557.48 },
+		read_at: iso(end),
+	});
+});
+
 test('answers for a lake it has not seen before', async () => {
 	await ask(lake);
 	const answer = await ask(lake, { ...lake, id: 'new-lake' });
