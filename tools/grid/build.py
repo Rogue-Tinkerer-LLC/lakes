@@ -137,9 +137,13 @@ def read_survey(lake):
     surface = surface_path(lake)
     info = json.loads(subprocess.check_output(["gdalinfo", "-json", str(surface)]))
     units_per_ft = lake.get("survey_m_per_ft", 1)
-    west_ft, width_ft, _, north_ft, _, height_ft = (
+    west_ft, width_ft, row_turn, north_ft, col_turn, height_ft = (
         number / units_per_ft for number in info["geoTransform"]
     )
+    if row_turn or col_turn:
+        raise SystemExit(
+            f"{surface} has rows or columns that do not run north and east"
+        )
     # A size in meters is a hair off a whole number of feet.
     width_ft, height_ft = round(width_ft, 6), round(height_ft, 6)
     if not width_ft == -height_ft == lake.get("survey_cell_ft", lake["cell_ft"]):

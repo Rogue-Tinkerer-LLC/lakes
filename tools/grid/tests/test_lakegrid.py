@@ -3,6 +3,7 @@
 import gzip
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import zipfile
@@ -244,6 +245,29 @@ def test_positions_in_meters_are_read_in_feet(write_survey):
     assert (west_ft, north_ft) == pytest.approx((1000.0, 10000.0))
     # Only positions are converted. The floors are in feet already.
     assert floor_ft.tolist() == [[8830.0, 8831.0]]
+
+
+@needs_gdal
+@pytest.mark.parametrize("turn", [(0.5, 0.0), (0.0, 0.5)])
+def test_survey_that_is_not_north_up_is_refused(write_survey, turn):
+    floors = np.full((2, 2), 4750.5, dtype="<f4")
+    lake = write_survey(floors, -9999.0, 1000.0, 9000.0, 5.0)
+    turned = build.RAW / "turned.vrt"
+    subprocess.run(
+        ["gdal_translate", "-q", str(build.surface_path(lake)), str(turned)],
+        check=True,
+    )
+    transform = f"1000, 5, {turn[0]}, 9000, {turn[1]}, -5"
+    text, count = re.subn(
+        "(<GeoTransform>).*(</GeoTransform>)",
+        rf"\g<1>{transform}\2",
+        turned.read_text(),
+    )
+    assert count == 1
+    turned.write_text(text)
+
+    with pytest.raises(SystemExit, match="north"):
+        build.read_survey(lake | {"surface": "turned.vrt"})
 
 
 @needs_gdal
