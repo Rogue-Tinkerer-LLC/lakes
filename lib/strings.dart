@@ -68,7 +68,8 @@ String surveyLicense({
             '$cellFt ft cell takes the shallowest of the measurements around it. '
             'Elevations are rounded up to 0.1 ft'
       : surveyCellFt == null
-      ? "This app keeps the survey's own cells. Elevations are rounded to 0.1 ft"
+      ? "This app keeps the survey's own cells. Elevations are rounded up to "
+            '0.1 ft'
       : "This app merges the survey's $surveyCellFt ft cells into $cellFt ft "
             'cells, each with the highest floor in it. Elevations are rounded '
             'up to 0.1 ft';

@@ -166,8 +166,8 @@ void main() {
     String survey(String title, int feet) =>
         'Lake floor data: Bureau of Reclamation, "$title". CC0 1.0, a public '
         'domain dedication.\n\n'
-        "This app keeps the survey's own cells. Elevations are rounded to 0.1 "
-        'ft, and ground above $feet ft is left out. Reclamation provides the '
+        "This app keeps the survey's own cells. Elevations are rounded up to "
+        '0.1 ft, and ground above $feet ft is left out. Reclamation provides the '
         'data "as is" and is not responsible for any mistake made in preparing '
         'it.';
     String sounded(String title, int feet) =>
@@ -188,8 +188,8 @@ void main() {
         'Lake floor data: Bureau of Reclamation, "Blue Mesa Reservoir 2019 '
             'Sedimentation Survey". Public domain, a work of the U.S. '
             'Government.\n\n'
-            "This app keeps the survey's own cells. Elevations are rounded to "
-            '0.1 ft, and ground above 7521 ft is left out. Reclamation gives '
+            "This app keeps the survey's own cells. Elevations are rounded up "
+            'to 0.1 ft, and ground above 7521 ft is left out. Reclamation gives '
             'no warranty with its report on the survey, and is not responsible '
             'for any mistake made in preparing the data.',
         'Lake floor data: U.S. Geological Survey, "Gridded bathymetry data '
