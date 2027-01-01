@@ -305,6 +305,7 @@ void main() {
         ['usace SPA Navajo.Elev.Inst.1Hour.0.DCP-rev'],
         24,
       ),
+      ('clear-creek', 'Clear Creek Reservoir', ['state CLRRESCO'], 24),
     ]) {
       test('$credited for $id', () {
         final lake = bundledLake(id);
@@ -317,7 +318,13 @@ void main() {
     }
   });
 
-  for (final id in ['blue-mesa', 'navajo', 'pueblo', 'shadow-mountain']) {
+  for (final id in [
+    'blue-mesa',
+    'clear-creek',
+    'navajo',
+    'pueblo',
+    'shadow-mountain',
+  ]) {
     group('the bundled $id', () {
       late Lake lake;
 

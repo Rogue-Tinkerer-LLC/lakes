@@ -20,11 +20,13 @@ import {
 	minute,
 	noon,
 	readings,
+	recorded,
 	stateBody,
 	stateLake,
 	usaceBody,
 	usgsBody,
 } from './fixtures';
+import clearCreek from './clear-creek.json';
 import navajo from './navajo.json';
 
 /** What a service answers when asked for its readings since a time. */
@@ -914,6 +916,86 @@ test('still counts what was logged under the station alone, once migrated', asyn
 	expect(await stored()).toEqual(now);
 	expect(await ask(lake, navajoLake)).toEqual(served);
 	expect(asked).toHaveLength(2);
+});
+
+describe.each([
+	{
+		id: 'clear-creek',
+		gauge: clearCreek,
+		zero: 8831.2,
+		// What the gauge says, and the elevation of that.
+		level: [14.41, 8845.61],
+		lowest: [8, 8839.2],
+		highest: [51.8, 8883],
+		jump: 4,
+		hours: 24,
+	},
+])('for $id', ({ id, gauge, zero, level, lowest, highest, jump, hours }) => {
+	const one = lakes.find((lake) => lake.id === id)!;
+	const real = recorded(gauge);
+	const last = real.at(-1)!.time;
+	const spacing = gauge.step_minutes * minute;
+	/** Three days of it at 20 ft over its lowest level, but for the newest 8. */
+	const steady = (newest: number) =>
+		gives(stateBody, () =>
+			readings({
+				now: last,
+				age: 0,
+				step: spacing,
+				count: (3 * day) / spacing,
+				rest: lowest[0] + 20,
+				newest: filled(8, newest),
+			}),
+		);
+
+	beforeEach(() => {
+		vi.setSystemTime(last * 1000);
+		state = gives(stateBody, () => real);
+	});
+
+	test('serves what its gauge read, as an elevation', async () => {
+		expect(level[0] + zero).toBeCloseTo(level[1], 6);
+		expect(await askOne(one)).toMatchObject({
+			water: { level: level[1], unit: 'ft' },
+			read_at: iso(last),
+			source: 'state',
+			use_until: iso(last + hours * hour),
+		});
+		expect(asked.map(({ searchParams }) => searchParams.get('abbrev'))).toEqual([gauge.station]);
+	});
+
+	test('drops the level when its life ends', async () => {
+		await askOne(one);
+		state = down;
+		vi.setSystemTime((last + hours * hour) * 1000);
+		expect(await askOne(one)).toMatchObject({ water: { level: level[1], unit: 'ft' } });
+		vi.setSystemTime((last + hours * hour + 1) * 1000);
+		expect(await askOne(one)).not.toHaveProperty('water');
+	});
+
+	test.each([
+		['lowest', lowest, -0.1],
+		['highest', highest, 0.1],
+	])('takes its %s level, and none past it', async (_, [feet, elevation], past) => {
+		const all = (feet: number) => gives(stateBody, () => real.map(({ time }) => ({ time, feet })));
+		state = all(feet + past);
+		expect(await askOne(one)).toMatchObject({ error: 'READINGS_NOT_TRUSTED' });
+
+		await env.DB.batch(['lakes', 'sources'].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
+		state = all(feet);
+		expect(await askOne(one)).toMatchObject({ water: { level: elevation, unit: 'ft' } });
+	});
+
+	test('takes a change of up to its limit', async () => {
+		const rest = lowest[0] + 20;
+		state = steady(rest - jump - 0.1);
+		expect(await askOne(one)).toMatchObject({ error: 'READINGS_NOT_TRUSTED' });
+
+		await env.DB.batch(['lakes', 'sources'].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
+		state = steady(rest - jump + 0.1);
+		const { water } = await askOne(one);
+		expect(water!.level).toBeCloseTo(rest - jump + 0.1 + zero, 6);
+	});
 });
 
 test('answers for a lake it has not seen before', async () => {

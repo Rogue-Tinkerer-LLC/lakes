@@ -1,6 +1,5 @@
 name = "Clear Creek Reservoir"
-# Settings for the grid only, so build.py does not write this lake's files yet. Its gauge
-# reads a height of its own, and how far that is from NAVD88 is not settled.
+# The gauge does not read in this datum. See its zero below.
 vertical_datum = "NAVD88"
 # Relative to data/raw/, like the paths under download.
 surface = "clear-creek/unpacked/Clear_Creek_Reservoir_Bathymetry_DEM.gdb"
@@ -11,17 +10,48 @@ survey_cell_ft = 1.0
 # foot. Its floors are in feet.
 survey_m_per_ft = 0.3048
 base_ft = 8800.0
-# The next whole foot over a foot above the spillway, 8881.2 ft. Look at it again once
-# there is a level limit: the limit must not be above this.
+# The next whole foot over a foot above the spillway, 8881.2 ft.
 highest_floor_ft = 8883.0
 # Sample points called deep are below this.
 deep_ft = 8835.0
+# 8.0 ft on the gauge. It has read 12.62 at least since 2005, and a faulty reading is often
+# 0.0. The floor goes down to 8819.7 ft.
+min_level_ft = 8839.2
+# 51.8 ft on the gauge, and all that the grid reaches. The gauge has read 51.74 at most in
+# the last ten years. It read 51.92 in June 2015 and 55.30 in 2009.
+max_level_ft = 8883.0
+# The lake has fallen 2.99 ft in a day at most since 2005.
+level_max_age_hours = 24
+
+# How far magnetic north is east of true north at 39.02 N, 106.26 W on this date. See
+# Pueblo's settings for the model and how to update it.
+magnetic_declination_deg = 8.04
+magnetic_declination_date = "2026-12-31"
+
+[gauge]
+# Two days of the readings it takes every 15 minutes.
+min_readings = 192
+# The largest real difference from 2005 to 2026 was 3.66 ft, in the rise of June 2016.
+max_jump_ft = 4.0
+
+[[gauge.sources]]
+kind = "state"
+station = "CLRRESCO"
+# The gauge reads its height over a zero of its own, and this is the zero in NAVD88. Not
+# confirmed: what is known of the gauge puts it from 8831.2 to 8831.7. This is the lowest,
+# which the state's storage for a level gives in the survey, because a lower zero makes
+# every depth shallower.
+zero_ft = 8831.2
 
 [source]
 publisher = "U.S. Geological Survey"
 title = "Gridded bathymetry data of Clear Creek Reservoir, Chaffee County, Colorado, 2016"
 url = "https://doi.org/10.5066/F7R49P0H"
 survey_year = 2016
+# A work of the U.S. Government, so it has no copyright: 17 U.S.C. 105. Its metadata asks
+# for credit to the U.S. Geological Survey, and says that it is for the most part in the
+# public domain.
+license = "Public Domain"
 
 [download]
 url = "https://www.sciencebase.gov/catalog/file/get/58a375c9e4b0c825128801e8?name=Clear_Creek_Reservoir_Bathymetry_DEM.gdb.zip"

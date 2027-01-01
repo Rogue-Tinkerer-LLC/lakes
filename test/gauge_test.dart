@@ -129,6 +129,29 @@ void main() {
     });
   });
 
+  for (final (id, level, refused) in [
+    // The gauge itself says 30.24 ft, which the server adds the zero to.
+    ('clear-creek', 8861.44, [30.24, 8839.1, 8883.1]),
+  ]) {
+    test('takes an elevation in the range of $id, and no other', () async {
+      final lake = bundledInfo(id);
+      Future<double?> taken(double feet) async => (await fetch(
+        () async => http.Response(
+          gaugeBody({id: gaugeLevel(feet, source: 'state')}),
+          200,
+        ),
+        of: [lake],
+      ))!.lakes[id]!.level?.feet;
+
+      for (final feet in [level, lake.minLevelFt, lake.maxLevelFt]) {
+        expect(await taken(feet), feet);
+      }
+      for (final feet in refused) {
+        expect(await taken(feet), isNull, reason: '$feet');
+      }
+    });
+  }
+
   test('knows every source the server can name', () async {
     for (final (name, source) in [
       ('usgs', LevelSource.usgs),

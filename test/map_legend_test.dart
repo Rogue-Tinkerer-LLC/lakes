@@ -1,8 +1,10 @@
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lakes/map_bands.dart';
 import 'package:lakes/map_colors.dart';
+import 'package:lakes/map_floor.dart';
 import 'package:lakes/map_image.dart';
 import 'package:lakes/map_legend.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,6 +24,28 @@ void main() {
     style: const TextStyle(fontSize: 13),
     textScaler: TextScaler.noScaling,
   );
+
+  test('the key has room for the deepest water of every lake', () {
+    for (final folder in Directory('assets/lakes').listSync()) {
+      final lake = grid.bundledLake(
+        folder.uri.pathSegments.lastWhere((part) => part.isNotEmpty),
+      );
+      final lowest = lake.floor.elevationFt(lowestValue(lake.floor));
+      double height(double mostFt) => LegendPainter.heightFor(
+        320,
+        const TextStyle(fontSize: 13),
+        TextScaler.noScaling,
+        mostFt: mostFt,
+      );
+
+      // What the map gives it. The lowest level can be far above the floor.
+      expect(
+        height(lake.maxLevelFt - lake.minLevelFt),
+        height(lake.maxLevelFt - lowest),
+        reason: lake.id,
+      );
+    }
+  });
 
   for (final (deepest, labels) in [
     (1, [(0, '0'), (300, '1')]),

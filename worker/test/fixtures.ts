@@ -53,6 +53,12 @@ export function readings({
 	})).reverse();
 }
 
+/** What a gauge read, cut from an answer of its service. A time with no reading is null. */
+export const recorded = (gauge: { from: string; step_minutes: number; feet: (number | null)[] }) =>
+	gauge.feet.flatMap((feet, i): Reading[] =>
+		feet === null ? [] : [{ time: at(gauge.from) + i * gauge.step_minutes * minute, feet }],
+	);
+
 export const filled = (count: number, feet: number) => Array<number>(count).fill(feet);
 
 export const usgsBody = (readings: Reading[]) =>

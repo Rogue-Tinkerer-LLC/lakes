@@ -65,6 +65,7 @@ void main() {
       [for (final lake in lakes) (lake.id, lake.name)],
       [
         ('blue-mesa', 'Blue Mesa Reservoir'),
+        ('clear-creek', 'Clear Creek Reservoir'),
         ('navajo', 'Navajo Reservoir'),
         ('pueblo', 'Pueblo Reservoir'),
         ('shadow-mountain', 'Shadow Mountain Lake'),

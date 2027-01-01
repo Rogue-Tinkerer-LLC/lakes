@@ -104,7 +104,13 @@ void main() {
   });
 
   test('north is where the star says, all over every lake', () {
-    for (final id in ['blue-mesa', 'navajo', 'pueblo', 'shadow-mountain']) {
+    for (final id in [
+      'blue-mesa',
+      'clear-creek',
+      'navajo',
+      'pueblo',
+      'shadow-mountain',
+    ]) {
       final vectors = jsonDecode(
         File('tools/grid/lakes/$id/vectors.json').readAsStringSync(),
       ) as List<Object?>;

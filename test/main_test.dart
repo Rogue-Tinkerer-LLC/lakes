@@ -45,6 +45,7 @@ void main() {
       WidgetTester tester, {
       double? entered,
       double? gauge,
+      Future<void> Function()? use,
     }) async {
       final now = DateTime.now();
       if (entered != null) {
@@ -79,6 +80,7 @@ void main() {
       await tester.runAsync(app.main);
       await tester.pump();
       await untilLakeOpens(tester);
+      await use?.call();
       final screen = tester.widget<DepthScreen>(find.byType(DepthScreen));
       // Close the app and let its retry timer run out.
       await tester.pumpWidget(const SizedBox());
@@ -114,6 +116,7 @@ void main() {
           [for (final lake in screen.lakes) lake.name],
           [
             'Blue Mesa Reservoir',
+            'Clear Creek Reservoir',
             'Navajo Reservoir',
             'Pueblo Reservoir',
             'Shadow Mountain Lake',
@@ -122,6 +125,45 @@ void main() {
         expect(await loadLastLake(), opened);
       });
     }
+
+    testWidgets('is not needed to open any lake from the menu', (tester) async {
+      await launch(
+        tester,
+        use: () async {
+          // The alarm for a missing level goes on and on.
+          Future<void> settle() async {
+            for (var i = 0; i < 5; i++) {
+              await tester.pump(const Duration(milliseconds: 100));
+            }
+          }
+
+          final screen = find.byType(DepthScreen);
+          for (final lake in tester.widget<DepthScreen>(screen).lakes) {
+            await tester.tap(find.byTooltip('Open navigation menu'));
+            await settle();
+            await tester.tap(find.widgetWithText(ListTile, lake.name));
+            await settle();
+
+            final waited = Stopwatch()..start();
+            while (screen.evaluate().isEmpty ||
+                tester.widget<DepthScreen>(screen).lake.id != lake.id) {
+              if (waited.elapsed.inSeconds >= 10) fail('No ${lake.name}.');
+              await tester.runAsync(
+                () => Future<void>.delayed(const Duration(milliseconds: 20)),
+              );
+              await tester.pump();
+            }
+            expect(
+              find.descendant(
+                of: find.byType(AppBar),
+                matching: find.text(lake.name),
+              ),
+              findsOneWidget,
+            );
+          }
+        },
+      );
+    });
 
     testWidgets("from the gauge is the opened lake's own", (tester) async {
       final at = DateTime.now();

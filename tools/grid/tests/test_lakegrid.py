@@ -349,6 +349,8 @@ def test_bundled_gauge_can_be_looked_up(bundled):
         assert ("parameter" in source) == (source["kind"] == "usgs")
         assert ("office" in source) == (source["kind"] == "usace")
         assert source["kind"] == "state" or "from_usgs" not in source
+        # A level is over the zero of the gauge that reads it.
+        assert source.get("zero_ft", 0) < header["level_ft"]["min"]
 
 
 def test_bundled_grid_agrees_with_its_header(lake, bundled):
@@ -436,7 +438,9 @@ def test_vectors_do_not_need_a_floor_at_the_cut(monkeypatch):
 
 
 def test_lake_without_a_gauge_is_not_built(monkeypatch):
-    monkeypatch.setattr("sys.argv", ["build.py", "clear-creek"])
+    settings = {key: value for key, value in PUEBLO.items() if key != "gauge"}
+    monkeypatch.setattr("sys.argv", ["build.py", "pueblo"])
+    monkeypatch.setattr(build, "load_settings", lambda lake_id: settings)
     monkeypatch.setattr(build, "fetch", lambda lake: pytest.fail("went on"))
 
     with pytest.raises(SystemExit, match="grid only"):

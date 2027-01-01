@@ -1,0 +1,64 @@
+{
+  "format": 3,
+  "id": "clear-creek",
+  "name": "Clear Creek Reservoir",
+  "source": {
+    "publisher": "U.S. Geological Survey",
+    "title": "Gridded bathymetry data of Clear Creek Reservoir, Chaffee County, Colorado, 2016",
+    "url": "https://doi.org/10.5066/F7R49P0H",
+    "survey_year": 2016,
+    "license": "Public Domain"
+  },
+  "horizontal_datum": "WGS84",
+  "vertical_datum": "NAVD88",
+  "grid": {
+    "file": "floor.gz",
+    "rows": 667,
+    "cols": 1827,
+    "west_ft": 1278334.054959,
+    "north_ft": 14174096.309955,
+    "cell_ft": 5.0,
+    "survey_cell_ft": 1.0,
+    "base_ft": 8800.0,
+    "step_ft": 0.1,
+    "highest_floor_ft": 8883.0,
+    "from_wgs84": {
+      "lon0": -106.259,
+      "lat0": 39.02,
+      "easting_ft": [
+        1282845.157538,
+        284028.014572,
+        5037.931058,
+        -11.407416,
+        -4003.226079,
+        54.655865
+      ],
+      "northing_ft": [
+        14172406.460121,
+        -3930.023597,
+        364097.954342,
+        1561.430543,
+        -29.24656,
+        29.789952
+      ]
+    }
+  },
+  "level_ft": {
+    "min": 8839.2,
+    "max": 8883.0
+  },
+  "level_max_age_hours": 24,
+  "gauge": {
+    "min_readings": 192,
+    "max_jump_ft": 4.0,
+    "sources": [
+      {
+        "kind": "state",
+        "station": "CLRRESCO",
+        "zero_ft": 8831.2
+      }
+    ]
+  },
+  "magnetic_declination_deg": 8.04,
+  "magnetic_declination_date": "2026-12-31"
+}
