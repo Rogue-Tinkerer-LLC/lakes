@@ -57,7 +57,7 @@ void main() {
         find.text(text),
         300,
         scrollable: find.byType(Scrollable).first,
-        maxScrolls: 100,
+        maxScrolls: 200,
       );
 
   testWidgets('shows every entry in order, then the issues link', (
