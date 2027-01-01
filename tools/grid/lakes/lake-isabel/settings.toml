@@ -36,12 +36,6 @@ shore_ft = 8478.0
 # The shortest that leaves no hole in the lake.
 longest_edge_ft = 125.0
 
-[gauge]
-# Two days of the readings it takes every 15 minutes.
-min_readings = 192
-# The largest real difference from 2016 to 2026 was 1.38 ft, in the rise of October 2026.
-max_jump_ft = 2.0
-
 [[gauge.sources]]
 kind = "state"
 station = "LKISBLCO"

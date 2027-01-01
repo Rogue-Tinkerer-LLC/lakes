@@ -49,8 +49,6 @@
   },
   "level_max_age_hours": 24,
   "gauge": {
-    "min_readings": 192,
-    "max_jump_ft": 4.0,
     "sources": [
       {
         "kind": "state",

@@ -23,15 +23,6 @@ level_max_age_hours = 24
 magnetic_declination_deg = 8.36
 magnetic_declination_date = "2026-12-27"
 
-[gauge]
-# Two days of the readings it takes every hour.
-min_readings = 48
-# Real differences passed this in 139 hours from 2015 to 2026, in fast rises such as the
-# flood of October 2026, which reached 11.62 ft. The level is refused in such hours, by
-# choice, rather than believe a fault of that size. The one great fault, in May 2017, was
-# 12.24 ft.
-max_jump_ft = 4.0
-
 [[gauge.sources]]
 kind = "usace"
 office = "SPA"

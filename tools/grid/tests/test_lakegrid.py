@@ -406,10 +406,7 @@ def test_bundled_gauge_can_be_looked_up(lake, bundled):
     gauge = header["gauge"]
 
     assert header["level_max_age_hours"] > 0
-    # The most that 3 days have held. Only Pinewood is read every 5 minutes.
-    most = 864 if lake["id"] == "pinewood" else 288
-    assert 0 < gauge["min_readings"] < most
-    assert gauge["max_jump_ft"] > 0
+    assert list(gauge) == ["sources"]
     assert gauge["sources"]
     for source in gauge["sources"]:
         assert source["station"]

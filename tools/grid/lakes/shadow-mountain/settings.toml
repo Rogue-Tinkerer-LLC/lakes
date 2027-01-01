@@ -19,13 +19,6 @@ level_max_age_hours = 168
 magnetic_declination_deg = 7.95
 magnetic_declination_date = "2026-12-27"
 
-[gauge]
-# Two days of the readings it takes every 15 minutes.
-min_readings = 192
-# The largest real difference from 2014 to 2026 was 0.73 ft. The lake was once drawn
-# down 2.0 ft in a day, in January 2011.
-max_jump_ft = 2.5
-
 [[gauge.sources]]
 kind = "state"
 station = "SHARESCO"

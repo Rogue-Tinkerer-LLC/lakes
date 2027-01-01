@@ -29,12 +29,6 @@ lat0 = 38.27
 per_deg_lon = 14.551
 per_deg_lat = -0.440
 
-[gauge]
-# Two days of the readings it takes every 15 minutes.
-min_readings = 192
-# The lake rose 7.4 ft in its fastest week.
-max_jump_ft = 3.0
-
 [[gauge.sources]]
 kind = "usgs"
 station = "USGS-07099350"

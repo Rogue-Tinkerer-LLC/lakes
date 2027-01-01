@@ -28,12 +28,6 @@ level_max_age_hours = 24
 magnetic_declination_deg = 8.04
 magnetic_declination_date = "2026-12-31"
 
-[gauge]
-# Two days of the readings it takes every 15 minutes.
-min_readings = 192
-# The largest real difference from 2005 to 2026 was 3.66 ft, in the rise of June 2016.
-max_jump_ft = 4.0
-
 [[gauge.sources]]
 kind = "state"
 station = "CLRRESCO"

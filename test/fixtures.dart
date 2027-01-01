@@ -27,8 +27,6 @@ const dlon = 0.000057;
 const cellFt = 5 * feetPerMetre;
 
 const puebloGauge = {
-  'min_readings': 192,
-  'max_jump_ft': 3.0,
   'sources': [
     {'kind': 'usgs', 'station': 'USGS-07099350', 'parameter': '62614'},
     {'kind': 'state', 'station': 'PUERESCO', 'from_usgs': 'USGS-07099350'},
@@ -37,8 +35,6 @@ const puebloGauge = {
 
 /// The state's alone, read once an hour.
 const hourlyGauge = {
-  'min_readings': 48,
-  'max_jump_ft': 4.0,
   'sources': [
     {'kind': 'state', 'station': 'HOURLY'},
   ],
@@ -46,8 +42,6 @@ const hourlyGauge = {
 
 /// The Army Corps of Engineers' alone, as at Navajo.
 const usaceGauge = {
-  'min_readings': 48,
-  'max_jump_ft': 4.0,
   'sources': [
     {
       'kind': 'usace',

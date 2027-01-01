@@ -170,8 +170,6 @@ Its tables are `row_runs` = 0, 2, 3, `run_col` = 1, 4, 0, `run_values` = 0, 2, 3
 | `gauge.sources[].parameter` | What to ask for. Only `usgs` has it. The state's is always `ELEV` |
 | `gauge.sources[].from_usgs` | The U.S. Geological Survey's gauge whose readings the state passes on. Left out when the gauge is not theirs |
 | `gauge.sources[].zero_ft` | The elevation of the gauge's zero in the vertical datum, which the server adds to every reading. Left out when the gauge reads elevations |
-| `gauge.min_readings` | The fewest readings in the last 3 days to trust, about two days' worth |
-| `gauge.max_jump_ft` | The most that the median of the newest 8 readings may differ from the median of the last 3 days |
 | `ellipsoid_to_datum_ft` | Pueblo only. Converts a GPS height to the vertical datum, see below |
 | `msl_to_datum_ft` | Pueblo only. Feet to add to a mean sea level altitude reported by a phone |
 | `magnetic_declination_deg` | Degrees that magnetic north is east of true north at the lake |

@@ -43,13 +43,6 @@ longest_edge_ft = 150.0
 # 0.04 ft high.
 to_datum_ft = -5.5
 
-[gauge]
-# Two days of the readings it takes every 5 minutes.
-min_readings = 576
-# The water moves by up to 16.24 ft by this measure, in March 2026, so a lower limit would
-# refuse real levels. That leaves the range as the only guard.
-max_jump_ft = 18.0
-
 # It reads in the grid's datum, so it has no zero. The shift is in the floor already.
 [[gauge.sources]]
 kind = "state"
