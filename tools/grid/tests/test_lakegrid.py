@@ -248,7 +248,7 @@ def test_positions_in_meters_are_read_in_feet(write_survey):
 
 
 @needs_gdal
-@pytest.mark.parametrize("turn", [(0.5, 0.0), (0.0, 0.5)])
+@pytest.mark.parametrize("turn", [(0.5, 0.5), (0.5, 0.0), (0.0, 0.5)])
 def test_survey_that_is_not_north_up_is_refused(write_survey, turn):
     floors = np.full((2, 2), 4750.5, dtype="<f4")
     lake = write_survey(floors, -9999.0, 1000.0, 9000.0, 5.0)
