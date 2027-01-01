@@ -30,8 +30,8 @@ Versions before 1.2.0 do not use our server. They ask the U.S. Geological Survey
 
 The app saves these in its private storage on your phone:
 
-- **The water level you typed** for each lake, and when. The app stops using it after 7 days at most, or 24 hours at some lakes, and deletes it the next time that lake's map is open. A new level you type replaces it.
-- **The last gauge level** for each lake, with where it came from and its time. The app uses it for up to 7 days, or 24 hours at some lakes. It stays until a newer one replaces it.
+- **The water level you typed** for each lake, and when. The app stops using it after 7 days at most, or less at some lakes, and deletes it the next time that lake's map is open. A new level you type replaces it.
+- **The last gauge level** for each lake, with where it came from and its time. The app uses the gauge level for up to 7 days, or less at some lakes. The gauge level stays on your phone until a newer one replaces it, or until our server answers that it has no level for that lake. If your phone cannot reach our server, the gauge level stays.
 - **The map you opened last.**
 - **Your settings.**
 - **Your agreement to the terms of service**, as the date of the terms, a fingerprint of their exact text (a SHA-256 hash), and the time you agreed.

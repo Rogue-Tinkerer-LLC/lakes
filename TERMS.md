@@ -29,8 +29,8 @@ To work out a depth, the App needs two things:
 
 The App takes the floor height away from the water level. The water level is one of these:
 
-- **A level you type.** The App uses it for up to 7 days, or 24 hours at some lakes, even if the gauge has a newer one.
-- **A level from the gauge.** A gauge is a station that records the water level. The App uses it when you have not typed a level. It is an estimate too, and it can lag behind the lake. The App uses it for up to 7 days after the reading, or 24 hours at some lakes. It shows you where the level came from and how old it is.
+- **A level you type.** The App uses it for up to 7 days, or less at some lakes, even if the gauge has a newer one.
+- **A level from the gauge.** A gauge is a station that records the water level. The App uses it when you have not typed a level. It is an estimate too, and it can lag behind the lake. The App uses it for up to 7 days after the reading, or less at some lakes. It shows you where the level came from and how old it is.
 
 The lookup can fail or stop for good. Without a water level, the App shows no depth.
 
@@ -111,11 +111,11 @@ The App collects nothing, except the rough location the Privacy Policy explains.
 
 ## 9. The data, and who we are not
 
-The lake floor data comes from the Bureau of Reclamation, a federal agency that runs dams. Water levels come from the U.S. Geological Survey (USGS), the Colorado Division of Water Resources, and the U.S. Army Corps of Engineers. The About and Licenses pages give the details for each lake.
+The lake floor data comes from the Bureau of Reclamation, a federal agency that runs dams, and from the U.S. Geological Survey (USGS). Water levels come from the U.S. Geological Survey (USGS), the Colorado Division of Water Resources, and the U.S. Army Corps of Engineers. The About and Licenses pages give the details for each lake.
 
 The Bureau of Reclamation gives no warranty for its data. It is not responsible for how we prepared it.
 
-Recent USGS readings are not final and may change. USGS releases them on the condition that neither USGS nor the U.S. Government is liable for damages from their use.
+Recent USGS readings are not final and may change. USGS releases its readings and its lake floor data on the condition that neither USGS nor the U.S. Government is liable for damages from their use.
 
 The State of Colorado requires us to include this notice:
 
