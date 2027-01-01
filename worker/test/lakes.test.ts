@@ -23,6 +23,7 @@ test.each(Object.entries(files))('can read %s', (path, lake) => {
 	for (const source of lake.gauge.sources) {
 		expect(['usgs', 'state', 'usace']).toContain(source.kind);
 		expect(source.station).toEqual(expect.any(String));
+		if ('zero_ft' in source) expect(source.zero_ft).toEqual(expect.any(Number));
 		if (source.kind === 'usgs') expect(source.parameter).toEqual(expect.any(String));
 		if (source.kind === 'usace') expect(source.office).toEqual(expect.any(String));
 	}

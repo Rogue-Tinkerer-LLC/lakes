@@ -939,6 +939,80 @@ describe('notices', () => {
 	}
 	const messages = () => sent.map(({ body }) => body.message);
 
+	describe('about a lake whose gauge reads from a zero of its own', () => {
+		const withZero = (zero_ft: number): Lake => ({
+			...lake,
+			level_ft: { min: 8800, max: 8877 },
+			gauge: { ...lake.gauge, sources: [{ kind: 'state', station: 'LOCAL', zero_ft }] },
+		});
+		const local = withZero(8831.2);
+		const served = {
+			water: { level: 8861.44, unit: 'ft' },
+			read_at: iso(noon),
+			source: 'state',
+			use_until: iso(noon + 7 * day),
+			refresh_after: iso(attempt(1)),
+		};
+		const stored = async () =>
+			(
+				await env.DB.prepare(
+					'SELECT DISTINCT station, feet FROM readings ORDER BY station, feet',
+				).all()
+			).results;
+
+		beforeEach(() => {
+			state = gives(stateBody, () => feed([], 30.24));
+		});
+
+		test('serves and logs elevations', async () => {
+			expect(await finish([local])).toEqual(served);
+			expect(await stored()).toEqual([{ station: 'LOCAL/8831.2', feet: 8861.44 }]);
+			expect(asked[0].searchParams.get('abbrev')).toBe('LOCAL');
+		});
+
+		test('holds the level while it stands, and no longer', async () => {
+			await finish([local]);
+			clock(attempt(1));
+			state = gives(stateBody, () => feed([], 30.24).slice(-10));
+			expect(await finish([local])).toMatchObject({
+				water: served.water,
+				error: 'READINGS_NOT_TRUSTED',
+			});
+
+			clock(attempt(1) + hour);
+			state = gives(stateBody, () => feed([], 30.14).slice(-10));
+			expect(await finish([local])).not.toHaveProperty('water');
+		});
+
+		test.each([
+			['a change of over 3 ft', () => feed(filled(20, 33.3), 30.24)],
+			['elevations, which it then adds its zero to', () => feed([], 8861.44)],
+		])('refuses %s, and names the station alone in the warning', async (_, make) => {
+			state = gives(stateBody, make);
+
+			expect(await finish([local])).toMatchObject({ error: 'READINGS_NOT_TRUSTED' });
+			expect(messages()).toEqual([
+				'The state source (LOCAL) of test-lake gave readings whose values failed the checks.',
+			]);
+		});
+
+		test('starts afresh when the zero is corrected', async () => {
+			await finish([local]);
+			const corrected = withZero(8830.7);
+			vi.setSystemTime((noon + minute) * 1000);
+			// Not the level of the old zero, even before the next attempt.
+			expect(await finish([corrected])).not.toHaveProperty('water');
+
+			clock(attempt(1));
+			state = gives(stateBody, () => feed([], 30.24));
+			expect(await finish([corrected])).toMatchObject({ water: { level: 8860.94, unit: 'ft' } });
+			expect(await stored()).toEqual([
+				{ station: 'LOCAL/8830.7', feet: 8860.94 },
+				{ station: 'LOCAL/8831.2', feet: 8861.44 },
+			]);
+		});
+	});
+
 	describe('about Blue Mesa, whose gauge is hourly and whose level is good for a day', () => {
 		const blueMesa = lakes.find(({ id }) => id === 'blue-mesa')!;
 		const hourly = (newest: number[] = []) =>

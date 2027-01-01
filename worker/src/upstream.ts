@@ -103,9 +103,15 @@ function reading(time: unknown, feet: unknown): Reading[] {
 	return [{ time: Math.floor(ms / 1000), feet: feet as number }];
 }
 
+/** To 0.001 ft, since adding leaves float residue. */
+const raise = ({ time, feet }: Reading, zeroFt: number): Reading => ({
+	time,
+	feet: Math.round((feet + zeroFt) * 1000) / 1000,
+});
+
 /**
- * The source's readings since a time, at least one, or what it did instead in plain words. Those
- * never quote an error, which could hold the address.
+ * The source's readings since a time, as elevations, at least one, or what it did instead in plain
+ * words. Those never quote an error, which could hold the address.
  */
 export async function ask(
 	source: Source,
@@ -128,7 +134,9 @@ export async function ask(
 		});
 		if (response.status !== 200) return `answered with HTTP status ${response.status}`;
 		const readings = parse(await response.text());
-		return readings.length > 0 ? readings : unreadable;
+		if (readings.length === 0) return unreadable;
+		const { zero_ft } = source;
+		return zero_ft === undefined ? readings : readings.map((one) => raise(one, zero_ft));
 	} catch (error) {
 		if (error instanceof SyntaxError) return unreadable;
 		return Object(error).name === 'TimeoutError' ? 'took too long to answer' : 'gave no answer';
