@@ -197,6 +197,8 @@ class _DepthScreenState extends State<DepthScreen> {
   }
 
   void _onHide() {
+    // Or it would count as typed on the return.
+    if (_isTyping) _useTyped();
     _stopCompass();
     _tick?.cancel();
     _tick = null;

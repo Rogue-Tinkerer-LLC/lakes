@@ -409,6 +409,43 @@ void main() {
       expect(lookups, hasLength(2));
     });
 
+    testWidgets(
+      'a level is as old as its typing, when the app is left at once',
+      (tester) async {
+        await show(tester);
+        await tester.enterText(levelField, '4861');
+        await go(tester, away);
+        now = noon.add(const Duration(hours: 4));
+        await go(tester, back);
+        await tester.pump(typingPause);
+
+        expect(
+          [for (final level in stored) (level?.feet, level?.setAt)],
+          [(4861, noon)],
+        );
+      },
+    );
+
+    for (final (name, text) in [
+      ('nothing typed', null),
+      ('a number that is refused', '12'),
+    ]) {
+      testWidgets('leaving with $name stores nothing', (tester) async {
+        await show(tester, savedLevel: typed);
+        if (text != null) await tester.enterText(levelField, text);
+        await go(tester, away);
+        now = noon.add(const Duration(hours: 4));
+        await go(tester, back);
+        await tester.pump(typingPause);
+
+        expect(stored, isEmpty);
+        expect(
+          find.text('Enter 4751.7 to 4898.7 ft.'),
+          text == null ? findsNothing : findsOneWidget,
+        );
+      });
+    }
+
     testWidgets('the checks go on once the app is back', (tester) async {
       await show(tester, savedLevel: typed);
       await go(tester, away);
