@@ -38,7 +38,7 @@ The tests in `test_lakegrid.py` need only the repository. The tests in `test_sur
 
 ## What the tool does
 
-1. It reads the survey surface as it is, in the survey's own cells. Nothing is resampled, moved, or averaged. Where a lake sets `survey_cell_ft` smaller than its `cell_ft`, the survey's cells that fill one of the lake's are merged into it, with the highest floor in it, rounded up to 0.1 ft. So no cell is deeper than any part of the survey it covers. Only Navajo does this, from 5 ft cells to 10 ft.
+1. It reads the survey surface as it is, in the survey's own cells. Nothing is resampled, moved, or averaged. Where a lake sets `survey_cell_ft` smaller than its `cell_ft`, the survey's cells that fill one of the lake's are merged into it, with the highest floor in it, rounded up to 0.1 ft. So no cell is deeper than any part of the survey it covers. Only Navajo does this, from 5 ft cells to 10 ft. Where a survey's positions are in meters, the lake sets `survey_m_per_ft`, the meters in one foot, and the tool divides them by it. Floors are never converted, so a survey must have them in feet.
 2. It drops every cell with a floor above the lake's `highest_floor_ft` and trims the grid to what is left.
 3. It stores each floor elevation as a 16-bit integer, rounded to 0.1 ft.
 4. It fits the formula that turns a WGS84 position into the survey's own coordinates.

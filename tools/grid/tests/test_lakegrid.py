@@ -3,6 +3,8 @@
 import gzip
 import hashlib
 import json
+import shutil
+import subprocess
 
 import numpy as np
 import pyproj
@@ -31,6 +33,10 @@ VALUES = np.array([[0, 100, 200], [300, 400, 65535]], dtype="<u2")
 
 PUEBLO = build.load_settings("pueblo")
 
+needs_gdal = pytest.mark.skipif(
+    not shutil.which("gdalinfo"), reason="GDAL is not installed"
+)
+
 
 @pytest.fixture(scope="module", params=build.lake_ids())
 def lake(request):
@@ -44,6 +50,32 @@ def bundled(lake):
 
 def read(lat, lon):
     return lakegrid.read_floor(GRID, VALUES, lat, lon).item()
+
+
+@pytest.fixture
+def write_survey(tmp_path, monkeypatch):
+    """Puts a survey in an empty data/raw/, and returns the settings that read it."""
+    monkeypatch.setattr(build, "RAW", tmp_path)
+
+    def write(floors, nodata, west, north, cell):
+        # ENVI takes the plain bytes of the array.
+        floors.tofile(tmp_path / "survey")
+        rows, cols = floors.shape
+        data_type = {"<f4": 4, "<f8": 5}[floors.dtype.str]
+        (tmp_path / "survey.hdr").write_text(
+            f"ENVI\nsamples = {cols}\nlines = {rows}\nbands = 1\n"
+            f"data type = {data_type}\nbyte order = 0\n"
+            f"data ignore value = {nodata!r}\n"
+        )
+        corners = [west, north, west + cols * cell, north - rows * cell]
+        subprocess.run(
+            ["gdal_translate", "-q", "-a_ullr", *map(repr, corners)]
+            + [str(tmp_path / "survey"), str(tmp_path / "survey.tif")],
+            check=True,
+        )
+        return PUEBLO | {"surface": "survey.tif"}
+
+    return write
 
 
 def test_encode_rounds_to_the_step_and_marks_no_data():
@@ -180,6 +212,23 @@ def test_asset_takes_its_cells_and_base_from_the_settings():
     assert (grid["cell_ft"], grid["base_ft"]) == (10.0, 7100.0)
     assert values.tolist() == [[1000]]
     assert header["level_ft"] == {"min": 7200.0, "max": 7520.0}
+
+
+@needs_gdal
+def test_positions_in_meters_are_read_in_feet(write_survey):
+    floors = np.array([[8830.0, 8831.0]], dtype="<f4")
+    lake = write_survey(floors, -9999.0, 304.8, 3048.0, 0.3048)
+    lake |= {"cell_ft": 5.0, "survey_cell_ft": 1.0}
+
+    with pytest.raises(SystemExit):
+        build.read_survey(lake)
+    with pytest.raises(SystemExit):
+        build.read_survey(lake | {"survey_m_per_ft": 1200 / 3937})
+
+    floor_ft, west_ft, north_ft = build.read_survey(lake | {"survey_m_per_ft": 0.3048})
+    assert (west_ft, north_ft) == pytest.approx((1000.0, 10000.0))
+    # Only positions are converted. The floors are in feet already.
+    assert floor_ft.tolist() == [[8830.0, 8831.0]]
 
 
 def test_merged_cells_take_the_highest_floor():

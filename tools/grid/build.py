@@ -86,7 +86,12 @@ def read_survey(lake):
     """
     surface = surface_path(lake)
     info = json.loads(subprocess.check_output(["gdalinfo", "-json", str(surface)]))
-    west_ft, width_ft, _, north_ft, _, height_ft = info["geoTransform"]
+    units_per_ft = lake.get("survey_m_per_ft", 1)
+    west_ft, width_ft, _, north_ft, _, height_ft = (
+        number / units_per_ft for number in info["geoTransform"]
+    )
+    # A size in meters is a hair off a whole number of feet.
+    width_ft, height_ft = round(width_ft, 6), round(height_ft, 6)
     if not width_ft == -height_ft == lake.get("survey_cell_ft", lake["cell_ft"]):
         raise SystemExit(f"{surface} has cells of {width_ft} by {-height_ft} ft")
     cols, rows = info["size"]
