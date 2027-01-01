@@ -4,6 +4,7 @@ import csv
 import functools
 import json
 import subprocess
+from pathlib import Path
 
 import numpy as np
 import pyproj
@@ -313,6 +314,20 @@ def test_fitted_formula_matches_the_accurate_pipeline(lake, any_bundled):
     )
 
     assert misfit_ft.max() <= 0.2
+
+
+@pytest.mark.skipif(
+    not all((build.PROJ_GRIDS / name).exists() for name in PUEBLO["proj_grids"]),
+    reason="correction grids are not in data/raw/ (see tools/grid/README.md)",
+)
+def test_saved_positions_match_the_accurate_pipeline():
+    path = Path(__file__).parent / "pueblo_positions.json"
+    for point in json.loads(path.read_text()):
+        found = build.pipeline(PUEBLO, "wgs84_to_grid").transform(
+            point["lon"], point["lat"], errcheck=True
+        )
+        expected = (point["easting_ft"], point["northing_ft"])
+        assert found == pytest.approx(expected, abs=0.002)
 
 
 def test_points_away_from_the_center_find_their_cell(lake, any_bundled):

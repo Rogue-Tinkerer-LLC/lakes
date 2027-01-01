@@ -5,6 +5,7 @@ import hashlib
 import json
 import shutil
 import subprocess
+from pathlib import Path
 
 import numpy as np
 import pyproj
@@ -406,6 +407,36 @@ def test_vectors_match_the_bundled_grid(lake, bundled):
     assert found == pytest.approx(expected, abs=0.01, nan_ok=True)
     assert readings.count(None) >= 10
     assert len(readings) - readings.count(None) >= 40
+
+
+def exact_positions(lake, grid):
+    """Longitude, latitude, easting, and northing from the exact conversion."""
+    if "proj_grids" not in lake:
+        return build.points_over(lake, grid, 101)
+    # Pueblo's conversion needs correction grids that are not in the repository, so
+    # these are saved from it. test_survey.py checks them where the grids are.
+    path = Path(__file__).parent / f"{lake['id']}_positions.json"
+    points = json.loads(path.read_text())
+    return tuple(
+        np.array([point[key] for point in points])
+        for key in ("lon", "lat", "easting_ft", "northing_ft")
+    )
+
+
+def test_fitted_formula_matches_the_exact_conversion(lake, bundled):
+    grid = bundled[0]["grid"]
+    lon, lat, easting, northing = exact_positions(lake, grid)
+    fitted_easting, fitted_northing = lakegrid.to_grid_ft(grid, lat, lon)
+    misfit_ft = np.hypot(fitted_easting - easting, fitted_northing - northing).max()
+    print(f"\n{lake['id']}: largest misfit {misfit_ft:.5f} ft")
+
+    # The points reach past every edge of the grid.
+    east_ft = grid["west_ft"] + grid["cols"] * grid["cell_ft"]
+    south_ft = grid["north_ft"] - grid["rows"] * grid["cell_ft"]
+    assert easting.min() < grid["west_ft"] < east_ft < easting.max()
+    assert northing.min() < south_ft < grid["north_ft"] < northing.max()
+    # 4% of the smallest cell. Pueblo's is 0.155 ft over a finer lattice.
+    assert misfit_ft <= 0.2
 
 
 @pytest.mark.parametrize(
