@@ -6,6 +6,10 @@ const appName = 'Colorado Lake Depths';
 /// Under every reading, and next to every map.
 const caution = 'Estimate only. Not for navigation.';
 
+/// Under the caution, on a lake whose survey is soundings.
+const betweenLines =
+    'Depths here are estimated between survey lines. Rocks there may be missed.';
+
 // About.
 String version(String name, String build) => 'Version $name ($build)';
 String disclaimer(int year) =>

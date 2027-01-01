@@ -465,6 +465,7 @@ class _DepthScreenState extends State<DepthScreen> {
     final inset = MediaQuery.viewPaddingOf(context).bottom;
     // Not inside the Scaffold, which hides these.
     final keyboard = max(0.0, MediaQuery.viewInsetsOf(context).bottom - inset);
+    final notes = [if (widget.lake.longestEdgeFt != null) strings.betweenLines];
     return PopScope(
       // Back closes an open menu first.
       canPop: !_panelOpen || _menuOpen,
@@ -500,28 +501,46 @@ class _DepthScreenState extends State<DepthScreen> {
         body: SafeArea(
           // The map goes on behind the system's bar.
           bottom: false,
-          child: MainLayout(
-            keyboard: keyboard,
-            map: _depthMap(),
-            panel: DropPanel(
-              open: _panelOpen,
-              onClose: _closePanel,
-              onHeight: (height) {
-                if (height != _panelHeight) {
-                  setState(() => _panelHeight = height);
-                }
-              },
-              child: LayoutBuilder(
-                builder: (context, constraints) =>
-                    _panelRows(context, constraints.maxWidth),
+          child: LayoutBuilder(
+            builder: (context, constraints) => MainLayout(
+              // It goes over the notes first, which leaves more of the panel.
+              keyboard: max(
+                0,
+                keyboard -
+                    LakeNotes.heightIn(
+                      context,
+                      notes,
+                      constraints.maxWidth - 32,
+                    ),
               ),
-            ),
-            caution: Padding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, max(2, inset)),
-              child: const Text(
-                strings.caution,
-                style: TextStyle(fontSize: 16, height: 1.1),
-                textAlign: TextAlign.center,
+              map: _depthMap(),
+              panel: DropPanel(
+                open: _panelOpen,
+                onClose: _closePanel,
+                onHeight: (height) {
+                  if (height != _panelHeight) {
+                    setState(() => _panelHeight = height);
+                  }
+                },
+                child: LayoutBuilder(
+                  builder: (context, constraints) =>
+                      _panelRows(context, constraints.maxWidth),
+                ),
+              ),
+              caution: Padding(
+                padding: EdgeInsets.fromLTRB(16, 0, 16, max(2, inset)),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      strings.caution,
+                      style: TextStyle(fontSize: 16, height: 1.1),
+                      textAlign: TextAlign.center,
+                    ),
+                    LakeNotes(notes),
+                  ],
+                ),
               ),
             ),
           ),
@@ -727,6 +746,51 @@ class LakeTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       FittedBox(fit: BoxFit.scaleDown, child: Text(name));
+}
+
+/// What is true of this lake and not of every one, under the caution.
+class LakeNotes extends StatelessWidget {
+  const LakeNotes(this.notes, {super.key});
+
+  final List<String> notes;
+
+  static const _style = TextStyle(fontSize: 14, height: 1.1);
+  static const _gap = 3.0;
+
+  /// Larger, they would take most of the map.
+  static const _maxScale = 1.5;
+
+  /// The height they will have, for what the keyboard can cover.
+  static double heightIn(
+    BuildContext context,
+    List<String> notes,
+    double width,
+  ) => [
+    for (final note in notes)
+      _gap +
+          textSize(
+            context,
+            note,
+            _style,
+            maxWidth: width,
+            maxScale: _maxScale,
+          ).height,
+  ].fold(0, (all, height) => all + height);
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    maxScaleFactor: _maxScale,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final note in notes)
+          Padding(
+            padding: const EdgeInsets.only(top: _gap),
+            child: Text(note, style: _style, textAlign: TextAlign.center),
+          ),
+      ],
+    ),
+  );
 }
 
 const _smallStyle = TextStyle(fontSize: 16);

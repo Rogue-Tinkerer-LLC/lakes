@@ -65,6 +65,7 @@ String lakeJson({
   int format = 3,
   int maxLevelAgeHours = 168,
   Map<String, Object?> gauge = puebloGauge,
+  double? longestEdgeFt,
 }) => jsonEncode({
   'format': format,
   'id': id,
@@ -84,6 +85,7 @@ String lakeJson({
     'west_ft': -cellFt / 2,
     'north_ft': cellFt / 2,
     'cell_ft': cellFt,
+    'longest_edge_ft': ?longestEdgeFt,
     'base_ft': 4700.0,
     'step_ft': 0.1,
     'highest_floor_ft': 4900.0,
@@ -127,15 +129,20 @@ List<int> gzipGrid(List<List<int?>> rows) {
 
 /// A lake whose grid holds these raw values, tenths of a foot above 4700, where
 /// null is no data. The grid can go on for more [cols], with no data.
-Lake lakeOf(List<List<int?>> rows, {int? cols, int maxLevelAgeHours = 168}) =>
-    Lake.decode(
-      lakeJson(
-        rows: rows.length,
-        cols: cols ?? rows.first.length,
-        maxLevelAgeHours: maxLevelAgeHours,
-      ),
-      gzipGrid(rows),
-    );
+Lake lakeOf(
+  List<List<int?>> rows, {
+  int? cols,
+  int maxLevelAgeHours = 168,
+  double? longestEdgeFt,
+}) => Lake.decode(
+  lakeJson(
+    rows: rows.length,
+    cols: cols ?? rows.first.length,
+    maxLevelAgeHours: maxLevelAgeHours,
+    longestEdgeFt: longestEdgeFt,
+  ),
+  gzipGrid(rows),
+);
 
 /// What the app knows of a lake it ships with before its map is opened.
 LakeInfo bundledInfo(String id) =>

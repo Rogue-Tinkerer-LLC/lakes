@@ -504,6 +504,153 @@ void main() {
     }
   });
 
+  group('the notes of a lake', () {
+    final plate = find
+        .ancestor(
+          of: find.text(strings.caution),
+          matching: find.byType(ColoredBox),
+        )
+        .first;
+
+    /// The caution and then the [notes], in this order, each whole and with
+    /// nothing over it, down to [bottom].
+    void expectNotes(WidgetTester tester, List<String> notes, double bottom) {
+      var end = tester.getRect(find.byType(AppBar)).bottom;
+      for (final text in [strings.caution, ...notes]) {
+        final found = find.text(text);
+        expect(found.hitTestable(), findsOneWidget, reason: text);
+        final rect = tester.getRect(found);
+        expect(rect.top, greaterThanOrEqualTo(end), reason: text);
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.descendant(of: found, matching: find.byType(RichText)),
+        );
+        expect(
+          paragraph.getMaxIntrinsicHeight(paragraph.size.width),
+          lessThanOrEqualTo(paragraph.size.height),
+        );
+        expect(
+          paragraph.getMinIntrinsicWidth(double.infinity),
+          lessThanOrEqualTo(paragraph.size.width),
+        );
+        end = rect.bottom;
+      }
+      expect(end, moreOrLessEquals(bottom));
+      expect(tester.takeException(), isNull);
+    }
+
+    /// What its file says of the lake, and the notes that come of it.
+    final cases = [
+      ((longestEdgeFt: 125.0), [strings.betweenLines]),
+    ];
+
+    for (final (facts, notes) in cases) {
+      void noteThem() =>
+          lake = lakeOf(floors, longestEdgeFt: facts.longestEdgeFt);
+
+      for (final size in const [Size(320, 640), Size(360, 800)]) {
+        for (final scale in [1.0, 1.5, 2.0, 3.0]) {
+          testWidgets('${notes.length} under the caution, below the key, at '
+              '$size and scale $scale', (tester) async {
+            noteThem();
+            await show(tester, size: size, scale: scale);
+            await fixAt(tester, speedMps: 5, accuracyM: 6);
+
+            expectNotes(tester, notes, size.height - 24);
+            final bar = tester.getRect(plate);
+            expect(bar.bottom, size.height);
+            expect(bar.width, size.width);
+            final key = tester.getRect(find.byType(MapLegend));
+            expect(key.bottom, moreOrLessEquals(bar.top));
+            final boat = tester.getTopLeft(cells) + marksOf(tester).boat!;
+            expect(boat.dy, lessThan(key.top));
+          });
+        }
+      }
+
+      for (final scale in [1.0, 1.5, 2.0]) {
+        testWidgets('${notes.length} make way for the keyboard at scale '
+            '$scale', (tester) async {
+          const size = Size(320, 640);
+          noteThem();
+          await show(tester, size: size, scale: scale);
+          await fixAt(tester);
+          final map = tester.getSize(find.byType(DepthMap));
+          await openPanel(tester);
+          final field = find.byType(TextField);
+          await tester.ensureVisible(field);
+          await tester.pump();
+          await tester.tap(field);
+          await tester.pump();
+          tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+          tester.view.padding = const FakeViewPadding(top: 32);
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+
+          expect(tester.getSize(find.byType(DepthMap)), map);
+          final caution = find.text(strings.caution);
+          expect(caution.hitTestable(), findsOneWidget);
+          final at = tester.getRect(caution);
+          expect(at.bottom, moreOrLessEquals(size.height - 300));
+          final typing = tester.getRect(find.byType(EditableText));
+          expect(typing.bottom, lessThanOrEqualTo(at.top));
+          expect(
+            typing.top,
+            greaterThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom),
+          );
+
+          tester.view.viewInsets = FakeViewPadding.zero;
+          tester.view.padding = const FakeViewPadding(top: 32, bottom: 24);
+          await tester.pump();
+          expect(find.text(notes.last).hitTestable(), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+
+    for (final (name, theme) in [('light', lightTheme), ('dark', darkTheme)]) {
+      testWidgets('have the color of the caution in the $name theme', (
+        tester,
+      ) async {
+        final (facts, notes) = cases.last;
+        lake = lakeOf(floors, longestEdgeFt: facts.longestEdgeFt);
+        await show(tester, theme: theme);
+
+        for (final text in [strings.caution, ...notes]) {
+          final style = tester
+              .renderObject<RenderParagraph>(
+                find.descendant(
+                  of: find.text(text),
+                  matching: find.byType(RichText),
+                ),
+              )
+              .text
+              .style!;
+          // The test of the theme holds this one to its contrast.
+          expect(style.color, theme.colorScheme.onSurface, reason: text);
+          expect(style.fontFamily, fontFamily);
+          expect(
+            find.ancestor(of: find.text(text), matching: plate),
+            findsOneWidget,
+          );
+        }
+      });
+    }
+
+    for (final (id, notes) in [
+      ('pueblo', <String>[]),
+      ('lake-isabel', [strings.betweenLines]),
+      ('pinewood', [strings.betweenLines]),
+    ]) {
+      testWidgets('are ${notes.length} at $id', (tester) async {
+        lake = bundledLake(id);
+        await show(tester);
+
+        expect(tester.widget<LakeNotes>(find.byType(LakeNotes)).notes, notes);
+        expectNotes(tester, notes, 776);
+      });
+    }
+  });
+
   group('the panel', () {
     final button = find.byIcon(Icons.anchor);
     final field = find.byType(TextField);

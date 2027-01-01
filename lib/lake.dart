@@ -42,6 +42,7 @@ class LakeInfo {
        declinationDeg = (lake['magnetic_declination_deg'] as num).toDouble(),
        highestFloorFt = (grid['highest_floor_ft'] as num).toDouble(),
        surveyCellFt = (grid['survey_cell_ft'] as num?)?.toDouble(),
+       longestEdgeFt = (grid['longest_edge_ft'] as num?)?.toDouble(),
        area = GridArea.decode(grid);
 
   static const supportedFormat = 3;
@@ -86,6 +87,10 @@ class LakeInfo {
   /// The size of the survey's own cells, where the grid merges them into larger
   /// ones. Null where the grid has the survey's own.
   final double? surveyCellFt;
+
+  /// The longest gap between soundings that the floor was made across. Null
+  /// where the survey is a surface.
+  final double? longestEdgeFt;
 
   /// Where the lake is.
   final GridArea area;
