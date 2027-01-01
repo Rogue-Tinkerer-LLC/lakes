@@ -3,10 +3,10 @@
 [![License: MPL 2.0](https://img.shields.io/badge/license-MPL--2.0-blue)](LICENSE)
 [![Dart ^3.14.4](https://img.shields.io/badge/Dart-%5E3.14.4-blue?logo=dart)](https://dart.dev)
 
-Colorado Lake Depths is a depth map of four lakes for Android and iPhone. Pueblo Reservoir, Shadow
-Mountain Lake, and Blue Mesa Reservoir are in Colorado. Navajo Reservoir is in New Mexico and Colorado.
-The app is for reference only. It shows estimated depths, worked out from a survey of each lake floor
-and the lake's water level.
+Colorado Lake Depths is a depth map of seven lakes for Android and iPhone. Pueblo Reservoir, Shadow
+Mountain Lake, Blue Mesa Reservoir, Clear Creek Reservoir, Lake Isabel, and Pinewood Reservoir are in
+Colorado. Navajo Reservoir is in New Mexico and Colorado. The app is for reference only. It shows
+estimated depths, worked out from a survey of each lake floor and the lake's water level.
 
 **Estimate only. Not for navigation.** Nothing in the app measures the water. We make no claim about
 how accurate any depth is, or that any water is safe.
@@ -17,8 +17,9 @@ how accurate any depth is, or that any water is safe.
 </p>
 
 Not affiliated with Lake Pueblo State Park, Colorado Parks and Wildlife, the State of Colorado, New
-Mexico State Parks, the State of New Mexico, the Bureau of Reclamation, the U.S. Geological Survey,
-the U.S. Army Corps of Engineers, the National Park Service, or the U.S. Forest Service.
+Mexico State Parks, the State of New Mexico, Larimer County, Pueblo Water, the Bureau of Reclamation,
+the U.S. Geological Survey, the U.S. Army Corps of Engineers, the National Park Service, or the U.S.
+Forest Service.
 
 ## What it shows
 
@@ -29,8 +30,8 @@ the U.S. Army Corps of Engineers, the National Park Service, or the U.S. Forest 
 - Your speed, while you move over the lake
 
 The water level comes from the lake gauge, or you can type one in. Each map is stored in the app, so it
-needs no signal once it has a level for that lake. A level is used for up to 7 days, or up to 24 hours
-at Blue Mesa Reservoir and Navajo Reservoir.
+needs no signal once it has a level for that lake. A level is used for up to 7 days, or less at some
+lakes.
 
 ## Privacy
 
@@ -69,6 +70,26 @@ the gauges below. One request is for every lake, so it does not say which one yo
   survey's 5 ft cells into 10 ft cells, each with the highest floor in it.
 - **Navajo Reservoir water level:** U.S. Army Corps of Engineers,
   [Navajo](https://water.usace.army.mil/overview/spa/locations/navajo).
+- **Clear Creek Reservoir lake floor:** U.S. Geological Survey,
+  [Gridded bathymetry data of Clear Creek Reservoir, Chaffee County, Colorado, 2016](https://doi.org/10.5066/F7R49P0H).
+  The U.S. Geological Survey gives no warranty for this data. The app merges the survey's 1 ft cells into
+  5 ft cells, each with the highest floor in it.
+- **Clear Creek Reservoir water level:** Colorado Division of Water Resources,
+  [station CLRRESCO](https://dwr.state.co.us/Tools/Stations/CLRRESCO).
+- **Lake Isabel floor:** Bureau of Reclamation,
+  [Lake Isabel 2012 Reservoir Survey](https://www.usbr.gov/tsc/techreferences/reservoir.html).
+  Public domain, a work of the U.S. Government. Reclamation gives no warranty with its report on the
+  survey, and is not responsible for any mistake made in preparing the data. The app makes the floor
+  from the survey's soundings.
+- **Lake Isabel water level:** Colorado Division of Water Resources,
+  [station LKISBLCO](https://dwr.state.co.us/Tools/Stations/LKISBLCO).
+- **Pinewood Reservoir lake floor:** Bureau of Reclamation,
+  [Pinewood Reservoir - Rattlesnake Dam 2012 Bathymetric Survey](https://www.usbr.gov/tsc/techreferences/reservoir.html).
+  Public domain, a work of the U.S. Government. Reclamation gives no warranty with its report on the
+  survey, and is not responsible for any mistake made in preparing the data. The app makes the floor
+  from the survey's soundings.
+- **Pinewood Reservoir water level:** Colorado Division of Water Resources,
+  [station PINRESCO](https://dwr.state.co.us/Tools/Stations/PINRESCO).
 
 ## Building from source
 
@@ -88,7 +109,7 @@ flutter run --dart-define=FAKE_FIX=38.2700,-104.7800
 ```
 
 The survey grids are already in `assets/lakes/`. The tool in `tools/grid` rebuilds them from
-Reclamation's data. See [its README](tools/grid/README.md).
+Reclamation's and the U.S. Geological Survey's data. See [its README](tools/grid/README.md).
 
 ## Support
 
