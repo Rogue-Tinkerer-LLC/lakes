@@ -39,6 +39,13 @@ void main() {
       'the State of Colorado',
     ),
     ('an hourly lake', hourlyInfo, '24 hours', 2023, 'the State of Colorado'),
+    (
+      'Clear Creek',
+      bundledInfo('clear-creek'),
+      '24 hours',
+      2016,
+      'the State of Colorado',
+    ),
   ]) {
     testWidgets('Help is right for $name', (tester) async {
       tester.view.physicalSize = const Size(360, 100000);
@@ -56,8 +63,11 @@ void main() {
             "leaves out readings that look wrong. If the phone's clock is far "
             'ahead, the level can look too old to use.',
         'A level you enter replaces the gauge level. It is used for $limit, or '
-            'until you enter another. Enter the elevation of the lake surface '
-            'in feet, as the gauge pages give it. The X only clears the field '
+            'until you enter another. '
+            '${lake.gaugeZeroFt == null ? 'Enter the elevation of the lake '
+                      'surface in feet, as the gauge pages give it.' : 'Enter '
+                      'the number the gauge page gives, or the elevation of the '
+                      'lake surface, in feet.'} The X only clears the field '
             'so you can type. It does not bring the gauge level back. A typing '
             'mistake or an old level makes every depth wrong.',
         'The survey is from $year. The app does not know about silt, rocks, '

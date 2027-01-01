@@ -387,16 +387,28 @@ class _DepthScreenState extends State<DepthScreen> {
       return;
     }
     final lake = widget.lake;
-    final feet = parseFeet(_field.text, lake.minLevelFt, lake.maxLevelFt);
+    final zeroFt = lake.gaugeZeroFt;
+    final feet = parseLevel(
+      _field.text,
+      lake.minLevelFt,
+      lake.maxLevelFt,
+      zeroFt,
+    );
     if (feet == null) {
       // The level in use stays until a good one replaces it, since a bad one
       // may only be half typed.
       _refusalUnseen = true;
+      final min = lake.minLevelFt.toStringAsFixed(1);
+      final max = lake.maxLevelFt.toStringAsFixed(1);
       setState(
-        () => _note = strings.levelOutOfRange(
-          lake.minLevelFt.toStringAsFixed(1),
-          lake.maxLevelFt.toStringAsFixed(1),
-        ),
+        () => _note = zeroFt == null
+            ? strings.levelOutOfRange(min, max)
+            : strings.levelOffBothScales(
+                min,
+                max,
+                (lake.minLevelFt - zeroFt).toStringAsFixed(1),
+                (lake.maxLevelFt - zeroFt).toStringAsFixed(1),
+              ),
       );
       return;
     }
@@ -593,6 +605,8 @@ class _DepthScreenState extends State<DepthScreen> {
                     children: [
                       for (final line in [
                         _describeLevel(level),
+                        if (widget.lake.gaugeZeroFt case final zeroFt?)
+                          describeOnGauge(level.feet, zeroFt),
                         strings.levelUntil(
                           _describeEnd(context, level.until, widget.now()),
                         ),

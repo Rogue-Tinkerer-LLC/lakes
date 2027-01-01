@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -1277,6 +1278,115 @@ void main() {
       expect(tester.testTextInput.isVisible, isTrue);
       expect(find.textContaining('Enter 47'), findsNothing);
       expect(stored, everyElement(isNull));
+    });
+  });
+
+  group("the gauge's own number", () {
+    /// A lake with the range and the gauge of a real one.
+    Lake lakeLike(String id) {
+      final real = bundledInfo(id);
+      final lake = jsonDecode(lakeJson(cols: 1)) as Map<String, Object?>;
+      (lake['grid'] as Map)['base_ft'] = real.minLevelFt;
+      lake['level_ft'] = {'min': real.minLevelFt, 'max': real.maxLevelFt};
+      lake['gauge'] = {
+        ...hourlyGauge,
+        'sources': [
+          {'kind': 'state', 'station': 'LOCAL', 'zero_ft': real.gaugeZeroFt},
+        ],
+      };
+      return Lake.decode(
+        jsonEncode(lake),
+        gzipGrid([
+          [0],
+        ]),
+      );
+    }
+
+    for (final (id, feet, number, typedLine, gaugeLine, depth, refusal) in [
+      (
+        'clear-creek',
+        8861.44,
+        '30.24',
+        '8861.4 ft (gauge 30.2)',
+        '8861.44 ft (gauge 30.24)',
+        '22 ft',
+        'Enter 8839.2 to 8883.0 ft, or 8.0 to 51.8 on the gauge.',
+      ),
+      (
+        'lake-isabel',
+        8476.39,
+        '72.89',
+        '8476.3 ft (gauge 72.8)',
+        '8476.39 ft (gauge 72.89)',
+        '22 ft',
+        'Enter 8453.5 to 8477.5 ft, or 50.0 to 74.0 on the gauge.',
+      ),
+    ]) {
+      testWidgets('is taken at $id, and so is the elevation', (tester) async {
+        final onLake = lakeLike(id);
+        await show(tester, onLake: onLake);
+        await fixAt(tester, 0);
+        await tester.enterText(levelField, number);
+        await tester.pump(typingPause);
+
+        expect(readout(depth), findsOneWidget);
+        expectRow('Water level', typedLine);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pump();
+        final typed = tester.widget<TextField>(levelField).controller!.text;
+        expect(typed, typedLine.split(' ').first);
+
+        await tester.enterText(levelField, '$feet');
+        await tester.pump(typingPause);
+        expect(readout(depth), findsOneWidget);
+        expectRow('Water level', typedLine);
+
+        // Between the scales.
+        await tester.enterText(levelField, '1000');
+        await tester.pump(typingPause);
+        expect(find.text(refusal), findsOneWidget);
+        expectRow('Water level', typedLine);
+        expect(stored, hasLength(2));
+      });
+
+      testWidgets(
+        'is stored as an elevation at $id, and back after a restart',
+        (tester) async {
+          final onLake = lakeLike(id);
+          await show(tester, onLake: onLake);
+          await tester.enterText(levelField, number);
+          await tester.pump(typingPause);
+          final kept = stored.single!;
+          expect('${kept.feet}', typedLine.split(' ').first);
+          expect(kept.source, LevelSource.typed);
+
+          await tester.pumpWidget(const SizedBox());
+          location = StreamController();
+          final read = SavedLevel.fromJson(kept.toJson());
+          await show(tester, onLake: onLake, savedLevel: read);
+          expectRow('Water level', typedLine);
+          expect(stored, hasLength(1));
+        },
+      );
+
+      testWidgets('is beside the level of the gauge at $id', (tester) async {
+        await show(
+          tester,
+          onLake: lakeLike(id),
+          savedGaugeLevel: SavedLevel(feet, LevelSource.state, noon),
+        );
+        expectRow('Water level', gaugeLine);
+      });
+    }
+
+    testWidgets('is not taken or shown where there is no zero', (tester) async {
+      await show(tester, savedLevel: typed);
+      expect(find.textContaining('(gauge'), findsNothing);
+      await tester.enterText(levelField, '30.24');
+      await tester.pump(typingPause);
+
+      expect(find.text('Enter 4751.7 to 4898.7 ft.'), findsOneWidget);
+      expect(stored, isEmpty);
     });
   });
 

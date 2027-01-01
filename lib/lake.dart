@@ -40,6 +40,7 @@ class LakeInfo {
          for (final source in gauge['sources'] as List<Object?>)
            GaugeSource.decode(source as Map<String, Object?>),
        ],
+       gaugeZeroFt = _zeroFt(gauge, level),
        declinationDeg = (lake['magnetic_declination_deg'] as num).toDouble(),
        highestFloorFt = (grid['highest_floor_ft'] as num).toDouble(),
        surveyCellFt = (grid['survey_cell_ft'] as num?)?.toDouble(),
@@ -54,6 +55,25 @@ class LakeInfo {
       throw FormatException('Unsupported lake format: ${lake['format']}');
     }
     return lake;
+  }
+
+  /// The zero of the first source that has one.
+  static double? _zeroFt(
+    Map<String, Object?> gauge,
+    Map<String, Object?> level,
+  ) {
+    for (final source in gauge['sources'] as List<Object?>) {
+      if ((source as Map<String, Object?>)['zero_ft'] case final num zero) {
+        final apart = scalesApart(
+          zero.toDouble(),
+          (level['min'] as num).toDouble(),
+          (level['max'] as num).toDouble(),
+        );
+        assert(apart, 'A level could be on either scale with a zero of $zero');
+        return apart ? zero.toDouble() : null;
+      }
+    }
+    return null;
   }
 
   /// The name of the lake's folder. Saved levels are filed under it, so it
@@ -83,6 +103,10 @@ class LakeInfo {
   /// Where our server looks up the level, first choice first. For the credits.
   final List<GaugeSource> gaugeSources;
 
+  /// The elevation of the gauge's own zero, where its page gives the height
+  /// above that. Null where it gives elevations.
+  final double? gaugeZeroFt;
+
   /// How far magnetic north is east of true north.
   final double declinationDeg;
 
@@ -100,6 +124,11 @@ class LakeInfo {
   /// Where the lake is.
   final GridArea area;
 }
+
+/// Whether no number can be both an elevation from [minFt] to [maxFt] and such
+/// a level above a gauge's zero at [zeroFt].
+bool scalesApart(double zeroFt, double minFt, double maxFt) =>
+    zeroFt.abs() > maxFt - minFt;
 
 /// Everything known about one lake, from its bundled `lake.json` and grid.
 class Lake extends LakeInfo {

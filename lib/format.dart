@@ -9,6 +9,19 @@ String describeDepth(Depth depth, {String dry = strings.dryOrVeryShallow}) =>
       DepthFeet(:final feet) => strings.feet(feet),
     };
 
+/// A level as an elevation and as the gauge's page gives it, from its zero at
+/// [zeroFt]. To a hundredth, as that page is, and rounded down.
+String describeOnGauge(double feet, double zeroFt) {
+  // What comes out just under a hundredth is meant to be it.
+  final hundredths = (feet * 100 + 1e-6).floor();
+  final onGauge = hundredths - (zeroFt * 100).round();
+  return strings.levelOnGauge(_hundredths(hundredths), _hundredths(onGauge));
+}
+
+/// With one decimal or two.
+String _hundredths(int count) =>
+    (count / 100).toStringAsFixed(count % 10 == 0 ? 1 : 2);
+
 int wholeMph(double metresPerSecond) => (metresPerSecond * mphPerMps).round();
 
 String formatAge(Duration age) {

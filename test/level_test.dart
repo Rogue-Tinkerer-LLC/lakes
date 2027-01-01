@@ -255,6 +255,51 @@ void main() {
     });
   });
 
+  group('parseLevel', () {
+    for (final (name, zero, min, max, low, high, number, feet) in [
+      ('Clear Creek', 8831.2, 8839.2, 8883.0, '8.0', '51.8', '30.24', 8861.4),
+      ('Lake Isabel', 8403.5, 8453.5, 8477.5, '50.0', '74.0', '72.89', 8476.3),
+    ]) {
+      test('takes both scales at $name', () {
+        double? parse(String text) => parseLevel(text, min, max, zero);
+
+        expect(parse(number), feet);
+        expect(parse('$feet'), feet);
+        for (final (text, end) in [(low, min), (high, max)]) {
+          expect(parse(text), end);
+          expect(parse('$end'), end);
+        }
+        for (final text in [
+          '${double.parse(low) - 0.1}',
+          '${double.parse(high) + 0.1}',
+          '1000',
+          '${min - 0.1}',
+          '${max + 0.1}',
+          '-5',
+          '',
+          'NaN',
+          'Infinity',
+          '1e300',
+        ]) {
+          expect(parse(text), isNull, reason: text);
+        }
+        // Each tenth of the gauge is one of the lake, without float residue.
+        for (var i = 0; i <= ((max - min) * 10).round(); i++) {
+          final typed = (double.parse(low) + i / 10).toStringAsFixed(1);
+          expect(
+            parse(typed)!.toStringAsFixed(1),
+            (min + i / 10).toStringAsFixed(1),
+          );
+        }
+      });
+    }
+
+    test('takes elevations alone at a lake with no zero', () {
+      expect(parseLevel('4861.7', 4751.7, 4898.7, null), 4861.7);
+      expect(parseLevel('30.24', 4751.7, 4898.7, null), isNull);
+    });
+  });
+
   group('depthOver', () {
     test('keeps the foot when the level is just that far over the floor', () {
       // A floor as the grid computes it: 4860.3.

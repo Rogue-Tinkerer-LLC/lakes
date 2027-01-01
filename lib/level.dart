@@ -115,14 +115,27 @@ class SavedLevel {
   });
 }
 
+double? _number(String text) =>
+    double.tryParse(text.trim().replaceAll(',', ''));
+
 /// Reads typed feet, rounded down to a tenth, or null when it is not a number
 /// from [min] to [max].
 double? parseFeet(String text, double min, double max) {
-  final feet = double.tryParse(text.trim().replaceAll(',', ''));
+  final feet = _number(text);
   if (feet == null || !(feet >= min && feet <= max)) return null;
   // Not a plain floor, since 4861.7 * 10 can come out just under 48617.
   final tenths = (feet * 10).round();
   return (tenths / 10 > feet ? tenths - 1 : tenths) / 10;
+}
+
+/// Reads a typed level as [parseFeet] does. Where the gauge reads from a zero of
+/// its own, at [zeroFt], its number will do too. Both give the elevation.
+double? parseLevel(String text, double min, double max, double? zeroFt) {
+  final feet = parseFeet(text, min, max);
+  final number = _number(text);
+  if (feet != null || zeroFt == null || number == null) return feet;
+  // The sum can come out just past an end, or just under a tenth.
+  return parseFeet((number + zeroFt).toStringAsFixed(6), min, max);
 }
 
 /// The level depths are computed from, and the last moment that it is.

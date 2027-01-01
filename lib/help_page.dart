@@ -40,7 +40,10 @@ class HelpPage extends StatelessWidget {
                 ),
               ),
               _Entry(strings.helpLookupTitle, strings.helpLookup(limit)),
-              _Entry(strings.helpTypeTitle, strings.helpType(limit)),
+              _Entry(
+                strings.helpTypeTitle,
+                strings.helpType(limit, onGauge: lake.gaugeZeroFt != null),
+              ),
               const _Entry(strings.helpNoLevelTitle, strings.helpNoLevel),
               const _Section(strings.helpReadingsTitle),
               const _Entry(strings.helpDepthTitle, strings.helpDepth),

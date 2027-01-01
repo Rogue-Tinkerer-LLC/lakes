@@ -219,12 +219,21 @@ String levelInfo(String limit) =>
 const ft = 'ft';
 const clearLevel = 'Clear the field';
 String levelOutOfRange(String min, String max) => 'Enter $min to $max ft.';
+String levelOffBothScales(
+  String min,
+  String max,
+  String gaugeMin,
+  String gaugeMax,
+) => 'Enter $min to $max ft, or $gaugeMin to $gaugeMax on the gauge.';
 
 // Where the level in use came from.
 String typedLevel(String age) => 'Entered $age';
 String usgsLevel(String age) => 'USGS gauge, $age';
 String stateLevel(String age) => 'State gauge, $age';
 String usaceLevel(String age) => 'Army Corps gauge, $age';
+
+/// Where the gauge's page gives the height above its own zero.
+String levelOnGauge(String feet, String gauge) => '$feet ft (gauge $gauge)';
 
 /// The time is the phone's own, with the date unless that is today.
 String levelUntil(String time) => 'Applied until $time';
@@ -254,12 +263,16 @@ String helpLookup(String limit) =>
     'readings that look wrong. If the phone\'s clock is far ahead, the level can '
     'look too old to use.';
 const helpTypeTitle = 'Your own level';
-String helpType(String limit) =>
+
+/// With [onGauge], the gauge's page gives the height above its own zero.
+String helpType(String limit, {bool onGauge = false}) =>
     'A level you enter replaces the gauge level. It is used for $limit, or until '
-    'you enter another. Enter the elevation of the lake surface in feet, as the '
-    'gauge pages give it. The X only clears the field so you can type. It does '
-    'not bring the gauge level back. A typing mistake or an old level makes '
-    'every depth wrong.';
+    'you enter another. '
+    '${onGauge ? 'Enter the number the gauge page gives, or the elevation of '
+              'the lake surface, in feet.' : 'Enter the elevation of the lake '
+              'surface in feet, as the gauge pages give it.'} '
+    'The X only clears the field so you can type. It does not bring the gauge '
+    'level back. A typing mistake or an old level makes every depth wrong.';
 const helpNoLevelTitle = 'Enter the water level';
 const helpNoLevel =
     'This message means the app has no level, so it cannot show a depth or '

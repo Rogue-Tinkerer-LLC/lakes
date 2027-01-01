@@ -111,7 +111,28 @@ void main() {
       );
 
       expect(lake.gaugeSources.single.station, 'LOCAL');
+      expect(lake.gaugeZeroFt, 8831.2);
     });
+
+    test('has no zero where the gauge gives elevations', () {
+      expect(bundledInfo('pueblo').gaugeZeroFt, isNull);
+    });
+
+    test(
+      'refuses a zero that leaves the two scales in reach of each other',
+      () {
+        // The range of the lake is 147 ft.
+        expect(scalesApart(147.1, 4751.7, 4898.7), isTrue);
+        expect(scalesApart(147, 4751.7, 4898.7), isFalse);
+        expect(scalesApart(10, 4751.7, 4898.7), isFalse);
+        final json = changed((lake) {
+          (lake['gauge'] as Map<String, Object?>)['sources'] = [
+            {'kind': 'state', 'station': 'LOCAL', 'zero_ft': 10},
+          ];
+        });
+        expect(() => LakeInfo.decode(json), throwsAssertionError);
+      },
+    );
 
     test('reads how far east magnetic north is', () {
       final lake = lakeOf([
