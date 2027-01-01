@@ -806,6 +806,20 @@ describe('when our database fails', () => {
 		expect(body.lakes['test-lake']).not.toHaveProperty('water');
 	});
 
+	test('serves the level it has just taken when it cannot read it back', async () => {
+		await askOne(usgsLake);
+		clock(attempt(1), [4857.7]);
+		const { body } = await levels(failing(/SELECT \* FROM lakes/), [usgsLake]);
+
+		expect(body.lakes['test-lake']).toEqual({
+			water: { level: 4857.7, unit: 'ft' },
+			read_at: iso(noon + quarter),
+			source: 'usgs',
+			use_until: iso(noon + quarter + 7 * day),
+			refresh_after: iso(attempt(2)),
+		});
+	});
+
 	test('while claiming, says so only of the lakes that are due', async () => {
 		await askOne();
 		vi.setSystemTime((noon + minute) * 1000);

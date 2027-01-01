@@ -261,7 +261,7 @@ async function refresh(env: Env, lake: Lake, held: Row, failures: Failure[], low
 			const older = usable(lake, held, now) && !isFrom(source, held) && held.read_at > last.time;
 			await (older
 				? settle(env.DB, lake, null, now, next)
-				: accept(env.DB, lake, source, last, now, next));
+				: accept(env.DB, lake, source, last, now, next, held));
 			return true;
 		}
 		error = 'READINGS_NOT_TRUSTED';
@@ -351,6 +351,7 @@ async function accept(
 	level: Reading,
 	now: number,
 	next: number,
+	held: Row,
 ) {
 	await db
 		.prepare(
@@ -360,6 +361,16 @@ async function accept(
 		)
 		.bind(now, next, level.feet, level.time, source.kind, gaugeId(source), lake.id)
 		.run();
+	// An answer at the time limit, or without the last read, is built from the row itself.
+	Object.assign(held, {
+		settled_at: now,
+		next_at: next,
+		error: null,
+		level_ft: level.feet,
+		read_at: level.time,
+		source: source.kind,
+		station: gaugeId(source),
+	} satisfies Partial<Row>);
 }
 
 const useUntil = (lake: Lake, readAt: number) => readAt + lake.level_max_age_hours * hour;
