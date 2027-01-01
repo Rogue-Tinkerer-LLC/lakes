@@ -1,6 +1,6 @@
 # Colorado Lake Depths: Terms of Service
 
-2027-01-02
+2027-01-03
 
 ## The short version
 

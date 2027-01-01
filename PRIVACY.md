@@ -1,6 +1,6 @@
 # Colorado Lake Depths: Privacy Policy
 
-2027-01-02
+2027-01-03
 
 ## The short version
 
@@ -24,7 +24,7 @@ Our server runs on Cloudflare. Cloudflare handles every request, so it sees your
 
 That is why Google Play lists approximate location, and the App Store lists coarse location, for this app. It means only a rough location, such as a country, that can be guessed from your network address (your IP address). Cloudflare sees that address. Our server does not record it, and your phone's GPS position never leaves your phone. Cloudflare also shows us request counts by country, and we can see its security records for about a month at most. We do not use any of this to identify or follow anyone.
 
-Versions before 1.2.0 do not use our server. They ask the U.S. Geological Survey and the Colorado Division of Water Resources directly. Each agency they ask sees your phone's IP address and which lake's gauge was asked for. If your location opened that map, the agency can work out that you are at or near that lake. Its own privacy policy says what it does with what it sees. It may keep it.
+Versions before 2.0.0 do not use our server. They ask the U.S. Geological Survey and the Colorado Division of Water Resources directly. Each agency they ask sees your phone's IP address and which lake's gauge was asked for. If your location opened that map, the agency can work out that you are at or near that lake. Its own privacy policy says what it does with what it sees. It may keep it.
 
 ## What stays on your phone
 
