@@ -1242,7 +1242,8 @@ describe('notices', () => {
 			});
 
 			clock(attempt(1) + hour);
-			state = gives(stateBody, () => feed([], 30.14).slice(-10));
+			// All that the level was taken from is there, and lower.
+			state = gives(stateBody, () => feed([], 30.14).slice(-13));
 			expect(await finish([local])).not.toHaveProperty('water');
 		});
 
