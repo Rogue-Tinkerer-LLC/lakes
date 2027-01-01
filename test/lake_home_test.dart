@@ -685,8 +685,8 @@ void main() {
       expect(readout('26 ft'), findsOneWidget);
     });
 
-    Finder validUntil() =>
-        find.textContaining('Valid until', skipOffstage: false);
+    Finder appliedUntil() =>
+        find.textContaining('Applied until', skipOffstage: false);
 
     for (final (id, place, hours) in [('fern', 0, 168), ('reed', 2, 3)]) {
       group('with a level in use for $hours hours,', () {
@@ -699,7 +699,7 @@ void main() {
           expect(find.byType(TextField), findsNothing);
           await tester.tap(find.byIcon(Icons.anchor));
           await settle(tester);
-          expect(validUntil(), findsOneWidget);
+          expect(appliedUntil(), findsOneWidget);
           await tester.tap(find.byIcon(Icons.anchor));
           await settle(tester);
           expect(find.byType(TextField), findsNothing);
@@ -727,7 +727,7 @@ void main() {
             await answer(tester, {id: lake});
 
             expect(readout('21 ft'), findsNothing);
-            expect(validUntil(), findsNothing);
+            expect(appliedUntil(), findsNothing);
             expect(await loadGaugeLevel(id), isNull);
             // As when a level ends.
             expect(find.byTooltip(strings.levelNeeded), findsOneWidget);
@@ -744,7 +744,7 @@ void main() {
             await answer(tester, {id: gaugeLevel(4862)});
             await phoneOn(tester, place, after: const Duration(hours: 2));
             expect(readout('22 ft'), findsOneWidget);
-            expect(validUntil(), findsOneWidget);
+            expect(appliedUntil(), findsOneWidget);
             expect((await loadGaugeLevel(id))?.feet, 4862);
           });
         }
@@ -803,7 +803,7 @@ void main() {
       expect(await loadGaugeLevel('moss'), isNull);
       await pick(tester, 'Moss Lake');
       await phoneOn(tester, 0);
-      expect(validUntil(), findsNothing);
+      expect(appliedUntil(), findsNothing);
       expect(find.byTooltip(strings.levelNeeded), findsOneWidget);
     });
 
@@ -819,7 +819,7 @@ void main() {
       await settle(tester);
 
       expectOpen(tester, 'Moss Lake');
-      expect(validUntil(), findsNothing);
+      expect(appliedUntil(), findsNothing);
       expect(find.byTooltip(strings.levelNeeded), findsOneWidget);
     });
 
@@ -1138,7 +1138,7 @@ void main() {
           TimeOfDay.fromDateTime(end),
         );
         expect(
-          tester.widget<Text>(find.textContaining('Valid until')).data,
+          tester.widget<Text>(find.textContaining('Applied until')).data,
           endsWith(time),
         );
       });
