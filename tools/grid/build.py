@@ -258,7 +258,9 @@ def make_vectors(lake, grid, values):
 
     def add_cells(mask, count, beside=0):
         """Points in cells of the mask, or that many columns east of them."""
-        for row, col in rng.choice(np.argwhere(mask), count, replace=False):
+        cells = np.argwhere(mask)
+        # Soundings can stop short of the cut, and then no cell is at it.
+        for row, col in rng.choice(cells, min(count, len(cells)), replace=False):
             # Off center, but further from the edge than the formula can miss.
             down, right = rng.choice([-0.45, -0.3, 0, 0.3, 0.45], 2)
             add(row + down, col + beside + right)

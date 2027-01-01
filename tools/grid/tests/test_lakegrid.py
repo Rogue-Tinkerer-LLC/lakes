@@ -410,6 +410,16 @@ def test_vectors_do_not_need_an_empty_row(monkeypatch):
     assert build.make_vectors(PUEBLO, header["grid"], values)
 
 
+def test_vectors_do_not_need_a_floor_at_the_cut(monkeypatch):
+    header, values = lakegrid.load(build.ASSETS / "pueblo")
+    same = pyproj.Transformer.from_pipeline("+proj=noop")
+    monkeypatch.setattr(build, "pipeline", lambda lake, name: same)
+    # Soundings can stop well short of the highest floor to keep.
+    lake = PUEBLO | {"highest_floor_ft": PUEBLO["highest_floor_ft"] + 5}
+
+    assert build.make_vectors(lake, header["grid"], values)
+
+
 def test_lake_without_a_gauge_is_not_built(monkeypatch):
     monkeypatch.setattr("sys.argv", ["build.py", "clear-creek"])
     monkeypatch.setattr(build, "fetch", lambda lake: pytest.fail("went on"))
