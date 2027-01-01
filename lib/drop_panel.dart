@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,8 +9,8 @@ bool isStill(BuildContext context) =>
     MediaQuery.disableAnimationsOf(context) ||
     MediaQuery.reduceMotionOf(context);
 
-/// Slides its [child] down from the top of its place, as tall as it needs, and
-/// scrolls it when there is less room. A tap beside it or a swipe up asks to
+/// Slides its [child] down from the top of its place, as tall as it needs, with
+/// [more] under it. Scrolls them when there is less room. A tap beside it or a swipe up asks to
 /// close it.
 class DropPanel extends StatefulWidget {
   const DropPanel({
@@ -17,6 +19,7 @@ class DropPanel extends StatefulWidget {
     required this.onClose,
     required this.onHeight,
     required this.child,
+    required this.more,
   });
 
   final bool open;
@@ -25,6 +28,12 @@ class DropPanel extends StatefulWidget {
   /// Gets the height it takes once out, or 0 once it is told to close.
   final ValueChanged<double> onHeight;
   final Widget child;
+
+  /// Makes the panel no taller than [_share] of its place, which leaves the map
+  /// room for the boat. The rest of it is there to scroll to.
+  final Widget more;
+
+  static const _share = 0.6;
 
   @override
   State<DropPanel> createState() => _DropPanelState();
@@ -38,6 +47,10 @@ class _DropPanelState extends State<DropPanel>
     value: widget.open ? 1 : 0,
   );
   final _panel = GlobalKey();
+  final _child = GlobalKey();
+
+  /// Zero until it is laid out.
+  double _childHeight = 0;
 
   @override
   void didUpdateWidget(DropPanel oldWidget) {
@@ -77,6 +90,10 @@ class _DropPanelState extends State<DropPanel>
   void _reportHeight(Duration _) {
     if (!mounted) return;
     widget.onHeight(widget.open ? _panel.currentContext!.size!.height : 0);
+    if (_child.currentContext?.size?.height case final height?
+        when height != _childHeight) {
+      setState(() => _childHeight = height);
+    }
   }
 
   @override
@@ -117,13 +134,33 @@ class _DropPanelState extends State<DropPanel>
           shape: Border(
             bottom: BorderSide(color: Theme.of(context).colorScheme.onSurface),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Flexible(child: SingleChildScrollView(child: widget.child)),
-              const _Handle(),
-            ],
+          child: LayoutBuilder(
+            builder: (context, constraints) => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Flexible(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: max(
+                        _childHeight,
+                        constraints.maxHeight * DropPanel._share,
+                      ),
+                    ),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          KeyedSubtree(key: _child, child: widget.child),
+                          widget.more,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const _Handle(),
+              ],
+            ),
           ),
         ),
       ),

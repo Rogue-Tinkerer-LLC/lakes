@@ -11,6 +11,7 @@ import 'info_button.dart';
 import 'keep_screen_on.dart';
 import 'lake.dart';
 import 'level.dart';
+import 'link_tile.dart';
 import 'location.dart';
 import 'main_layout.dart';
 import 'map_readout.dart';
@@ -546,6 +547,7 @@ class _DepthScreenState extends State<DepthScreen> {
                     setState(() => _panelHeight = height);
                   }
                 },
+                more: GaugeLinks(widget.lake.gaugeSources),
                 child: LayoutBuilder(
                   builder: (context, constraints) =>
                       _panelRows(context, constraints.maxWidth),
@@ -840,6 +842,51 @@ class LakeNotes extends StatelessWidget {
             child: Text(note, style: _style, textAlign: TextAlign.center),
           ),
       ],
+    ),
+  );
+}
+
+/// Each gauge's own page, for a level to check or to type.
+class GaugeLinks extends StatelessWidget {
+  const GaugeLinks(this.gauges, {super.key});
+
+  final List<GaugeSource> gauges;
+
+  /// Larger, they would take most of the map.
+  static const _maxScale = 1.5;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    maxScaleFactor: _maxScale,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: const Text(strings.checkGaugeTitle, style: _smallStyle),
+          ),
+          for (final gauge in gauges)
+            switch (gauge) {
+              UsgsGauge(:final station) => LinkTile(
+                title: strings.usgsPage(station),
+                url: strings.usgsStationUrl(station),
+                short: true,
+              ),
+              StateGauge(:final station) => LinkTile(
+                title: strings.statePage(station),
+                url: strings.stateStationUrl(station),
+                short: true,
+              ),
+              UsaceGauge(:final office, :final location) => LinkTile(
+                title: strings.usacePage(location),
+                url: strings.usaceLocationUrl(office, location),
+                short: true,
+              ),
+            },
+        ],
+      ),
     ),
   );
 }

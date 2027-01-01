@@ -138,6 +138,8 @@ const sourceCodeLabel = 'Source code';
 const issuesUrl = 'https://github.com/Rogue-Tinkerer-LLC/lakes/issues';
 const issuesLabel = 'Ask a question or report a problem';
 const noBrowser = 'No browser opened. The address is shown on the page.';
+const noBrowserSeeAbout =
+    'No browser opened. The address is shown on the About page.';
 
 // Agreeing to the terms before first use.
 const mustAgree =
@@ -226,6 +228,12 @@ String levelOffBothScales(
   String gaugeMin,
   String gaugeMax,
 ) => 'Enter $min to $max ft, or $gaugeMin to $gaugeMax on the gauge.';
+
+// The gauges' own pages, under the level.
+const checkGaugeTitle = 'Check the gauge';
+String usgsPage(String station) => 'USGS gauge ${_gaugeNumber(station)}';
+String statePage(String station) => 'Colorado DWR station $station';
+String usacePage(String location) => 'Corps of Engineers: $location';
 
 // Where the level in use came from.
 String typedLevel(String age) => 'Entered $age';
