@@ -1,9 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lakes/strings.dart' as strings;
 
 const _id = 'com.roguetinkerer.lakes';
+
+/// Under the icon, where the full name does not fit.
+const _label = 'Lake Depths';
 
 void main() {
   final manifest = File('android/app/src/main/AndroidManifest.xml')
@@ -54,16 +56,13 @@ void main() {
     expect(iosIds, {_id, '$_id.RunnerTests'});
   });
 
-  test('both platforms show the app name', () {
+  test('both platforms show the short name under the icon', () {
     final gradle = File('android/app/build.gradle.kts').readAsStringSync();
 
     expect(manifest, contains(r'android:label="${appLabel}"'));
-    expect(
-      gradle,
-      contains('manifestPlaceholders["appLabel"] = "${strings.appName}"'),
-    );
-    expect(plistString('CFBundleDisplayName'), strings.appName);
-    expect(plistString('CFBundleName'), strings.appName);
+    expect(gradle, contains('manifestPlaceholders["appLabel"] = "$_label"'));
+    expect(plistString('CFBundleDisplayName'), _label);
+    expect(plistString('CFBundleName'), _label);
   });
 
   test('only the Android debug build has its own ID and name', () {
@@ -74,7 +73,7 @@ void main() {
       dotAll: true,
     ).firstMatch(gradle)!.group(1)!;
     const suffix = 'applicationIdSuffix = ".dev"';
-    const label = 'manifestPlaceholders["appLabel"] = "${strings.appName} Dev"';
+    const label = 'manifestPlaceholders["appLabel"] = "Depths Dev"';
 
     expect(debug, contains(suffix));
     expect(debug, contains(label));

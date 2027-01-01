@@ -35,7 +35,7 @@ void main() {
     location = StreamController();
     UrlLauncherPlatform.instance = FakeLauncher(opens: false);
     PackageInfo.setMockInitialValues(
-      appName: 'Lake Pueblo',
+      appName: 'Colorado Lake Depths',
       packageName: 'com.roguetinkerer.lakes',
       version: '1.2.3',
       buildNumber: '45',

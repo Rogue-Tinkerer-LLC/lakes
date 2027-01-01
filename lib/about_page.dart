@@ -39,7 +39,6 @@ class _AboutPageState extends State<AboutPage> {
                     child: Text(strings.dedication, style: theme.titleLarge),
                   ),
                   Text(strings.appName, style: theme.headlineMedium),
-                  Text(strings.appSubtitle, style: theme.titleMedium),
                   if (version != null) Text(version, style: theme.bodyLarge),
                   const SizedBox(height: 16),
                   Text(

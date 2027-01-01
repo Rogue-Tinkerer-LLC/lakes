@@ -1,8 +1,7 @@
 /// Everything the app says, in one place.
 library;
 
-const appName = 'Lake Pueblo';
-const appSubtitle = 'Depth Map';
+const appName = 'Colorado Lake Depths';
 
 /// Under every reading, and next to every map.
 const caution = 'Estimate only. Not for navigation.';

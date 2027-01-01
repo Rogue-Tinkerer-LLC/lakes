@@ -1647,7 +1647,7 @@ void main() {
   group('the menu', () {
     setUp(
       () => PackageInfo.setMockInitialValues(
-        appName: 'Lake Pueblo',
+        appName: 'Colorado Lake Depths',
         packageName: 'com.roguetinkerer.lakes',
         version: '1.2.3',
         buildNumber: '45',
@@ -1720,7 +1720,7 @@ void main() {
       await openFromMenu(tester, 'Licenses');
 
       expect(find.text('Version 1.2.3 (45)'), findsOneWidget);
-      await tester.tap(find.widgetWithText(ListTile, 'Lake Pueblo'));
+      await tester.tap(find.widgetWithText(ListTile, 'Colorado Lake Depths'));
       await tester.pumpAndSettle();
       // Tall enough that the list builds all of ours at once.
       tester.view.physicalSize = const Size(360, 3000);

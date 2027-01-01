@@ -34,7 +34,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        manifestPlaceholders["appLabel"] = "Lake Pueblo"
+        manifestPlaceholders["appLabel"] = "Lake Depths"
     }
 
     signingConfigs {
@@ -53,7 +53,7 @@ android {
         // installs beside it under its own ID.
         debug {
             applicationIdSuffix = ".dev"
-            manifestPlaceholders["appLabel"] = "Lake Pueblo Dev"
+            manifestPlaceholders["appLabel"] = "Depths Dev"
         }
         release {
             // The debug fallback lets a machine without the key build a release.

@@ -13,7 +13,7 @@ import 'fixtures.dart';
 void main() {
   setUp(
     () => PackageInfo.setMockInitialValues(
-      appName: 'Lake Pueblo',
+      appName: 'Colorado Lake Depths',
       packageName: 'com.roguetinkerer.lakes',
       version: '1.2.3',
       buildNumber: '45',
@@ -51,8 +51,7 @@ void main() {
     // The test font is much wider than Inter.
     await show(tester, size: const Size(360, 3000));
 
-    expect(find.text('Lake Pueblo'), findsOneWidget);
-    expect(find.text('Depth Map'), findsOneWidget);
+    expect(find.text('Colorado Lake Depths'), findsOneWidget);
     expect(find.text('Version 1.2.3 (45)'), findsOneWidget);
     expect(
       find.text(
@@ -83,7 +82,7 @@ void main() {
 
     expect(
       tester.getBottomLeft(find.text(dedication)).dy,
-      lessThan(tester.getTopLeft(find.text('Lake Pueblo')).dy),
+      lessThan(tester.getTopLeft(find.text('Colorado Lake Depths')).dy),
     );
     // Read out as one sentence.
     expect(find.bySemanticsLabel(dedication), findsOneWidget);
