@@ -977,6 +977,39 @@ void main() {
         expect(readout('26 ft'), findsOneWidget);
       });
 
+      testWidgets('say when a level ends by that clock', (tester) async {
+        await startSlow(tester);
+        requests.last.complete(
+          http.Response(
+            jsonEncode({
+              'now': right.toIso8601String(),
+              'lakes': {
+                'moss': {
+                  ...moss,
+                  'read_at': right.toIso8601String(),
+                  'use_until': right
+                      .add(const Duration(hours: 5))
+                      .toIso8601String(),
+                },
+              },
+            }),
+            200,
+          ),
+        );
+        await settle(tester);
+        await tester.tap(find.byIcon(Icons.anchor));
+        await settle(tester);
+
+        final end = now.add(const Duration(hours: 5)).toLocal();
+        final time = const DefaultMaterialLocalizations().formatTimeOfDay(
+          TimeOfDay.fromDateTime(end),
+        );
+        expect(
+          tester.widget<Text>(find.textContaining('Valid until')).data,
+          endsWith(time),
+        );
+      });
+
       testWidgets('trust it on a cold start until the first answer', (
         tester,
       ) async {

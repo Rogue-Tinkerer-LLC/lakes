@@ -86,11 +86,17 @@ class SavedLevel {
   /// saved by version 1.1.0 or earlier.
   final DateTime? useUntil;
 
+  /// The last moment it is good for.
+  DateTime endsAt(Duration maxAge) {
+    final end = setAt.add(maxAge);
+    final useUntil = this.useUntil;
+    return useUntil != null && useUntil.isBefore(end) ? useUntil : end;
+  }
+
   /// The age counts in either direction: a date far ahead was set by a wrong
   /// clock, and a small clock correction must not drop a level.
   bool isFresh(DateTime now, Duration maxAge) =>
-      now.difference(setAt).abs() <= maxAge &&
-      !(useUntil?.isBefore(now) ?? false);
+      setAt.difference(now) <= maxAge && !endsAt(maxAge).isBefore(now);
 
   /// Its times by a clock that is [behind]. By that clock's own time, an old
   /// level would pass for current.
@@ -119,8 +125,13 @@ double? parseFeet(String text, double min, double max) {
   return (tenths / 10 > feet ? tenths - 1 : tenths) / 10;
 }
 
-/// The level depths are computed from.
-typedef LevelInUse = ({double feet, LevelSource source, Duration age});
+/// The level depths are computed from, and the last moment that it is.
+typedef LevelInUse = ({
+  double feet,
+  LevelSource source,
+  Duration age,
+  DateTime until,
+});
 
 /// The level the user set wins, then the [gauge].
 LevelInUse? levelInUse(
@@ -135,6 +146,7 @@ LevelInUse? levelInUse(
         feet: level.feet,
         source: level.source,
         age: now.difference(level.setAt),
+        until: level.endsAt(maxAge),
       );
     }
   }

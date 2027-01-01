@@ -115,6 +115,33 @@ void main() {
     });
   });
 
+  group('the end of a level in use', () {
+    DateTime endOf(SavedLevel level) =>
+        levelInUse(null, level, noon, week)!.until;
+    SavedLevel until(Duration end) =>
+        SavedLevel(4860.2, LevelSource.usgs, noon, useUntil: noon.add(end));
+
+    test('is the limit of the lake after it was typed', () {
+      final typed = SavedLevel(4861.7, LevelSource.typed, noon);
+
+      expect(endOf(typed), noon.add(week));
+    });
+
+    test('is that of the server or the limit, whichever is first', () {
+      const end = Duration(hours: 5);
+
+      expect(endOf(until(end)), noon.add(end));
+      expect(endOf(until(week * 2)), noon.add(week));
+    });
+
+    test('moves with a clock that is behind', () {
+      const behind = Duration(hours: 2);
+      const end = Duration(hours: 5);
+
+      expect(endOf(until(end).byClock(behind)), noon.add(end - behind));
+    });
+  });
+
   test('a limit of 24 hours holds for every kind of level', () {
     const day = Duration(hours: 24);
     const second = Duration(seconds: 1);

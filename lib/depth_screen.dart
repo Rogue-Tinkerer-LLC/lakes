@@ -579,10 +579,21 @@ class _DepthScreenState extends State<DepthScreen> {
             labelWidth: labelWidth,
             note: level == null
                 ? null
-                : Text(
-                    _describeLevel(level),
-                    style: _smallStyle,
-                    textAlign: TextAlign.right,
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final line in [
+                        _describeLevel(level),
+                        strings.levelUntil(
+                          _describeEnd(context, level.until, widget.now()),
+                        ),
+                      ])
+                        Text(
+                          line,
+                          style: _smallStyle,
+                          textAlign: TextAlign.right,
+                        ),
+                    ],
                   ),
             child: Semantics(
               container: true,
@@ -725,6 +736,20 @@ String _describeLevel(LevelInUse level) {
     LevelSource.state => strings.stateLevel(age),
     LevelSource.usace => strings.usaceLevel(age),
   };
+}
+
+/// The time alone when that is today. The seconds are left out, so it is never
+/// past the real end.
+String _describeEnd(BuildContext context, DateTime end, DateTime now) {
+  final words = MaterialLocalizations.of(context);
+  final local = end.toLocal();
+  final time = words.formatTimeOfDay(
+    TimeOfDay.fromDateTime(local),
+    alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+  );
+  return DateUtils.isSameDay(local, now.toLocal())
+      ? time
+      : '${words.formatShortMonthDay(local)}, $time';
 }
 
 /// Rounded down, as a typed level is, so it never reads as more water. A gauge

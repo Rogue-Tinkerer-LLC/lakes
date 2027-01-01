@@ -226,6 +226,9 @@ String usgsLevel(String age) => 'USGS gauge, $age';
 String stateLevel(String age) => 'State gauge, $age';
 String usaceLevel(String age) => 'Army Corps gauge, $age';
 
+/// The time is the phone's own, with the date unless that is today.
+String levelUntil(String time) => 'Valid until $time';
+
 // Help, along with the explanations above and below.
 const helpLevelTitle = 'Setting the water level';
 const helpAnchorTitle = 'The anchor button';

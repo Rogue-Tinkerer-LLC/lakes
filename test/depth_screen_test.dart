@@ -1088,6 +1088,114 @@ void main() {
     });
   });
 
+  group('the line for the end of the level', () {
+    // By the phone's own clock, wherever the test runs.
+    final midday = DateTime(2027, 6, 1, 12);
+    final shortLived = lakeOf([
+      [1400],
+    ], maxLevelAgeHours: 3);
+    final line = find.textContaining('Valid until');
+
+    SavedLevel gauge(DateTime useUntil) =>
+        SavedLevel(4861.7, LevelSource.state, midday, useUntil: useUntil);
+
+    setUp(() => now = midday);
+
+    testWidgets('has the time alone for a typed level that ends today', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        onLake: shortLived,
+        savedLevel: SavedLevel(4861.7, LevelSource.typed, midday),
+      );
+
+      expectRow('Water level', 'Entered just now');
+      expectRow('Water level', 'Valid until 3:00 PM');
+    });
+
+    testWidgets('has the date for a typed level that ends another day', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        savedLevel: SavedLevel(4861.7, LevelSource.typed, midday),
+      );
+
+      expectRow('Water level', 'Valid until Jun 8, 12:00 PM');
+    });
+
+    testWidgets('has the end the server gives for a gauge level', (
+      tester,
+    ) async {
+      await show(tester, savedGaugeLevel: gauge(DateTime(2027, 6, 1, 23, 59)));
+      expectRow('Water level', 'Valid until 11:59 PM');
+
+      lookups.last.complete(gauge(DateTime(2027, 6, 2)));
+      await tester.pump();
+      await tester.pump();
+      expectRow('Water level', 'Valid until Jun 2, 12:00 AM');
+      expect(line, findsOneWidget);
+    });
+
+    testWidgets('has the limit of the lake when that comes first', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        onLake: shortLived,
+        savedGaugeLevel: gauge(DateTime(2027, 6, 2)),
+      );
+
+      expectRow('Water level', 'Valid until 3:00 PM');
+    });
+
+    testWidgets('leaves out the date once it is that day', (tester) async {
+      await show(tester, savedGaugeLevel: gauge(DateTime(2027, 6, 2, 9)));
+      expectRow('Water level', 'Valid until Jun 2, 9:00 AM');
+
+      now = DateTime(2027, 6, 2, 0, 1);
+      await tester.pump(const Duration(seconds: 1));
+      expectRow('Water level', 'Valid until 9:00 AM');
+    });
+
+    testWidgets('has 24 hours on a phone that is set to them', (tester) async {
+      tester.platformDispatcher.alwaysUse24HourFormatTestValue = true;
+      addTearDown(tester.platformDispatcher.clearAlwaysUse24HourTestValue);
+      await show(tester, savedGaugeLevel: gauge(DateTime(2027, 6, 1, 17, 5)));
+
+      expectRow('Water level', 'Valid until 17:05');
+    });
+
+    testWidgets('changes as a level is typed', (tester) async {
+      await show(tester, savedGaugeLevel: gauge(DateTime(2027, 6, 1, 17)));
+      expectRow('Water level', 'Valid until 5:00 PM');
+
+      await tester.enterText(levelField, '4860');
+      await tester.pump(typingPause);
+      expectRow('Water level', 'Valid until Jun 8, 12:00 PM');
+      expect(line, findsOneWidget);
+    });
+
+    testWidgets('is not there without a level', (tester) async {
+      await show(tester);
+
+      expect(line, findsNothing);
+    });
+
+    testWidgets('goes when the level ends', (tester) async {
+      final end = DateTime(2027, 6, 1, 15);
+      await show(tester, savedGaugeLevel: gauge(end));
+      now = end;
+      await tester.pump(const Duration(seconds: 1));
+      expectRow('Water level', 'Valid until 3:00 PM');
+
+      now = end.add(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(line, findsNothing);
+    });
+  });
+
   group('the clear icon', () {
     final clear = find.byTooltip('Clear the field');
 
