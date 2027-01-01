@@ -263,12 +263,11 @@ String helpGauge(String agency, {String? backup}) =>
     'The app looks up the level while it is open. It asks our server, which '
     'gets the gauge readings from $agency'
     '${backup == null ? '' : ', with $backup as backup'}. The level is the '
-    'middle of several recent readings. Tap the anchor to see the level. When '
-    'the field is empty, the fainter text in it is the level in use. The line '
-    'under it says where the level came from and how old it is. The level '
-    'comes from readings that government agencies publish. We provide it as a '
-    'courtesy. We do not check it against the lake, and we are not responsible '
-    'for its accuracy.';
+    "gauge's newest reading. Tap the anchor to see the level. When the field is "
+    'empty, the fainter text in it is the level in use. The line under it says '
+    'where the level came from and how old it is. The level comes from readings '
+    'that government agencies publish. We provide it as a courtesy. We do not '
+    'check it against the lake, and we are not responsible for its accuracy.';
 const helpLookupTitle = 'If the lookup fails';
 String helpLookup(String limit) =>
     'If the app cannot reach our server, it keeps using the last gauge level '

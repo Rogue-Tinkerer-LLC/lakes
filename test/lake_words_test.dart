@@ -55,7 +55,8 @@ void main() {
 
       for (final text in [
         'The app looks up the level while it is open. It asks our server, '
-            'which gets the gauge readings from $agencies. The level is the middle of several recent readings. Tap the anchor to '
+            'which gets the gauge readings from $agencies. The level is the '
+            "gauge's newest reading. Tap the anchor to "
             'see the level. When the field is empty, the fainter text in it is '
             'the level in use. The line under it says where the level came '
             'from and how old it is. The level comes from readings that '
