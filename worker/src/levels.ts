@@ -19,6 +19,9 @@ const history = 3 * day;
 /** How long to wait before asking again about an attempt that is still under way. */
 const minute = 60;
 
+/** Between two warnings of a source. Under an hour, as hourly attempts can come a little early. */
+const warningInterval = 55 * minute;
+
 /** For all of a lake's sources together. */
 const upstreamBudgetMs = 7000;
 
@@ -55,6 +58,8 @@ interface Origin {
 /** A source that has been asked before. */
 interface Asked extends Origin {
 	failed_at: number | null;
+	/** When the server last took a warning about it. */
+	warned_at: number | null;
 }
 
 /** What a source did instead of giving a level. */
@@ -138,7 +143,7 @@ export async function levels(env: Env, lakes: Lake[]) {
 		// Only now, since a slow notification server could hold the connections the gauges need.
 		attempts: attempts.then(async () => {
 			await Promise.all([
-				...failures.map((failure) => warn(env, failure)),
+				...failures.map((failure) => warn(env, failure).catch(() => {})),
 				...checked.map(({ lake, row }) => tellOfSilence(env, lake, row).catch(() => {})),
 			]);
 		}),
@@ -177,7 +182,7 @@ async function claim(db: D1Database, lakes: Lake[], now: number) {
 
 async function askedBefore(db: D1Database, lake: Lake) {
 	const { results } = await db
-		.prepare('SELECT source, station, failed_at FROM sources WHERE lake = ?')
+		.prepare('SELECT source, station, failed_at, warned_at FROM sources WHERE lake = ?')
 		.bind(lake.id)
 		.all<Asked>();
 	return results;
@@ -205,7 +210,8 @@ async function noteAnswer(db: D1Database, lake: Lake, source: Source, now: numbe
 
 /**
  * Asks the lake's sources in turn, until one gives a level. One that failed in the last hour is
- * left to rest. Adds a failure for each that gives none. Gives whether any was asked in vain.
+ * left to rest. Adds a failure for each that gives none, unless the last warning about it is
+ * recent. Gives whether any was asked in vain.
  */
 async function refresh(env: Env, lake: Lake, held: Row, failures: Failure[], lower: Set<string>) {
 	let now = unixNow();
@@ -215,13 +221,17 @@ async function refresh(env: Env, lake: Lake, held: Row, failures: Failure[], low
 	const sources = lake.gauge.sources.filter(
 		(source) => !before.some((row) => isFrom(source, row) && isResting(row)),
 	);
+	const fail = (source: Source, what: string) => {
+		const warnedAt = before.find((row) => isFrom(source, row))?.warned_at ?? 0;
+		if (now - warnedAt >= warningInterval) failures.push({ lake, source, what });
+	};
 	let error: Trouble = 'UPSTREAM_UNAVAILABLE';
 	for (const source of sources) {
 		const readings = await ask(source, now - history, env, upstreamBudgetMs / sources.length);
 		// A reading can come while we wait for it.
 		now = unixNow();
 		if (typeof readings === 'string') {
-			failures.push({ lake, source, what: readings });
+			fail(source, readings);
 			await noteFailure(env.DB, lake, source, now);
 			continue;
 		}
@@ -238,8 +248,7 @@ async function refresh(env: Env, lake: Lake, held: Row, failures: Failure[], low
 		await noteAnswer(env.DB, lake, source, now);
 		if (!isFresh) {
 			const old = last ? 'gave only old readings' : 'gave only readings dated in the future';
-			const what = isOutside ? "gave readings outside the lake's range" : old;
-			failures.push({ lake, source, what });
+			fail(source, isOutside ? "gave readings outside the lake's range" : old);
 		}
 		if (isCurrent && !isOutside) {
 			const log = await logged(env.DB, lake, source, now - history, now);
@@ -273,12 +282,18 @@ async function refresh(env: Env, lake: Lake, held: Row, failures: Failure[], low
 
 async function warn(env: Env, { lake, source, what }: Failure) {
 	const { kind, station } = source;
-	await notify(env, {
+	const sent = await notify(env, {
 		title: `Gauge trouble at ${lake.id}`,
 		message: `The ${kind} source (${station}) of ${lake.id} ${what}.`,
 		priority: 3,
 		tags: ['warning'],
 	});
+	if (!sent) return;
+	await env.DB.prepare(
+		'UPDATE sources SET warned_at = ? WHERE lake = ? AND source = ? AND station = ?',
+	)
+		.bind(unixNow(), lake.id, kind, gaugeId(source))
+		.run();
 }
 
 /**

@@ -1592,6 +1592,57 @@ describe('notices', () => {
 
 			expect(sent.filter(({ body }) => body.priority === 3)).toHaveLength(24);
 		});
+
+		test('sends one an hour about a source asked every 15 minutes', async () => {
+			for (let time = noon; time < noon + day; time += minute) {
+				clock(time);
+				usgs = gives(usgsBody, () => feed().slice(0, -96));
+				await finish([lake]);
+			}
+
+			expect(hosts().filter((host) => host === 'usgs')).toHaveLength(96);
+			expect(sent).toHaveLength(24);
+		});
+
+		test('stays quiet within the hour, even when the source gave a level in between', async () => {
+			const old = gives(usgsBody, () => feed().slice(0, -96));
+			const usual = gives(usgsBody, () => feed());
+			for (const [i, answer] of [old, usual, old].entries()) {
+				clock(noon + i * 20 * minute);
+				usgs = answer;
+				expect(await finish([lake])).toMatchObject({ source: answer === usual ? 'usgs' : 'state' });
+			}
+
+			expect(sent).toHaveLength(1);
+		});
+
+		// Old readings, as a source that gives those does not rest.
+		test.each([hour, hour - 1])('warns every time when asked %i seconds apart', async (apart) => {
+			for (let i = 0; i < 24; i++) {
+				clock(noon + i * apart);
+				usgs = gives(usgsBody, () => feed().slice(0, -96));
+				await finish([lake]);
+			}
+
+			expect(hosts().filter((host) => host === 'usgs')).toHaveLength(24);
+			expect(sent).toHaveLength(24);
+		});
+
+		test.each<[string, typeof ntfy]>([
+			['refuses it', () => new Response('', { status: 500 })],
+			['cannot be reached', () => Promise.reject(new TypeError('offline'))],
+		])('sends it again at the next attempt when the server %s', async (_, answer) => {
+			ntfy = answer;
+			for (let i = 0; i < 3; i++) {
+				clock(noon + i * 20 * minute);
+				usgs = gives(usgsBody, () => feed().slice(0, -96));
+				await finish([lake]);
+				ntfy = i === 0 ? () => new Response('{}') : ntfy;
+			}
+
+			expect(hosts().filter((host) => host === 'usgs')).toHaveLength(3);
+			expect(sent).toHaveLength(2);
+		});
 	});
 
 	test('warns of readings too old for a level', async () => {
