@@ -7,7 +7,8 @@ import type { Reading } from './reading';
  */
 export const history = 3 * 24 * 3600;
 
-const recentCount = 8;
+/** How many of the newest readings a level is taken from. */
+export const recentCount = 8;
 const maxRecentAge = 24 * 3600;
 
 /**

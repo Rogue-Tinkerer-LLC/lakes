@@ -1,5 +1,5 @@
 import { gaugeId, type Lake, type Source } from './lake';
-import { chooseLevel, history } from './level';
+import { chooseLevel, history, recentCount } from './level';
 import { append, logged, newest } from './log';
 import { type Notice, notify, type NotifySettings } from './notify';
 import type { Reading } from './reading';
@@ -200,12 +200,8 @@ async function refresh(env: Env, lake: Lake, held: Row, warnings: Notice[]) {
 		await append(env.DB, lake, source, readings, now);
 		await noteAnswer(env.DB, lake, source, now);
 		const log = await logged(env.DB, lake, source, now - history, now);
-		// From its first reading on, the answer alone counts, since the log still has what the gauge
-		// has withdrawn. The log completes an answer that does not go back far enough.
-		const first = Math.min(...readings.map(({ time }) => time));
-		const before = log.filter(({ time }) => time < first);
-		const all = [...before, ...readings];
-		const level = chooseLevel(all, lake, now);
+		// The answer alone counts, since the log still has what the gauge has withdrawn.
+		const level = chooseLevel(readings, lake, now);
 		if (level) {
 			const next = nextAttempt(log, now);
 			// A backup can run behind the source whose level we have. Only that source itself can
@@ -217,8 +213,16 @@ async function refresh(env: Env, lake: Lake, held: Row, warnings: Notice[]) {
 			return true;
 		}
 		error = 'READINGS_NOT_TRUSTED';
+		// The gauge has withdrawn some of what our level was taken from, or cut its answer short. We
+		// cannot tell which. Readings too old to be in any answer are not in this log either.
+		const given = new Set(readings.map(({ time }) => time));
+		const taken = log.filter(({ time }) => time <= held.read_at).slice(-recentCount);
+		if (isFrom(source, held) && taken.some(({ time }) => !given.has(time))) {
+			held = { ...held, level_ft: null };
+			await env.DB.prepare('UPDATE lakes SET level_ft = NULL WHERE lake = ?').bind(lake.id).run();
+		}
 		// With good values they would have done, so there are enough, and they are current.
-		const good = all.map(({ time }) => ({ time, feet: lake.level_ft.min }));
+		const good = readings.map(({ time }) => ({ time, feet: lake.level_ft.min }));
 		if (chooseLevel(good, lake, now)) {
 			warnings.push(warn(lake, source, 'gave readings whose values failed the checks'));
 			await noteFailure(env.DB, lake, source, now);

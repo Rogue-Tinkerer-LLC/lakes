@@ -379,39 +379,76 @@ describe('when an answer has only the last hours', () => {
 		return askOne(usgsLake);
 	}
 
-	test('completes it from the log', async () => {
-		const answer = await cutOff(6);
-
-		expect(answer).toMatchObject({
-			water: { level: 4861.7, unit: 'ft' },
-			read_at: iso(noon + 2 * day),
-		});
-		expect(answer).not.toHaveProperty('error');
-	});
-
-	test('checks it against the log, and keeps the last level when it is 50 ft low', async () => {
-		expect(await cutOff(3, filled(12, 4811.7))).toMatchObject({
-			water: { level: 4861.7, unit: 'ft' },
-			read_at: iso(noon + 2 * day - hour),
+	test('serves no level when the last one is from a reading it no longer has', async () => {
+		expect(await cutOff(1 / 2)).toEqual({
 			error: 'READINGS_NOT_TRUSTED',
+			try_again_after: iso(noon + 2 * day + hour),
 		});
+		clock(noon + 2 * day + hour);
+		expect(await askOne(usgsLake)).toMatchObject({ water: { level: 4861.7, unit: 'ft' } });
 	});
 
-	test('goes by the answer alone from its first reading on', async () => {
+	test.each<[string, number[]?]>([['as before'], ['50 ft low', filled(12, 4811.7)]])(
+		'keeps the last level while it still has that reading, with values %s',
+		async (_, newest) => {
+			expect(await cutOff(3, newest)).toMatchObject({
+				water: { level: 4861.7, unit: 'ft' },
+				read_at: iso(noon + 2 * day - hour),
+				error: 'READINGS_NOT_TRUSTED',
+			});
+		},
+	);
+
+	test('serves no level when only the newest it was taken from is left', async () => {
+		await askOne(usgsLake);
+		clock(attempt(1));
+		usgs = gives(usgsBody, () => [{ time: noon, feet: 4859.7 }]);
+
+		expect(await askOne(usgsLake)).not.toHaveProperty('water');
+	});
+
+	test('keeps the last level of a gauge that is silent, as its readings grow old', async () => {
+		await askOne(usgsLake);
+		const readings = feed();
+		usgs = gives(usgsBody, () => readings);
+		for (const time of [noon + 30 * hour, noon + 3 * day - 2 * minute]) {
+			vi.setSystemTime(time * 1000);
+			expect(await askOne(usgsLake)).toMatchObject({ ...trusted, error: 'READINGS_NOT_TRUSTED' });
+		}
+	});
+
+	test('never counts a withdrawn reading again, once the answer starts after it', async () => {
 		await askOne(usgsLake);
 		clock(noon + 2 * hour, filled(8, 4859.2));
 		await askOne(usgsLake);
-		// The low readings are withdrawn, and the answer starts just before them.
+		// Withdrawn, and the level goes back.
 		clock(noon + 3 * hour);
-		usgs = gives(usgsBody, () => feed().filter(({ time }) => time === noon));
+		usgs = gives(usgsBody, () => feed().filter(({ time }) => time <= noon));
+		expect(await askOne(usgsLake)).toMatchObject({ water: { level: 4861.7, unit: 'ft' } });
+		// Then one new reading, and nothing before it.
+		clock(noon + 4 * hour);
+		usgs = gives(usgsBody, () => feed().slice(-1));
 
-		expect(await askOne(usgsLake)).toMatchObject({
-			water: { level: 4861.7, unit: 'ft' },
-			read_at: iso(noon),
+		expect(await askOne(usgsLake)).toEqual({
+			error: 'READINGS_NOT_TRUSTED',
+			try_again_after: iso(noon + 5 * hour),
 		});
 	});
 
-	test('refuses it when the log is empty', async () => {
+	test('takes a backup older than the level that is withdrawn', async () => {
+		await askOne();
+		clock(noon + hour);
+		usgs = gives(usgsBody, () => feed().slice(-1));
+		state = gives(stateBody, () => feed([], 4860.5).slice(0, -16));
+
+		expect(await askOne()).toMatchObject({
+			water: { level: 4860.5, unit: 'ft' },
+			source: 'state',
+			read_at: iso(noon - 3 * hour),
+		});
+	});
+
+	test('refuses it when there is no last level', async () => {
 		usgs = gives(usgsBody, () => feed().slice(-24));
 
 		expect(await askOne(usgsLake)).toEqual({
@@ -421,14 +458,15 @@ describe('when an answer has only the last hours', () => {
 	});
 });
 
-test.each<[string, () => Reading[]]>([
-	['is cut off', () => feed().slice(0, 100)],
-	['is empty', () => []],
-])('keeps the last level when an answer %s', async (_, make) => {
+test.each<[string, () => Reading[], object]>([
+	// It no longer has what the level was taken from.
+	['is cut off', () => feed().slice(0, 100), { error: 'READINGS_NOT_TRUSTED' }],
+	['is empty', () => [], { ...trusted, error: 'UPSTREAM_UNAVAILABLE' }],
+])('recovers an hour after an answer %s', async (_, make, answer) => {
 	await askOne(usgsLake);
 	clock(attempt(1));
 	usgs = gives(usgsBody, make);
-	expect(await askOne(usgsLake)).toMatchObject({ ...trusted, error: expect.any(String) });
+	expect(await askOne(usgsLake)).toEqual({ ...answer, try_again_after: iso(attempt(1) + hour) });
 
 	clock(attempt(1) + hour);
 	expect(await askOne(usgsLake)).toMatchObject({
@@ -960,6 +998,27 @@ describe('notices', () => {
 			vi.setSystemTime((noon + hour + minute) * 1000);
 			await finish([navajoLake]);
 			expect(asked).toHaveLength(2);
+		});
+
+		test('serves no level the Corps has emptied, and warns of nothing', async () => {
+			usace = gives(usaceBody, () => hourly().map((reading) => ({ ...reading, feet: 6079 })));
+			await finish([navajoLake]);
+			// All 3 ft high, and now without a value. Only the newest hour has one.
+			vi.setSystemTime((noon + hour + minute) * 1000);
+			usace = () =>
+				Response.json({
+					units: 'ft',
+					values: [
+						...hourly().map(({ time }) => [time * 1000, null, 5]),
+						[(noon + hour) * 1000, 6076, 3],
+					],
+				});
+
+			expect(await finish([navajoLake])).toEqual({
+				error: 'READINGS_NOT_TRUSTED',
+				try_again_after: iso(noon + 2 * hour + minute),
+			});
+			expect(sent).toEqual([]);
 		});
 
 		test('asks again within an hour once a gauge 15 hours behind has caught up', async () => {
