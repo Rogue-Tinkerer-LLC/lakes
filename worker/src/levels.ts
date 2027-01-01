@@ -84,6 +84,8 @@ interface Row extends Origin {
 export async function levels(env: Env, lakes: Lake[]) {
 	const start = unixNow();
 	const failed = new Set<string>();
+	/** The lakes that an attempt saw lower than their last level, or outside their range. */
+	const lower = new Set<string>();
 	const failures: Failure[] = [];
 	/** The lakes whose attempt asked a source and logged what it gave. */
 	const checked: { lake: Lake; row: Row }[] = [];
@@ -104,12 +106,13 @@ export async function levels(env: Env, lakes: Lake[]) {
 		rows = [...due.map(({ row }) => row), ...rows];
 		await Promise.all(
 			due.map(({ lake, row }) =>
-				refresh(env, lake, row, failures)
+				refresh(env, lake, row, failures, lower)
 					.then((asked) => {
 						if (asked) checked.push({ lake, row });
 					})
 					.catch(async () => {
 						failed.add(lake.id);
+						if (lower.has(lake.id)) await drop(env.DB, lake).catch(() => {});
 						// So that later callers are told too, if the database still takes this much.
 						await settle(env.DB, lake, 'INTERNAL_ERROR', unixNow(), row.next_at).catch(() => {});
 					}),
@@ -125,6 +128,8 @@ export async function levels(env: Env, lakes: Lake[]) {
 	const now = unixNow();
 	const answers = lakes.map((lake) => {
 		const row = rows.find((row) => row.lake === lake.id);
+		// The database can still have the level that is too high.
+		if (row && failed.has(lake.id) && lower.has(lake.id)) row.level_ft = null;
 		// Still due means it could not be claimed.
 		const broken = !row || failed.has(lake.id) || row.next_at <= start;
 		return { id: lake.id, ...describe(lake, row, broken, now) };
@@ -212,7 +217,7 @@ async function noteAnswer(
  * left to rest. Adds a failure for each that gives none, but only the first since it last gave one.
  * Gives whether any was asked.
  */
-async function refresh(env: Env, lake: Lake, held: Row, failures: Failure[]) {
+async function refresh(env: Env, lake: Lake, held: Row, failures: Failure[], lower: Set<string>) {
 	let now = unixNow();
 	const before = await askedBefore(env.DB, lake);
 	const isResting = ({ failed_at }: Asked) =>
@@ -234,11 +239,14 @@ async function refresh(env: Env, lake: Lake, held: Row, failures: Failure[]) {
 			await noteFailure(env.DB, lake, source, now);
 			continue;
 		}
-		await append(env.DB, lake, source, readings, now);
 		// The answer alone counts, since the log still has what the gauge has withdrawn.
 		const last = newestReading(readings, now);
 		const isCurrent = last !== undefined && now - last.time < day;
 		const isOutside = last !== undefined && !isInRange(last.feet, lake);
+		if (last && last.time >= held.read_at && (isOutside || last.feet < (held.level_ft ?? 0))) {
+			lower.add(lake.id);
+		}
+		await append(env.DB, lake, source, readings, now);
 		// One past the life of a level is taken, but not served.
 		const isFresh = isCurrent && !isOutside && now <= useUntil(lake, last.time);
 		await noteAnswer(env.DB, lake, source, now, isFresh);
@@ -268,7 +276,7 @@ async function refresh(env: Env, lake: Lake, held: Row, failures: Failure[]) {
 		if (isWithdrawn || hasLeft || isPassed) {
 			// In the row itself, as an answer at the time limit is built from it.
 			held.level_ft = null;
-			await env.DB.prepare('UPDATE lakes SET level_ft = NULL WHERE lake = ?').bind(lake.id).run();
+			await drop(env.DB, lake);
 		}
 		if (isCurrent) await noteFailure(env.DB, lake, source, now);
 	}
@@ -316,6 +324,10 @@ async function tellOfSilence(env: Env, lake: Lake, row: Row) {
 	// Only once it is taken, so that the next attempt sends it again otherwise.
 	if (!sent) return;
 	await env.DB.prepare('UPDATE lakes SET alerted_at = ? WHERE lake = ?').bind(now, lake.id).run();
+}
+
+async function drop(db: D1Database, lake: Lake) {
+	await db.prepare('UPDATE lakes SET level_ft = NULL WHERE lake = ?').bind(lake.id).run();
 }
 
 /** Ends an attempt that leaves the level as it was. */

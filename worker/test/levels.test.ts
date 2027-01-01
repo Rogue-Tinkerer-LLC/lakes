@@ -782,6 +782,30 @@ describe('when our database fails', () => {
 		});
 	});
 
+	test.each<[string, RegExp, number]>([
+		['the answer, out of range', /INSERT INTO sources/, 4751],
+		['the readings, out of range', /INSERT INTO readings/, 4751],
+		['the readings, 4 ft lower', /INSERT INTO readings/, 4857.7],
+		['the level, 4 ft lower', /level_ft = \?/, 4857.7],
+	])('serves no level too high when it cannot write %s', async (_, statement, feet) => {
+		await askOne(usgsLake);
+		clock(attempt(1), [feet]);
+		const none = { error: 'INTERNAL_ERROR', try_again_after: iso(attempt(1) + quarter) };
+		const { body } = await levels(failing(statement), [usgsLake]);
+		expect(body.lakes['test-lake']).toEqual(none);
+
+		vi.setSystemTime((attempt(1) + minute) * 1000);
+		expect(await askOne(usgsLake)).toEqual(none);
+	});
+
+	test('serves no level too high when it cannot even drop it', async () => {
+		await askOne(usgsLake);
+		clock(attempt(1), [4857.7]);
+		const { body } = await levels(failing(/UPDATE lakes/), [usgsLake]);
+
+		expect(body.lakes['test-lake']).not.toHaveProperty('water');
+	});
+
 	test('while claiming, says so only of the lakes that are due', async () => {
 		await askOne();
 		vi.setSystemTime((noon + minute) * 1000);
