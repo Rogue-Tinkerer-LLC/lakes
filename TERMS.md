@@ -30,7 +30,7 @@ To work out a depth, the App needs two things:
 The App takes the floor height away from the water level. The water level is one of these:
 
 - **A level you type.** The App uses it for up to 7 days, or less at some lakes, even if the gauge has a newer one.
-- **A level from the gauge.** A gauge is a station that records the water level. The App uses it when you have not typed a level. It is an estimate too, and it can lag behind the lake. The App uses it for up to 7 days after the reading, or less at some lakes. It shows you where the level came from and how old it is.
+- **A level from the gauge.** A gauge is a station that records the water level. The App uses it when you have not typed a level. It is an estimate too, and it can lag behind the lake. The level comes from readings that government agencies publish. We provide it as a courtesy. We do not check it against the lake, and we are not responsible for its accuracy. The App uses it for up to 7 days after the reading, or less at some lakes. It shows you where the level came from and how old it is.
 
 The lookup can fail or stop for good. Without a water level, the App shows no depth.
 

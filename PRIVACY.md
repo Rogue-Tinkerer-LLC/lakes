@@ -16,7 +16,7 @@ You do not have to allow location. Without it, you can still move the map and ta
 
 To find the water level, the app asks our own server, at lakes.roguetinkerer.com. Our server gets the gauge readings from the U.S. Geological Survey, the Colorado Division of Water Resources, and the U.S. Army Corps of Engineers. Those agencies see our server, not your phone.
 
-One request gets every lake, so it does not say which lake you are looking at or are at. The connection is encrypted. The app asks when you open it. It asks again when a map opens or you come back to the app, once a new reading is due. It asks even if you typed your own level. It never asks before you agree to the terms of service.
+One request gets every lake, so it does not say which lake you are looking at or are at. The connection is encrypted. The app asks when you open it. It asks again while it is open, once a new reading is due. It asks even if you typed your own level. It never asks before you agree to the terms of service.
 
 The app does not send your position, an account or device ID, or anything you typed.
 
@@ -40,7 +40,7 @@ The app never saves your position. Deleting the app removes what it saved. Your 
 
 ## Outside the app
 
-Google and Apple run your phone's location service and the app store. They may show us store totals or crash reports under their own terms and privacy policies. A link in the app, such as the one to GitHub, opens in your browser only when you tap it.
+Google and Apple run your phone's location service and the app store. They may show us store totals or crash reports under their own terms and privacy policies. A link in the app, such as one to GitHub or a gauge's page, opens in your browser only when you tap it. The site it opens sees your IP address, which can show roughly where you are, and which page you opened.
 
 ## Changes
 
