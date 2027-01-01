@@ -318,6 +318,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("lake", choices=lake_ids())
     lake = load_settings(parser.parse_args().lake)
+    if "gauge" not in lake:
+        raise SystemExit(f"{lake['id']} has settings for its grid only, not its level")
     fetch(lake)
     pyproj.datadir.append_data_dir(str(PROJ_GRIDS))
     floor_ft, west_ft, north_ft = read_survey(lake)

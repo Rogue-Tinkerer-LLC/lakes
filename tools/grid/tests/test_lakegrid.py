@@ -45,6 +45,9 @@ def lake(request):
 
 @pytest.fixture(scope="module")
 def bundled(lake):
+    if "gauge" not in lake:
+        assert not (build.ASSETS / lake["id"]).exists()
+        pytest.skip("the lake has settings for its grid only, so it is not bundled")
     return lakegrid.load(build.ASSETS / lake["id"])
 
 
@@ -372,6 +375,7 @@ def test_vectors_match_the_bundled_grid(lake, bundled):
         ("shadow-mountain", 6430, 2904234, 1326450),
         ("blue-mesa", 6428, 2519802, 1231933),
         ("navajo", 6533, 2830169, 2157324),
+        ("clear-creek", 6342, 1282000, 14172000),
     ],
 )
 def test_nad83_conversions_match_epsg(lake_id, epsg, easting, northing):
@@ -383,9 +387,12 @@ def test_nad83_conversions_match_epsg(lake_id, epsg, easting, northing):
         "+proj=pipeline +step +proj=unitconvert +xy_in=deg +xy_out=rad "
         "+step +proj=cart" + pueblo.split("+step +proj=cart", 1)[1]
     )
-    expected = to_wgs84.transform(*to_nad83.transform(easting, northing))
-
     lake = build.load_settings(lake_id)
+    per_ft = lake.get("survey_m_per_ft", 1)
+    expected = to_wgs84.transform(
+        *to_nad83.transform(easting * per_ft, northing * per_ft)
+    )
+
     found = build.pipeline(lake, "grid_to_wgs84").transform(easting, northing)
     back = build.pipeline(lake, "wgs84_to_grid").transform(*found)
 
@@ -401,6 +408,14 @@ def test_vectors_do_not_need_an_empty_row(monkeypatch):
     monkeypatch.setattr(build, "pipeline", lambda lake, name: same)
 
     assert build.make_vectors(PUEBLO, header["grid"], values)
+
+
+def test_lake_without_a_gauge_is_not_built(monkeypatch):
+    monkeypatch.setattr("sys.argv", ["build.py", "clear-creek"])
+    monkeypatch.setattr(build, "fetch", lambda lake: pytest.fail("went on"))
+
+    with pytest.raises(SystemExit, match="grid only"):
+        build.main()
 
 
 def test_download_keeps_only_a_file_with_the_right_hash(tmp_path):

@@ -1,0 +1,30 @@
+name = "Clear Creek Reservoir"
+# Settings for the grid only, so build.py does not write this lake's files yet. Its gauge
+# reads a height of its own, and how far that is from NAVD88 is not settled.
+vertical_datum = "NAVD88"
+# Relative to data/raw/, like the paths under download.
+surface = "clear-creek/unpacked/Clear_Creek_Reservoir_Bathymetry_DEM.gdb"
+cell_ft = 5.0
+# The survey has cells of 1 ft, 25 times as many.
+survey_cell_ft = 1.0
+# The survey's positions are in meters, and its cells are 0.3048 m, one international
+# foot. Its floors are in feet.
+survey_m_per_ft = 0.3048
+base_ft = 8800.0
+# The next whole foot over a foot above the spillway, 8881.2 ft. Look at it again once
+# there is a level limit: the limit must not be above this.
+highest_floor_ft = 8883.0
+# Sample points called deep are below this.
+deep_ft = 8835.0
+
+[source]
+publisher = "U.S. Geological Survey"
+title = "Gridded bathymetry data of Clear Creek Reservoir, Chaffee County, Colorado, 2016"
+url = "https://doi.org/10.5066/F7R49P0H"
+survey_year = 2016
+
+[download]
+url = "https://www.sciencebase.gov/catalog/file/get/58a375c9e4b0c825128801e8?name=Clear_Creek_Reservoir_Bathymetry_DEM.gdb.zip"
+sha256 = "27a6cfc1f07aae66aea8aca497b307f341215a10b7a706a7153b9e24b9bd7ec0"
+file = "clear-creek/Clear_Creek_Reservoir_Bathymetry_DEM.gdb.zip"
+unpack_to = "clear-creek/unpacked"

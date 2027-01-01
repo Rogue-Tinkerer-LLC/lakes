@@ -1,6 +1,7 @@
-"""Checks of the bundled grids against the published surveys. Needs data/raw/."""
+"""Checks of the grids against the published surveys. Needs data/raw/."""
 
 import csv
+import functools
 import json
 import subprocess
 
@@ -64,9 +65,29 @@ def lake(request):
     return settings
 
 
+@functools.cache
+def built_from_survey(lake_id):
+    """The grid of a lake that is not bundled, because its level is not settled."""
+    lake = build.load_settings(lake_id)
+    if not build.surface_path(lake).exists():
+        pytest.skip("survey is not in data/raw/ (see tools/grid/README.md)")
+    floor_ft, west_ft, north_ft = build.read_survey(lake)
+    floor_ft = build.merge_cells(floor_ft, build.merged_cells(lake))
+    grid, floor_ft = build.make_grid(lake, floor_ft, west_ft, north_ft)
+    grid["from_wgs84"] = build.fit_from_wgs84(lake, grid)
+    values = lakegrid.encode_floor(floor_ft, grid["base_ft"], grid["step_ft"])
+    return {"grid": grid}, values
+
+
+def load_grid(lake):
+    if "gauge" not in lake:
+        return built_from_survey(lake["id"])
+    return lakegrid.load(build.ASSETS / lake["id"])
+
+
 @pytest.fixture(scope="module")
 def any_bundled(lake):
-    return lakegrid.load(build.ASSETS / lake["id"])
+    return load_grid(lake)
 
 
 @pytest.fixture(scope="module")
@@ -165,7 +186,7 @@ def test_merged_cells_are_never_deeper_than_the_survey(lake, any_bundled):
     cut = np.zeros(values.shape, dtype=bool)
     for down in range(count):
         for right in range(count):
-            part = np.full(values.shape, np.nan, dtype="f4")
+            part = np.full(values.shape, np.nan, dtype=source_ft.dtype)
             found = source_ft[top + down :: count, left + right :: count]
             found = found[: values.shape[0], : values.shape[1]]
             part[: found.shape[0], : found.shape[1]] = found
@@ -201,9 +222,11 @@ def test_merged_cells_are_never_deeper_than_the_survey(lake, any_bundled):
     assert has_data.sum() == (data & ~high).sum()
 
 
-def test_source_cells_are_read_back_unchanged(lake, any_bundled):
-    if build.merged_cells(lake) > 1:
-        pytest.skip("cells are merged")
+def survey_cells(lake):
+    """Random cells with a floor to keep: longitude, latitude, and the floor in feet.
+
+    GDAL looks each one up in the survey itself, apart from how the tool reads it.
+    """
     surface = str(build.surface_path(lake))
     info = json.loads(subprocess.check_output(["gdalinfo", "-json", surface]))
     west, dx, _, north, _, dy = info["geoTransform"]
@@ -220,14 +243,57 @@ def test_source_cells_are_read_back_unchanged(lake, any_bundled):
     # A blank line is a cell with no data.
     source_ft = np.array([float(line) if line else np.nan for line in lines])
     below = source_ft <= lake["highest_floor_ft"]
+    per_ft = lake.get("survey_m_per_ft", 1)
     lon, lat = build.pipeline(lake, "grid_to_wgs84").transform(
-        west + (col[below] + 0.5) * dx, north + (row[below] + 0.5) * dy, errcheck=True
+        (west + (col[below] + 0.5) * dx) / per_ft,
+        (north + (row[below] + 0.5) * dy) / per_ft,
+        errcheck=True,
+    )
+    return lon, lat, source_ft[below]
+
+
+def test_survey_is_never_above_the_floor_read_there(lake, any_bundled):
+    if build.merged_cells(lake) == 1:
+        pytest.skip("cells are the survey's own")
+    lon, lat, source_ft = survey_cells(lake)
+    header, values = any_bundled
+    found = lakegrid.read_floor(header["grid"], values, lat, lon)
+    read = ~np.isnan(found)
+    above_ft = found[read] - source_ft[read]
+    print(
+        f"\n{read.mean():.3%} of {len(read)} survey cells have a reading, "
+        f"{above_ft.min():.4f} to {above_ft.max():.2f} ft above them, "
+        f"mean {above_ft.mean():.2f}"
     )
 
+    assert len(read) >= 20_000
+    # The others share a cell with ground above the cut.
+    assert read.mean() > 0.99
+    # The survey is printed to fewer digits than it has.
+    assert above_ft.min() > -0.001
+
+
+def test_clear_creek_is_read_as_its_publisher_describes_it():
+    lake = build.load_settings("clear-creek")
+    if not build.surface_path(lake).exists():
+        pytest.skip("survey is not in data/raw/ (see tools/grid/README.md)")
+    floor_ft, _, _ = build.read_survey(lake)
+
+    # The size and the lowest and highest floor, in feet, from the metadata.
+    assert floor_ft.shape == (3522, 10581)
+    assert np.nanmin(floor_ft) == pytest.approx(8819.32, abs=0.01)
+    assert np.nanmax(floor_ft) == pytest.approx(8915.33, abs=0.01)
+    assert np.isnan(floor_ft).mean() == pytest.approx(0.431, abs=0.001)
+
+
+def test_source_cells_are_read_back_unchanged(lake, any_bundled):
+    if build.merged_cells(lake) > 1:
+        pytest.skip("cells are merged")
+    lon, lat, source_ft = survey_cells(lake)
     header, values = any_bundled
     found = lakegrid.read_floor(header["grid"], values, lat, lon)
     # Half a step is the rounding, and the source is stored to 32 bits.
-    same = np.abs(found - source_ft[below]) <= header["grid"]["step_ft"] / 2 + 0.001
+    same = np.abs(found - source_ft) <= header["grid"]["step_ft"] / 2 + 0.001
     print(f"\n{same.mean():.3%} of {len(same)} survey cells read back unchanged")
 
     assert len(same) >= 30_000
@@ -252,7 +318,7 @@ def test_points_away_from_the_center_find_their_cell(lake, any_bundled):
     grid = header["grid"]
     rng = np.random.default_rng(2023)
     row, col = np.nonzero(values != lakegrid.NODATA)
-    pick = rng.choice(len(row), 1_000_000, replace=False)
+    pick = rng.choice(len(row), min(len(row), 1_000_000), replace=False)
     row, col = row[pick], col[pick]
     lon, lat = cells_to_wgs84(
         lake, grid, row + rng.random(len(row)), col + rng.random(len(col))
@@ -358,10 +424,13 @@ def test_surface_area_matches_the_storage_table(bundled, level_ft):
         ("blue-mesa", 7519.4, 9219),
         ("navajo", 6010.0, 8261),
         ("navajo", 6085.0, 15773),
+        # From table 1 of the U.S. Geological Survey's map, in NAVD88.
+        ("clear-creek", 8870.0, 292),
+        ("clear-creek", 8881.2, 382),
     ],
 )
 def test_surface_area_matches_the_report(lake_id, level_ft, table_acres):
-    header, values = lakegrid.load(build.ASSETS / lake_id)
+    header, values = load_grid(build.load_settings(lake_id))
     grid = header["grid"]
     below = values <= (level_ft - grid["base_ft"]) / grid["step_ft"]
     acres = below.sum() * grid["cell_ft"] ** 2 / SQ_FT_PER_ACRE
