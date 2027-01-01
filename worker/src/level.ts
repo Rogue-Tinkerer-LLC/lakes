@@ -1,6 +1,5 @@
 import type { Lake } from './lake';
 import type { Reading } from './reading';
-import { usualGap } from './schedule';
 
 /**
  * How far back to count. Faults have lasted almost a day, so a shorter history could be mostly
@@ -20,7 +19,8 @@ export interface Level extends Reading {
 
 /**
  * The water level from the newest readings of one source, dated by the newest usable one, or null
- * when they cannot be trusted. At least 5 of the last 8 that were due must be there and in range. Of two readings for one time, the later in the list counts.
+ * when they cannot be trusted. At least 5 of the last 8 that were due must be there and in range.
+ * Of two readings for one time, the later in the list counts.
  *
  * Either feed can carry lone spikes, and also hold a wrong value for most of a day. The median of
  * the newest readings settles the first. Comparing it with the median of the whole history catches
@@ -45,10 +45,30 @@ export function chooseLevel(readings: Reading[], lake: Lake, now: number): Level
  */
 function fresh(readings: Reading[], lake: Lake, now: number) {
 	const all = current(readings, now);
-	const newest = all.slice(-recentCount);
-	const start = newest.at(-1)?.time ?? now;
-	const span = recentCount * usualGap(all.map(({ time }) => time));
-	return newest.filter((reading) => start - reading.time < span && inRange(reading, lake));
+	const last = all.at(-1)?.time ?? now;
+	// Nor one older than a level may be, however slowly the gauge reports.
+	const span = Math.min((recentCount - 0.5) * spacing(all), lake.level_max_age_hours * 3600);
+	return run(all)
+		.slice(-recentCount)
+		.filter((reading) => last - reading.time < span && inRange(reading, lake));
+}
+
+/**
+ * How far apart the gauge's readings are now: the second shortest of the newest 4 gaps. One that is
+ * not its own, such as an outage or two stamps a minute apart, does not change it, and a gauge
+ * that changes its pace is followed after 3.
+ */
+function spacing(all: Reading[]) {
+	const newest = all.slice(-minRecent);
+	const gaps = newest.slice(1).map(({ time }, i) => time - newest[i].time);
+	return gaps.sort((a, b) => a - b)[1];
+}
+
+/** The newest readings, back to the last time that more than 3 in a row were missing. */
+function run(all: Reading[]) {
+	const most = (recentCount - minRecent + 1.5) * spacing(all);
+	const start = all.findLastIndex(({ time }, i) => i > 0 && time - all[i - 1].time > most);
+	return all.slice(Math.max(start, 0));
 }
 
 /**

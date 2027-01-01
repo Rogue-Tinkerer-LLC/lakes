@@ -20,14 +20,6 @@ const minCount = 8;
  */
 const closeCall = minInterval + 5 * 60;
 
-const gapsOf = (times: number[]) => times.slice(1).map((time, i) => time - times[i]);
-
-/** The middle one of the gaps between some times in order. */
-export function usualGap(times: number[]) {
-	const gaps = gapsOf(times).sort((a, b) => a - b);
-	return gaps[gaps.length >> 1];
-}
-
 /**
  * When to ask a gauge again after asking it now: when its next reading should be there. If that
  * time has passed, the reading is late, and it is looked for every `minInterval`. The log is in
@@ -46,8 +38,9 @@ export function nextAttempt(log: Logged[], now: number): number {
 	const times = [...new Set(recent.map(({ time }) => time))];
 	if (times.length < minCount) return now + defaultInterval;
 
-	const gaps = gapsOf(times);
-	const spacing = usualGap(times);
+	const gaps = times.slice(1).map((time, i) => time - times[i]);
+	gaps.sort((a, b) => a - b);
+	const spacing = gaps[gaps.length >> 1];
 	const regular = gaps.filter((gap) => gap === spacing).length > gaps.length / 2;
 	if (!regular) return now + defaultInterval;
 
