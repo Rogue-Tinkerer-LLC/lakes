@@ -226,8 +226,7 @@ async function refresh(env: Env, lake: Lake, held: Row, failures: Failure[]) {
 	};
 	let error: Trouble = 'UPSTREAM_UNAVAILABLE';
 	for (const source of sources) {
-		const since = now - history;
-		const readings = await ask(source, since, env, upstreamBudgetMs / sources.length);
+		const readings = await ask(source, now - history, env, upstreamBudgetMs / sources.length);
 		// A reading can come while we wait for it.
 		now = unixNow();
 		if (typeof readings === 'string') {
@@ -258,15 +257,15 @@ async function refresh(env: Env, lake: Lake, held: Row, failures: Failure[]) {
 			return true;
 		}
 		error = 'READINGS_NOT_TRUSTED';
-		// The gauge has withdrawn our level or corrected it. An answer that starts after it cannot tell.
+		// The gauge has withdrawn our level or corrected it.
 		const given = readings.findLast(({ time }) => time === held.read_at);
-		const isWithdrawn =
-			isFrom(source, held) && held.read_at >= since && given?.feet !== held.level_ft;
-		// Then the water has left our level since, whichever source that is from. An error beside it
+		const isWithdrawn = isFrom(source, held) && given?.feet !== held.level_ft;
+		// Then the water can have left our level since, whichever source that is from. An error beside it
 		// would not do, as the app takes the level all the same. Without one, a phone drops the level
 		// it has too, the next time it asks.
 		const hasLeft = isOutside && last.time >= held.read_at;
-		if (isWithdrawn || hasLeft) {
+		const isPassed = last !== undefined && last.time > held.read_at;
+		if (isWithdrawn || hasLeft || isPassed) {
 			// In the row itself, as an answer at the time limit is built from it.
 			held.level_ft = null;
 			await env.DB.prepare('UPDATE lakes SET level_ft = NULL WHERE lake = ?').bind(lake.id).run();

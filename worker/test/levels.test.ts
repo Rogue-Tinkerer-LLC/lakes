@@ -444,10 +444,42 @@ describe('when the newest reading is a day old', () => {
 
 	test('keeps the last level once the answer starts after its reading', async () => {
 		await askOne(usgsLake);
-		vi.setSystemTime((noon + 3 * day + minute) * 1000);
-		usgs = () => new Response(usgsBody([{ time: noon + hour, feet: 4861 }]));
+		const readings = feed();
+		usgs = gives(usgsBody, () => readings);
+		vi.setSystemTime((noon + 4 * day) * 1000);
 
-		expect(await askOne(usgsLake)).toMatchObject({ ...trusted, error: 'READINGS_NOT_TRUSTED' });
+		expect(await askOne(usgsLake)).toMatchObject({ ...trusted, error: 'UPSTREAM_UNAVAILABLE' });
+	});
+
+	describe('and newer than the one of the last level', () => {
+		/** The water falls 4 ft in the 14 hours after noon, and then the gauge stops. */
+		const fell = (top: number) => () =>
+			readings({ now: noon + 14 * hour, age: 0 }).map(({ time }) => ({
+				time,
+				feet: top - Math.max(0, (4 * (time - noon)) / (14 * hour)),
+			}));
+
+		test('serves no level at Shadow Mountain', async () => {
+			const one = lakes.find(({ id }) => id === 'shadow-mountain')!;
+			state = gives(stateBody, () => feed([], 8366));
+			expect(await askOne(one)).toMatchObject({ water: { level: 8366 }, read_at: iso(noon) });
+
+			vi.setSystemTime((noon + 40 * hour) * 1000);
+			state = gives(stateBody, fell(8366));
+			expect(await askOne(one)).toEqual({
+				error: 'READINGS_NOT_TRUSTED',
+				try_again_after: iso(noon + 41 * hour),
+			});
+		});
+
+		test('serves no level of the first source when it is the second that has it', async () => {
+			await askOne();
+			vi.setSystemTime((noon + 40 * hour) * 1000);
+			usgs = down;
+			state = gives(stateBody, fell(4861.7));
+
+			expect(await askOne()).not.toHaveProperty('water');
+		});
 	});
 
 	test('serves no level once the reading of the last one is corrected', async () => {
