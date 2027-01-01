@@ -105,6 +105,13 @@ void main() {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final gauge = onGauge
+        ? SavedLevel(
+            4861.7,
+            LevelSource.usgs,
+            noon.subtract(const Duration(minutes: 12)),
+          )
+        : null;
     await tester.pumpWidget(
       MaterialApp(
         theme: theme,
@@ -121,14 +128,8 @@ void main() {
                 ? null
                 : SavedLevel(4861.7, LevelSource.typed, noon),
             onLevelChanged: (_) {},
-            savedGaugeLevel: onGauge
-                ? SavedLevel(
-                    4861.7,
-                    LevelSource.usgs,
-                    noon.subtract(const Duration(minutes: 12)),
-                  )
-                : null,
-            fetchGaugeLevel: () async => null,
+            savedGaugeLevel: gauge,
+            fetchGaugeLevel: () async => gauge,
             now: () => noon,
           ),
         ),

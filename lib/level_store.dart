@@ -14,14 +14,13 @@ String _gaugeKey(String lakeId) => _key('gauge_level', lakeId);
 /// The level the user set.
 Future<SavedLevel?> loadLevel(String lakeId) => _load(_levelKey(lakeId));
 
-Future<void> saveLevel(String lakeId, SavedLevel? level) => level == null
-    ? SharedPreferencesAsync().remove(_levelKey(lakeId))
-    : _save(_levelKey(lakeId), level);
+Future<void> saveLevel(String lakeId, SavedLevel? level) =>
+    _save(_levelKey(lakeId), level);
 
 /// The last level from the lake gauge, with its times by the server's clock.
 Future<SavedLevel?> loadGaugeLevel(String lakeId) => _load(_gaugeKey(lakeId));
 
-Future<void> saveGaugeLevel(String lakeId, SavedLevel level) =>
+Future<void> saveGaugeLevel(String lakeId, SavedLevel? level) =>
     _save(_gaugeKey(lakeId), level);
 
 Future<SavedLevel?> _load(String key) async {
@@ -36,8 +35,9 @@ Future<SavedLevel?> _load(String key) async {
   }
 }
 
-Future<void> _save(String key, SavedLevel level) =>
-    SharedPreferencesAsync().setString(key, level.toJson());
+Future<void> _save(String key, SavedLevel? level) => level == null
+    ? SharedPreferencesAsync().remove(key)
+    : SharedPreferencesAsync().setString(key, level.toJson());
 
 const _lastLakeKey = 'last_lake';
 

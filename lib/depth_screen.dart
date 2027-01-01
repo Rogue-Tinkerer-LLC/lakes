@@ -63,7 +63,8 @@ class DepthScreen extends StatefulWidget {
   /// The last level the lake gauge gave.
   final SavedLevel? savedGaugeLevel;
 
-  /// Gives the newest level there is, or null when the lookup has none.
+  /// Gives the level to use from now on, which is still the last one after a
+  /// failed lookup. Null when there is none.
   final Future<SavedLevel?> Function() fetchGaugeLevel;
 
   /// For the menu.
@@ -171,7 +172,7 @@ class _DepthScreenState extends State<DepthScreen> {
     if (!mounted) return;
     setState(() {
       _lookedUp = true;
-      _gauge = level ?? _gauge;
+      _gauge = level;
       _askLevel();
     });
   }

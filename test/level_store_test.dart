@@ -33,6 +33,13 @@ void main() {
     expect(await loadLevel('pueblo'), isNull);
   });
 
+  test('forgets a gauge level that is no more', () async {
+    await saveGaugeLevel('pueblo', SavedLevel(4861.7, LevelSource.usgs, noon));
+    await saveGaugeLevel('pueblo', null);
+
+    expect(await loadGaugeLevel('pueblo'), isNull);
+  });
+
   test('keeps a gauge level apart from the one the user set', () async {
     await saveGaugeLevel('pueblo', SavedLevel(4861.7, LevelSource.usgs, noon));
     expect(await loadLevel('pueblo'), isNull);

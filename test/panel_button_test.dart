@@ -176,7 +176,7 @@ void main() {
     testWidgets('is calm with $name when the lookup fails', (tester) async {
       now = noon.add(const Duration(days: 6));
       await show(tester, saved: saved, gauge: savedGauge);
-      await answer(tester, null);
+      await answer(tester, savedGauge);
       await expectCalm(tester);
     });
   }
@@ -337,7 +337,7 @@ void main() {
     testWidgets('stays closed with a level from before', (tester) async {
       for (final (saved, savedGauge) in [(typed, null), (null, gauge)]) {
         await show(tester, saved: saved, gauge: savedGauge);
-        await answer(tester, null);
+        await answer(tester, savedGauge);
         await slide(tester);
         expect(field, findsNothing);
       }

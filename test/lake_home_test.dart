@@ -60,7 +60,7 @@ void main() {
   final files = {
     'fern': _json('fern', 'Fern Lake', 0),
     'moss': _json('moss', 'Moss Lake', 1, hours: 24),
-    'reed': _json('reed', 'Reed Lake', 2),
+    'reed': _json('reed', 'Reed Lake', 2, hours: 3),
   };
   final lakes = [for (final json in files.values) LakeInfo.decode(json)];
 
@@ -685,23 +685,158 @@ void main() {
       expect(readout('26 ft'), findsOneWidget);
     });
 
-    for (final (name, error) in [
-      ('an outage', null),
-      ('trouble at the lake', gaugeError('UPSTREAM_UNAVAILABLE')),
-      ('trouble it does not know', gaugeError('NEW')),
-      ('a level out of range', gaugeLevel(9999)),
-    ]) {
-      testWidgets('leave the saved level in use through $name', (tester) async {
-        await saveGaugeLevel('fern', level(4861, LevelSource.usgs));
-        await start(tester);
-        await phoneOn(tester, 0);
-        await (error == null ? fail(tester) : answer(tester, {'fern': error}));
+    Finder validUntil() =>
+        find.textContaining('Valid until', skipOffstage: false);
 
-        expect(readout('21 ft'), findsOneWidget);
-        expect((await loadGaugeLevel('fern'))?.feet, 4861);
-        expect(requests, hasLength(1));
+    for (final (id, place, hours) in [('fern', 0, 168), ('reed', 2, 3)]) {
+      group('with a level in use for $hours hours,', () {
+        /// Takes a level, then is due to ask again.
+        Future<void> useLevel(WidgetTester tester) async {
+          await start(tester, first: id);
+          await phoneOn(tester, place);
+          await answer(tester, {id: fern, 'moss': moss});
+          expect(readout('21 ft'), findsOneWidget);
+          expect(find.byType(TextField), findsNothing);
+          await tester.tap(find.byIcon(Icons.anchor));
+          await settle(tester);
+          expect(validUntil(), findsOneWidget);
+          await tester.tap(find.byIcon(Icons.anchor));
+          await settle(tester);
+          expect(find.byType(TextField), findsNothing);
+
+          now = noon.add(const Duration(minutes: 15));
+          await glance(tester);
+          expect(requests, hasLength(2));
+          await phoneOn(tester, place, after: const Duration(minutes: 15));
+          expect(readout('21 ft'), findsOneWidget);
+        }
+
+        for (final (name, lake) in [
+          ('READINGS_NOT_TRUSTED', gaugeError('READINGS_NOT_TRUSTED')),
+          // Also after the gauge took it back, once it is down.
+          ('UPSTREAM_UNAVAILABLE', gaugeError('UPSTREAM_UNAVAILABLE')),
+          // Either can hide that the gauge took it back.
+          ('INTERNAL_ERROR', gaugeError('INTERNAL_ERROR')),
+          ('no error', {'refresh_after': '2027-06-01T12:16:00Z'}),
+          ('an error it does not know', gaugeError('NEW')),
+          ('a level out of range', gaugeLevel(9999)),
+          ('a source it does not know', gaugeLevel(4850, source: 'sonar')),
+        ]) {
+          testWidgets('drop it for no usable level and $name', (tester) async {
+            await useLevel(tester);
+            await answer(tester, {id: lake});
+
+            expect(readout('21 ft'), findsNothing);
+            expect(validUntil(), findsNothing);
+            expect(await loadGaugeLevel(id), isNull);
+            // As when a level ends.
+            expect(find.byTooltip(strings.levelNeeded), findsOneWidget);
+            expect(find.byType(TextField), findsOneWidget);
+            expect((await loadGaugeLevel('moss'))?.feet, 4866);
+
+            // There and back, and then a good one.
+            await pick(tester, 'Moss Lake');
+            await pick(tester, lakes.firstWhere((lake) => lake.id == id).name);
+            await phoneOn(tester, place, after: const Duration(minutes: 15));
+            expect(readout('21 ft'), findsNothing);
+            now = noon.add(const Duration(hours: 2));
+            await glance(tester);
+            await answer(tester, {id: gaugeLevel(4862)});
+            await phoneOn(tester, place, after: const Duration(hours: 2));
+            expect(readout('22 ft'), findsOneWidget);
+            expect(validUntil(), findsOneWidget);
+            expect((await loadGaugeLevel(id))?.feet, 4862);
+          });
+        }
+
+        testWidgets('take the one beside an error', (tester) async {
+          await useLevel(tester);
+          await answer(tester, {
+            id: {...gaugeLevel(4862), ...gaugeError('READINGS_NOT_TRUSTED')},
+          });
+
+          expect(readout('22 ft'), findsOneWidget);
+          expect((await loadGaugeLevel(id))?.feet, 4862);
+        });
+
+        for (final (name, respond) in [
+          ('no connection', () => throw http.ClientException('offline')),
+          ('a server error', () => http.Response('', 503)),
+          ('an answer with no time', () => http.Response('{"lakes":{}}', 200)),
+          (
+            'an answer without the lake',
+            () => http.Response(
+              gaugeBody({'moss': gaugeError('UPSTREAM_UNAVAILABLE')}),
+              200,
+            ),
+          ),
+        ]) {
+          testWidgets('keep it through $name', (tester) async {
+            await useLevel(tester);
+            requests.last.complete(Future.sync(respond));
+            await settle(tester);
+
+            expect(readout('21 ft'), findsOneWidget);
+            expect(find.byType(TextField), findsNothing);
+            expect((await loadGaugeLevel(id))?.feet, 4861);
+          });
+        }
       });
     }
+
+    testWidgets("drop another lake's level and leave the open one's", (
+      tester,
+    ) async {
+      await start(tester);
+      await phoneOn(tester, 0);
+      await answer(tester, {'fern': fern, 'moss': moss});
+      now = noon.add(const Duration(minutes: 15));
+      await glance(tester);
+      await phoneOn(tester, 0, after: const Duration(minutes: 15));
+      await answer(tester, {
+        'fern': fern,
+        'moss': gaugeError('READINGS_NOT_TRUSTED'),
+      });
+
+      expect(readout('21 ft'), findsOneWidget);
+      expect((await loadGaugeLevel('fern'))?.feet, 4861);
+      expect(await loadGaugeLevel('moss'), isNull);
+      await pick(tester, 'Moss Lake');
+      await phoneOn(tester, 0);
+      expect(validUntil(), findsNothing);
+      expect(find.byTooltip(strings.levelNeeded), findsOneWidget);
+    });
+
+    testWidgets('drop the level of a lake whose map was still loading', (
+      tester,
+    ) async {
+      await saveGaugeLevel('moss', level(4866, LevelSource.state));
+      await start(tester);
+      held['moss'] = Completer();
+      await pick(tester, 'Moss Lake');
+      await answer(tester, {'moss': gaugeError('READINGS_NOT_TRUSTED')});
+      held['moss']!.complete();
+      await settle(tester);
+
+      expectOpen(tester, 'Moss Lake');
+      expect(validUntil(), findsNothing);
+      expect(find.byTooltip(strings.levelNeeded), findsOneWidget);
+    });
+
+    testWidgets('leave a typed level alone when they drop their own', (
+      tester,
+    ) async {
+      await saveLevel('fern', level(4871));
+      await saveGaugeLevel('fern', level(4861, LevelSource.usgs));
+      await start(tester);
+      await phoneOn(tester, 0);
+      await answer(tester, {'fern': gaugeError('READINGS_NOT_TRUSTED')});
+
+      expect(readout('31 ft'), findsOneWidget);
+      expect((await loadLevel('fern'))?.feet, 4871);
+      expect(await loadGaugeLevel('fern'), isNull);
+      expect(find.byTooltip(strings.levelNeeded), findsNothing);
+    });
 
     testWidgets('are asked again only when the open lake is due', (
       tester,
@@ -823,9 +958,7 @@ void main() {
       await fail(tester);
     });
 
-    testWidgets('leave a good level in place of one that has ended', (
-      tester,
-    ) async {
+    testWidgets('drop a level when theirs has ended', (tester) async {
       await saveGaugeLevel(
         'fern',
         SavedLevel(
@@ -846,9 +979,9 @@ void main() {
         },
       });
 
-      final saved = (await loadGaugeLevel('fern'))!;
-      expect(readout('21 ft'), findsOneWidget);
-      expect(saved.feet, 4861);
+      // The server has gone back to an older one.
+      expect(readout('21 ft'), findsNothing);
+      expect(await loadGaugeLevel('fern'), isNull);
     });
 
     testWidgets("keep another lake's wait through a failure", (tester) async {
@@ -868,7 +1001,7 @@ void main() {
       expect(requests, hasLength(2));
     });
 
-    testWidgets('end a saved level by the time in an error answer', (
+    testWidgets('end a saved level by the time in an answer without it', (
       tester,
     ) async {
       // Saved under a right clock: read at 11:40, good for 24 hours.
@@ -886,7 +1019,7 @@ void main() {
         http.Response(
           jsonEncode({
             'now': noon.add(const Duration(hours: 48)).toIso8601String(),
-            'lakes': {'moss': gaugeError('UPSTREAM_UNAVAILABLE')},
+            'lakes': <String, Object?>{},
           }),
           200,
         ),
@@ -917,13 +1050,13 @@ void main() {
         expect(readout('26 ft'), findsOneWidget);
       }
 
-      /// Answers with the right time, and trouble at the lake.
+      /// Answers with the right time, and nothing of the lake.
       Future<void> answerAtRight(WidgetTester tester) async {
         requests.last.complete(
           http.Response(
             jsonEncode({
               'now': right.toIso8601String(),
-              'lakes': {'moss': gaugeError('UPSTREAM_UNAVAILABLE')},
+              'lakes': <String, Object?>{},
             }),
             200,
           ),
@@ -949,7 +1082,7 @@ void main() {
         });
       }
 
-      testWidgets('keep a good level through trouble', (tester) async {
+      testWidgets('keep a good level through a failure', (tester) async {
         await startSlow(tester);
         Future<void> say(Map<String, Object?> lake) async {
           requests.last.complete(
@@ -973,7 +1106,7 @@ void main() {
         expect(readout('26 ft'), findsOneWidget);
         await glance(tester);
         expect(requests, hasLength(2));
-        await say(gaugeError('UPSTREAM_UNAVAILABLE'));
+        await fail(tester);
         expect(readout('26 ft'), findsOneWidget);
       });
 

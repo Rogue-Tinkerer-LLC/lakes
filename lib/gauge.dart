@@ -104,7 +104,6 @@ SavedLevel? _level(
       readAt,
       useUntil: useUntil,
     );
-    // An ended one must not take the place of a saved one that is still good.
     return level.isFresh(serverNow, lake.maxLevelAge) ? level : null;
   }
   return null;

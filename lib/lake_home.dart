@@ -76,8 +76,9 @@ class _LakeHomeState extends State<LakeHome> {
   bool _picked = false;
 
   /// The last level the server gave, by the lake's id, for each lake that has
-  /// been open or in an answer. Its times are by the server's clock.
-  final _gaugeLevels = <String, SavedLevel>{};
+  /// been open or in an answer. Its times are by the server's clock. Null for a
+  /// lake it has none for now.
+  final _gaugeLevels = <String, SavedLevel?>{};
 
   /// How far the phone's clock is behind the server's. Unknown until the first
   /// answer of the run, and the phone's clock is trusted until then.
@@ -128,9 +129,8 @@ class _LakeHomeState extends State<LakeHome> {
     final opened = await widget.openLake(id);
     // Another lake may have been asked for since, and then this one again.
     if (!mounted || _id != id || _opened != null) return;
-    if (opened.savedGaugeLevel case final saved?) {
-      _gaugeLevels[id] ??= saved;
-    }
+    // An answer that came while it loaded counts, even one without a level.
+    _gaugeLevels.putIfAbsent(id, () => opened.savedGaugeLevel);
     setState(() => _opened = opened);
     unawaited(saveLastLake(id));
   }
@@ -174,8 +174,10 @@ class _LakeHomeState extends State<LakeHome> {
         if (wait != null || _gaugeIsDue(id, now)) {
           _gaugeWaits[id] = (from: now, wait: wait ?? gaugeInterval);
         }
-        // Every lake's, for when there is no signal at the next one.
-        if (answers?.lakes[id]?.level case final level?) {
+        // Every lake's, for when there is no signal at the next one. None is
+        // saved too: the server may have taken its level back, which is then
+        // too high, and no error code or lack of one rules that out.
+        if (answers?.lakes[id] case (:final level, wait: _)) {
           _gaugeLevels[id] = level;
           unawaited(saveGaugeLevel(id, level));
         }

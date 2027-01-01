@@ -1389,7 +1389,7 @@ void main() {
       await show(tester, savedGaugeLevel: read);
       await fixAt(tester, 0);
       final before = tester.getRect(row('Water level'));
-      await answer(tester, null);
+      await answer(tester, read);
 
       expectTheGauge(tester, '4861.7', 'USGS gauge, just now');
       expect(tester.getRect(row('Water level')), before);
@@ -1408,7 +1408,7 @@ void main() {
         now = noon.add(age);
         await show(tester, savedGaugeLevel: read);
         await fixAt(tester, 0);
-        await answer(tester, null);
+        await answer(tester, read);
 
         expectTheRowAndLine(tester, line);
         expect(hint(tester), '4861.7');
@@ -1418,13 +1418,22 @@ void main() {
 
     testWidgets("names the state for the state's level", (tester) async {
       now = noon.add(const Duration(hours: 3));
-      await show(
-        tester,
-        savedGaugeLevel: SavedLevel(4861.7, LevelSource.state, noon),
-      );
-      await answer(tester, null);
+      final level = SavedLevel(4861.7, LevelSource.state, noon);
+      await show(tester, savedGaugeLevel: level);
+      await answer(tester, level);
 
       expectTheRowAndLine(tester, 'State gauge, 3 hours ago');
+    });
+
+    testWidgets('a saved level goes when the lookup ends with none', (
+      tester,
+    ) async {
+      await show(tester, savedGaugeLevel: read);
+      await fixAt(tester, 0);
+      await answer(tester, null);
+
+      expectAnEmptyRow(tester);
+      expect(asksForLevel, findsOneWidget);
     });
 
     testWidgets('a failure with nothing saved changes nothing', (tester) async {
@@ -1583,7 +1592,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expectTheGauge(tester, '4861.7', 'USGS gauge, 3 hours ago');
 
-      await answer(tester, null);
+      await answer(tester, read);
       expectTheRowAndLine(tester, 'USGS gauge, 3 hours ago');
       expect(hint(tester), '4861.7');
     });
