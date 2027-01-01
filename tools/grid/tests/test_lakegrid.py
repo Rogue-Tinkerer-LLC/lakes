@@ -376,6 +376,8 @@ def test_vectors_match_the_bundled_grid(lake, bundled):
         ("blue-mesa", 6428, 2519802, 1231933),
         ("navajo", 6533, 2830169, 2157324),
         ("clear-creek", 6342, 1282000, 14172000),
+        ("lake-isabel", 6432, 3128900, 1480200),
+        ("pinewood", 6430, 3060000, 1375000),
     ],
 )
 def test_nad83_conversions_match_epsg(lake_id, epsg, easting, northing):

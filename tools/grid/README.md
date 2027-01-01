@@ -6,7 +6,7 @@ Each lake has a folder in `lakes/` with its settings, its coordinate conversions
 
 ## Regenerate the files
 
-You need Python 3.11 or later and the GDAL command line tools (`gdalinfo`, `gdal_translate`, and `gdallocationinfo`). GDAL 3.10 is known to work. Clear Creek's survey is a raster in an Esri geodatabase, which GDAL 3.7 or later reads by itself.
+You need Python 3.11 or later and the GDAL command line tools (`gdalinfo`, `gdal_translate`, `gdallocationinfo`, and `ogr2ogr`). GDAL 3.10 is known to work. Clear Creek's survey is a raster in an Esri geodatabase, which GDAL 3.7 or later reads by itself.
 
 ```
 python3 -m venv data/raw/work/venv
@@ -22,11 +22,13 @@ The first run downloads the survey into `data/raw/`, which git ignores. Pueblo t
 | --- | --- | --- | --- |
 | `blue-mesa` | <https://www.usbr.gov/tsc/techreferences/reservoir/BlueMesaReservoir2019GISSurface.tif.zip> | 84,885,960 | `71feb56b490890bea0c84104acf4f8c0aa4c846bd206b7169d457dedf7970dc6` |
 | `clear-creek` | <https://www.sciencebase.gov/catalog/file/get/58a375c9e4b0c825128801e8?name=Clear_Creek_Reservoir_Bathymetry_DEM.gdb.zip> | 88,362,039 | `27a6cfc1f07aae66aea8aca497b307f341215a10b7a706a7153b9e24b9bd7ec0` |
+| `lake-isabel` | <https://www.usbr.gov/tsc/techreferences/reservoir/Lake%20Isabel%202012%20Reservoir%20Survey.zip> | 1,440,199 | `35e7e366e1b3f2e2421fc3774c06e01b1c66363adcf363f89801358a8f9a3ec4` |
 | `navajo` | <https://www.usbr.gov/tsc/techreferences/reservoir/NavajoReservoir2019.adf.zip> | 280,597,724 | `d16e96e03063937243ab2b72adbedc47521bc2c3a1606e921ea97215b129be70` |
+| `pinewood` | <https://www.usbr.gov/tsc/techreferences/reservoir/Pinewood%20Reservoir%20-%20Rattlesnake%20Dam%202012%20Bathymetric%20Survey.gdb.zip> | 2,203,552 | `cf90b3f5d1a6d5b85d3c38a00eb37dead9513dc4bcaafff82cb2d136c2253b01` |
 | `pueblo` | <https://data.usbr.gov/rise/content-rise-public/rise/catalog-item/binary/Pueblo%20Reservoir%202023%20-%20Topobathymetric%20Data_0.zip> | 132,520,661 | `72343da95f8a63f99de1d1b3acf5a4c75726e798f76eae144fdcefad8ea3c9a2` |
 | `shadow-mountain` | <https://data.usbr.gov/rise/content-rise-public/rise/catalog-item/binary/Shadow%20Mountain%20Lake%202019%20-%20Topobathymetric%20Data.zip> | 4,976,349 | `a7a4daf8c52dd6c88fde79ae3e590c6583a56123cfe2cab260124a760170c7a8` |
 
-Clear Creek has settings for its grid only, because its gauge's zero is not settled. `build.py` stops on it, and the tests build its grid from the survey.
+Clear Creek, Lake Isabel, and Pinewood have settings for their grids only. The gauge's zero is not settled at the first two, and nothing about Pinewood's gauge is set. `build.py` stops on them, and the tests build their grids from the surveys.
 
 The tool writes `lake.json`, `floor.gz`, and the lake's `vectors.json`. A second run on the same machine writes identical bytes. Another zlib version may compress `floor.gz` differently, but the unpacked contents should match.
 
@@ -37,11 +39,11 @@ cd tools/grid
 ../../data/raw/work/venv/bin/python -m pytest -rs
 ```
 
-The tests in `test_lakegrid.py` need only the repository and the GDAL tools. The tests in `test_survey.py` compare the bundled grids with the raw surveys, and are skipped when a survey is missing. Pueblo's also need the storage table, which the tool does not download. Save `PuebloReservoir_PuebloDam_CO00299_2023_ACAP2_RISE.csv` from <https://data.usbr.gov/catalog/4596/item/133866> into `data/raw/`. Add `-s` to see the measured errors.
+The tests in `test_lakegrid.py` and `test_soundings.py` need only the repository and the GDAL tools. The tests in `test_survey.py` compare the bundled grids with the raw surveys, and are skipped when a survey is missing. Pueblo's also need the storage table, which the tool does not download. Save `PuebloReservoir_PuebloDam_CO00299_2023_ACAP2_RISE.csv` from <https://data.usbr.gov/catalog/4596/item/133866> into `data/raw/`. Add `-s` to see the measured errors.
 
 ## What the tool does
 
-1. It reads the survey surface as it is, in the survey's own cells. Nothing is resampled, moved, or averaged. Where a lake sets `survey_cell_ft` smaller than its `cell_ft`, the survey's cells that fill one of the lake's are merged into it, with the highest floor in it, rounded up to 0.1 ft. So no cell is deeper than any part of the survey it covers. Navajo goes from 5 ft cells to 10 ft, and Clear Creek from 1 ft to 5 ft. Where a survey's positions are in meters, the lake sets `survey_m_per_ft`, the meters in one foot, and the tool divides them by it. Floors are never converted, so a survey must have them in feet.
+1. It reads the survey surface as it is, in the survey's own cells. Nothing is resampled, moved, or averaged. Where a lake sets `survey_cell_ft` smaller than its `cell_ft`, the survey's cells that fill one of the lake's are merged into it, with the highest floor in it, rounded up to 0.1 ft. So no cell is deeper than any part of the survey it covers. Navajo goes from 5 ft cells to 10 ft, and Clear Creek from 1 ft to 5 ft. Where a survey's positions are in meters, the lake sets `survey_m_per_ft`, the meters in one foot, and the tool divides them by it. Floors are never converted, so a survey must have them in feet. Lake Isabel and Pinewood have no surface to read, so the tool makes one. See [A floor from soundings](#a-floor-from-soundings).
 2. It drops every cell with a floor above the lake's `highest_floor_ft` and trims the grid to what is left.
 3. It stores each floor elevation as a 16-bit integer, rounded to 0.1 ft.
 4. It fits the formula that turns a WGS84 position into the survey's own coordinates.
@@ -52,15 +54,45 @@ The tests in `test_lakegrid.py` need only the repository and the GDAL tools. The
 | --- | --- | --- | --- | --- |
 | `blue-mesa` | 10 ft | 7521 ft | NAD83(2011) Colorado Central State Plane (EPSG:6428) | RPVD, 4.71 ft lower than NAVD88 |
 | `clear-creek` | 5 ft, merged from 1 ft | 8883 ft | NAD83(2011) UTM zone 13N (EPSG:6342), in international feet | NAVD88 |
+| `lake-isabel` | 5 ft, from soundings | 8479 ft | NAD83(2011) Colorado South State Plane (EPSG:6432) | NAVD88 |
 | `navajo` | 10 ft, merged from 5 ft | 6087 ft | NAD83(2011) New Mexico West State Plane (EPSG:6533) | RPVD, 2.97 ft lower than NAVD88 |
+| `pinewood` | 5 ft, from soundings | 6581 ft | NAD83(2011) Colorado North State Plane (EPSG:6430) | RPVD, 5.54 ft lower than NAVD88 |
 | `pueblo` | 5 ft | 4900 ft | NAD27 Colorado South State Plane (EPSG:26755) | NGVD29 |
 | `shadow-mountain` | 5 ft | 8370 ft | NAD83(2011) Colorado North State Plane (EPSG:6430) | RPVD, 6.22 ft lower than NAVD88 |
 
-RPVD is the Reclamation Project Vertical Datum, which the gauge at each dam reads in. Clear Creek's gauge does not read in NAVD88.
+RPVD is the Reclamation Project Vertical Datum, which the gauge at each dam reads in. The gauges at Clear Creek and Lake Isabel do not read in NAVD88.
 
-Shadow Mountain's survey says only NAD83. The tool takes it as NAD83(2011), since the survey's base station came from the National Geodetic Survey's online positioning service in 2019. The oldest NAD83 is 0.26 m from it at the lake, so that is the most this could be wrong by. Clear Creek's survey is taken the same way, for the same reason.
+Shadow Mountain's survey says only NAD83. The tool takes it as NAD83(2011), since the survey's base station came from the National Geodetic Survey's online positioning service in 2019. The oldest NAD83 is 0.26 m from it at the lake, so that is the most this could be wrong by. The surveys of Clear Creek, Lake Isabel, and Pinewood are taken the same way, for the same reason.
 
 Pueblo's coordinates are NAD27 Colorado South State Plane in US survey feet (EPSG:26755). NAD27 positions are about 48 m from WGS84 ones here. Its conversions need the correction grids that the tool downloads from `cdn.proj.org`. If a grid is missing, the conversion stops with an error.
+
+### A floor from soundings
+
+Lake Isabel and Pinewood were surveyed by boats that ran lines, and nothing was measured between two lines. A smooth surface through the soundings is a guess there, and it reads over 1 ft too deep at 10% to 17% of the soundings left out of it. So `soundings.py` errs shallow:
+
+1. It joins the soundings and the shore into triangles (Delaunay).
+2. Each cell takes the highest corner of every triangle it touches, even at an edge. So no cell is deeper than any sounding in it, or than the measurements around it.
+3. The floor is moved to the gauge's datum by `to_datum_ft`, then rounded up to 0.1 ft.
+
+These rules go with it:
+
+- **The shore** is a closed contour that the survey drew, named by `shore_layer` and `shore_ft`. Only cells wholly inside it are kept, and only those wholly outside the islands in it. Its points are corners too, so the floor rises to the shore past the last sounding. They are higher than the soundings, so they never make a cell deeper. No other contour is used.
+- **Triangles with an edge longer than `longest_edge_ft`** leave every cell they touch with no data.
+- **Soundings at the same spot** count as the highest of them.
+
+| | Lake Isabel | Pinewood |
+| --- | --- | --- |
+| Step along a line, median | 4 ft | 4 ft |
+| Gap to the next line, median, 75%, and 90% | 23, 48, and 81 ft | 42, 80, and 118 ft |
+| Shore, in the survey's NAVD88 | 8478 ft | 6582 ft |
+| Longest edge | 125 ft | 150 ft |
+| Inside the shore with no data | 0.2% | 4.2% |
+| Left-out soundings read over 1 ft too deep | 0.5% | 0.2% |
+| Floor above a smooth surface, on average | 2.9 ft | 3.4 ft |
+
+Pinewood's empty cells are in three places at its southeast end. The largest, 2.5 acres, is the roped-off area at the outlet, where a spot is up to 204 ft from any sounding.
+
+The last two rows are what the rule buys and what it costs. The soundings left out were stretches of 60 along the track, a fifth of them all. Smaller cells would give away only ~0.3 ft less, in four times as many cells.
 
 ### The fitted formula
 

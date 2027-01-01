@@ -11,6 +11,7 @@ import pytest
 
 import build
 import lakegrid
+import soundings
 
 PUEBLO = build.load_settings("pueblo")
 SOUNDINGS = (
@@ -286,6 +287,8 @@ def test_clear_creek_is_read_as_its_publisher_describes_it():
 
 
 def test_source_cells_are_read_back_unchanged(lake, any_bundled):
+    if "points" in lake:
+        pytest.skip("the survey is soundings")
     if build.merged_cells(lake) > 1:
         pytest.skip("cells are merged")
     lon, lat, source_ft = survey_cells(lake)
@@ -448,6 +451,129 @@ def test_bundled_surveys_still_build_the_same_grid(lake):
 
     assert built == header
     assert np.array_equal(built_values, values)
+
+
+@pytest.fixture(scope="module", params=["lake-isabel", "pinewood"])
+def sounded(request):
+    """The settings of a lake surveyed in lines, its soundings, and its shore."""
+    lake = build.load_settings(request.param)
+    if not build.surface_path(lake).exists():
+        pytest.skip("survey is not in data/raw/ (see tools/grid/README.md)")
+    return lake, *soundings.read_survey(build.surface_path(lake), lake["points"])
+
+
+def floor_above(lake, floor_ft, west_ft, north_ft, points):
+    """How far the grid is above each sounding in feet, NaN for no reading."""
+    row = np.floor((north_ft - points[:, 1]) / lake["cell_ft"]).astype(int)
+    col = np.floor((points[:, 0] - west_ft) / lake["cell_ft"]).astype(int)
+    rows, cols = floor_ft.shape
+    inside = (row >= 0) & (row < rows) & (col >= 0) & (col < cols)
+    found = floor_ft[np.where(inside, row, 0), np.where(inside, col, 0)]
+    found = np.where(inside & (found <= lake["highest_floor_ft"]), found, np.nan)
+    return found - (points[:, 2] + lake["points"].get("to_datum_ft", 0))
+
+
+def test_no_cell_is_deeper_than_a_sounding_in_it(sounded):
+    lake, points, _ = sounded
+    header, values = built_from_survey(lake["id"])
+    grid = header["grid"]
+    has_data = values != lakegrid.NODATA
+    floor_ft = np.where(has_data, grid["base_ft"] + values * grid["step_ft"], np.nan)
+    above_ft = floor_above(lake, floor_ft, grid["west_ft"], grid["north_ft"], points)
+    read = ~np.isnan(above_ft)
+    print(
+        f"\n{lake['id']}: {read.sum()} of {len(read)} soundings have a reading, "
+        f"{above_ft[read].min():.4f} to {above_ft[read].max():.2f} ft above them"
+    )
+
+    assert read.sum() > 19_000
+    # The sum of a base and steps has a residue of its own.
+    assert above_ft[read].min() > -1e-6
+
+
+def test_soundings_left_out_are_rarely_below_the_floor(sounded):
+    lake, points, rings = sounded
+    # Stretches of 60 along the boat's track. A sounding left out alone has another a
+    # few feet away, and says nothing about the gap between two lines.
+    stretch = np.arange(len(points)) // 60
+    count = stretch[-1] + 1
+    hidden = np.random.default_rng(2012).choice(count, count // 5, replace=False)
+    left_out = np.isin(stretch, hidden)
+
+    grid = build.grid_soundings(lake, points[~left_out], rings)
+    above_ft = floor_above(lake, *grid, points[left_out])
+    read = ~np.isnan(above_ft)
+    too_deep = (above_ft[read] < -1).mean()
+    print(
+        f"\n{lake['id']}: {read.mean():.1%} of {len(read)} soundings left out have a "
+        f"reading. {too_deep:.2%} read over 1 ft too deep, {-above_ft[read].min():.1f} "
+        f"ft at most. The floor is {above_ft[read].mean():.2f} ft above them on average"
+    )
+
+    assert read.mean() > 0.7
+    # Ten other choices of stretches gave 0.12% to 0.82% at Lake Isabel, and 0% to
+    # 0.46% at Pinewood.
+    assert too_deep < 0.01
+
+
+@pytest.mark.parametrize(
+    ("lake_id", "least", "most"),
+    [
+        ("lake-isabel", 0, 0.005),
+        # Mostly the roped-off area at the outlet, up to 204 ft from any sounding.
+        ("pinewood", 0.03, 0.06),
+    ],
+)
+def test_share_of_the_lake_with_no_data(lake_id, least, most):
+    header, values = built_from_survey(lake_id)
+    lake = build.load_settings(lake_id)
+    points = lake["points"]
+    shore = soundings.read_rings(
+        build.surface_path(lake), points["shore_layer"], points["shore_ft"]
+    )
+    grid = header["grid"]
+    corner = (grid["west_ft"], grid["north_ft"])
+    in_cells = [(ring[:, :2] - corner) * (1, -1) / grid["cell_ft"] for ring in shore]
+    inside = soundings.inside_shore(in_cells, values.shape)
+    has_data = values != lakegrid.NODATA
+    empty = (inside & ~has_data).sum() / inside.sum()
+    print(f"\n{lake_id}: {empty:.1%} of the cells inside the shore have no data")
+
+    assert not (has_data & ~inside).any()
+    assert least <= empty <= most
+
+
+@pytest.mark.parametrize(
+    ("lake_id", "level_ft", "table_acres"),
+    [
+        # From Reclamation's tables for the survey, in the datum of the grid.
+        ("lake-isabel", 8460.0, 22.99),
+        ("lake-isabel", 8476.0, 34.03),
+        ("pinewood", 6566.5, 58.2),
+        ("pinewood", 6576.5, 88.9),
+    ],
+)
+def test_lake_made_from_soundings_is_a_little_small(lake_id, level_ft, table_acres):
+    header, values = built_from_survey(lake_id)
+    grid = header["grid"]
+    below = values <= round((level_ft - grid["base_ft"]) / grid["step_ft"])
+    acres = below.sum() * grid["cell_ft"] ** 2 / SQ_FT_PER_ACRE
+    print(f"\n{lake_id} below {level_ft} ft: {acres:.1f}, report {table_acres} acres")
+
+    # The floor is ~3 ft above a plain surface on average, so the lake has the area that
+    # the tables give about that far down. They lose up to 15% in 4 ft here.
+    assert 0.85 * table_acres < acres < table_acres
+
+
+def test_sample_points_can_be_made_for_soundings(sounded):
+    lake = sounded[0]
+    header, values = built_from_survey(lake["id"])
+
+    vectors = build.make_vectors(lake, header["grid"], values)
+
+    readings = [vector["floor_ft"] for vector in vectors]
+    assert readings.count(None) >= 10
+    assert len(readings) - readings.count(None) >= 40
 
 
 @needs_pueblo

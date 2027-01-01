@@ -1,0 +1,38 @@
+name = "Lake Isabel"
+# Settings for the grid only, so build.py does not write this lake's files yet. Its gauge
+# reads a height of its own, and how far that is from NAVD88 is not settled.
+vertical_datum = "NAVD88"
+# Relative to data/raw/, like the paths under download.
+surface = "lake-isabel/unpacked/Lake Isabel 2012 Reservoir Survey.gdb"
+# About the step between soundings along a line, 4 ft. The next line is 48 ft away or less
+# at three in four of them.
+cell_ft = 5.0
+base_ft = 8400.0
+# The next whole foot over a foot above the spillway, 8477.7 ft. Look at it again once
+# there is a level limit: the limit must not be above this.
+highest_floor_ft = 8479.0
+# Sample points called deep are below this.
+deep_ft = 8415.0
+
+# The survey is soundings, not a surface.
+[points]
+# Soundings from two boats, then the shore walked with GPS. The spelling is the survey's.
+layers = ["BathymetricPoints1", "BathmetricPoints2", "RTK_Topo_Points"]
+shore_layer = "Contours_1ft"
+# The first contour over the spillway. In coves that nobody walked, the survey drew it
+# with the help of a U.S. Geological Survey map.
+shore_ft = 8478.0
+# The shortest that leaves no hole in the lake.
+longest_edge_ft = 125.0
+
+[source]
+publisher = "Bureau of Reclamation"
+title = "Lake Isabel 2012 Reservoir Survey"
+url = "https://www.usbr.gov/tsc/techreferences/reservoir.html"
+survey_year = 2012
+
+[download]
+url = "https://www.usbr.gov/tsc/techreferences/reservoir/Lake%20Isabel%202012%20Reservoir%20Survey.zip"
+sha256 = "35e7e366e1b3f2e2421fc3774c06e01b1c66363adcf363f89801358a8f9a3ec4"
+file = "lake-isabel/survey_2012.zip"
+unpack_to = "lake-isabel/unpacked"

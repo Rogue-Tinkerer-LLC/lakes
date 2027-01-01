@@ -1,0 +1,45 @@
+name = "Pinewood Reservoir"
+# Settings for the grid only, so build.py does not write this lake's files yet. Nothing
+# about its gauge is set.
+#
+# Reclamation Project Vertical Datum, 5.54 ft lower than NAVD88 at this lake. The gauge
+# at the dam reads in it.
+vertical_datum = "RPVD"
+# Relative to data/raw/, like the paths under download.
+surface = "pinewood/unpacked/Pinewood Reservoir - Rattlesnake Dam 2012 Bathymetric Survey.gdb"
+# About the step between soundings along a line, 4 ft. The next line is 80 ft away or less
+# at three in four of them.
+cell_ft = 5.0
+base_ft = 6500.0
+# A foot above the spillway, 6580.0 ft. Look at it again once there is a level limit: the
+# limit must not be above this.
+highest_floor_ft = 6581.0
+# Sample points called deep are below this.
+deep_ft = 6530.0
+
+# The survey is soundings, not a surface, and they are in NAVD88.
+[points]
+# Soundings from two boats.
+layers = ["BathymetricPoints1", "BathymetricPoints2"]
+shore_layer = "Contours"
+# The water's edge at 6576.5 ft in the gauge's datum, which the survey took from aerial
+# photos. The contours above it came from radar data that was bought, and are not used.
+shore_ft = 6582.0
+# Not quite twice the usual gap between lines. Longer ones reach into the area at the outlet
+# that was roped off, where nothing was measured.
+longest_edge_ft = 150.0
+# The published shift is 5.54 ft. The survey rounded it to this, which leaves the floor
+# 0.04 ft high.
+to_datum_ft = -5.5
+
+[source]
+publisher = "Bureau of Reclamation"
+title = "Pinewood Reservoir - Rattlesnake Dam 2012 Bathymetric Survey"
+url = "https://www.usbr.gov/tsc/techreferences/reservoir.html"
+survey_year = 2012
+
+[download]
+url = "https://www.usbr.gov/tsc/techreferences/reservoir/Pinewood%20Reservoir%20-%20Rattlesnake%20Dam%202012%20Bathymetric%20Survey.gdb.zip"
+sha256 = "cf90b3f5d1a6d5b85d3c38a00eb37dead9513dc4bcaafff82cb2d136c2253b01"
+file = "pinewood/survey_2012.gdb.zip"
+unpack_to = "pinewood/unpacked"
