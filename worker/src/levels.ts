@@ -228,7 +228,8 @@ async function refresh(env: Env, lake: Lake, held: Row, warnings: Notice[]) {
 		// phone that has it keeps it until its `use_until`.
 		const left = outside && readings.some(({ time }) => time <= now && time >= held.read_at);
 		if (withdrawn || left) {
-			held = { ...held, level_ft: null };
+			// In the row itself, as an answer at the time limit is built from it.
+			held.level_ft = null;
 			await env.DB.prepare('UPDATE lakes SET level_ft = NULL WHERE lake = ?').bind(lake.id).run();
 		}
 		// With good values they would have done, so there are enough, and they are current.

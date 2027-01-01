@@ -2236,19 +2236,14 @@ describe('the endpoint', () => {
 			try_again_after: iso(attempt(1) + 8 + minute),
 		};
 
-		test.each<[string, RegExp, object, string]>([
-			['the claim', /INSERT INTO lakes/, { ...trusted, ...broken }, 'no-store'],
-			['a gauge', /^https/, { ...trusted, ...soon }, 'public, max-age=60'],
-			['the log write', /INSERT INTO readings/, { ...trusted, ...soon }, 'public, max-age=60'],
-			['the end of the attempt', /UPDATE lakes/, { ...trusted, ...soon }, 'public, max-age=60'],
-			['every read', /SELECT \* FROM lakes/, broken, 'no-store'],
-		])('answers after 8 seconds of %s, and lets it finish', async (_, slow, answer, keep) => {
-			clock(noon);
-			await request();
-
+		/**
+		 * The answer at the time limit, when every statement and address that matches hangs until
+		 * `finish`. `ready` sets the clock and the gauges for it.
+		 */
+		async function lateAnswer(slow: RegExp, ready: () => void) {
 			const realTimeout = setTimeout;
 			vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
-			clock(attempt(1));
+			ready();
 			let reached = false;
 			let release!: () => void;
 			const released = new Promise<void>((resolve) => (release = resolve));
@@ -2282,14 +2277,46 @@ describe('the endpoint', () => {
 			vi.advanceTimersByTime(1);
 			const response = await coming;
 
+			const finish = async () => {
+				release();
+				await waitUntil.mock.calls[0][0];
+			};
+			return { response, finish };
+		}
+
+		test.each<[string, RegExp, object, string]>([
+			['the claim', /INSERT INTO lakes/, { ...trusted, ...broken }, 'no-store'],
+			['a gauge', /^https/, { ...trusted, ...soon }, 'public, max-age=60'],
+			['the log write', /INSERT INTO readings/, { ...trusted, ...soon }, 'public, max-age=60'],
+			['the end of the attempt', /UPDATE lakes/, { ...trusted, ...soon }, 'public, max-age=60'],
+			['every read', /SELECT \* FROM lakes/, broken, 'no-store'],
+		])('answers after 8 seconds of %s, and lets it finish', async (_, slow, answer, keep) => {
+			clock(noon);
+			await request();
+
+			const { response, finish } = await lateAnswer(slow, () => clock(attempt(1)));
+
 			expect(response.headers.get('Cache-Control')).toBe(keep);
 			const { lakes: answers } = await response.json<{ lakes: Record<string, object> }>();
 			expect(answers.pueblo).toEqual(answer);
 
-			release();
-			await waitUntil.mock.calls[0][0];
+			await finish();
 			const row = "SELECT read_at FROM lakes WHERE lake = 'pueblo' AND settled_at IS NOT NULL";
 			expect(await env.DB.prepare(row).first('read_at')).toBe(noon + quarter);
+		});
+
+		test('does not give a level it has dropped since the attempt began', async () => {
+			await request();
+
+			const { response, finish } = await lateAnswer(/SET settled_at = \?/, () => {
+				vi.setSystemTime(attempt(1) * 1000);
+				state = gives(stateBody, () => feed([], 8300));
+			});
+			const level = "SELECT level_ft FROM lakes WHERE lake = 'shadow-mountain'";
+			expect(await env.DB.prepare(level).first('level_ft')).toBeNull();
+			const { lakes: answers } = await response.json<{ lakes: Record<string, object> }>();
+			expect(answers['shadow-mountain']).not.toHaveProperty('water');
+			await finish();
 		});
 	});
 
