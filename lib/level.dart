@@ -139,10 +139,17 @@ double? parseFeet(String text, double min, double max) {
 /// its own, at [zeroFt], its number will do too. Both give the elevation.
 double? parseLevel(String text, double min, double max, double? zeroFt) {
   final feet = parseFeet(text, min, max);
-  final number = _number(text);
-  if (feet != null || zeroFt == null || number == null) return feet;
-  // The sum can come out just past an end, or just under a tenth.
-  return parseFeet((number + zeroFt).toStringAsFixed(6), min, max);
+  if (feet != null || zeroFt == null) return feet;
+  // Rounded down before the sum, which can come out just past an end, or just
+  // under a tenth.
+  const residue = 1e-6;
+  final onGauge = parseFeet(
+    text,
+    min - zeroFt - residue,
+    max - zeroFt + residue,
+  );
+  if (onGauge == null) return null;
+  return parseFeet((onGauge + zeroFt).toStringAsFixed(6), min, max);
 }
 
 /// The level depths are computed from, and the last moment that it is.

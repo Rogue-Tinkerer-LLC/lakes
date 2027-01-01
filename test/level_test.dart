@@ -332,6 +332,31 @@ void main() {
       });
     });
 
+    for (final (name, zero, min, max) in [
+      ('Clear Creek', 8831.2, 8839.2, 8883.0),
+      ('Lake Isabel', 8403.5, 8453.5, 8477.5),
+    ]) {
+      test('never rounds a gauge number up at $name', () {
+        // Each tenth of the scale, and just under it by ever less.
+        final lowest = ((min - zero) * 10).round();
+        final highest = ((max - zero) * 10).round();
+        for (var tenths = lowest + 1; tenths <= highest; tenths++) {
+          final under = tenths - 1;
+          for (var nines = 1; nines <= 12; nines++) {
+            final text = '${under ~/ 10}.${under % 10}${'9' * nines}';
+            expect(
+              parseLevel(text, min, max, zero)!.toStringAsFixed(1),
+              (zero + under / 10).toStringAsFixed(1),
+              reason: text,
+            );
+          }
+        }
+        // Past the end is still past it.
+        final past = '${highest ~/ 10}.${highest % 10}5';
+        expect(parseLevel(past, min, max, zero), isNull);
+      });
+    }
+
     test('takes elevations alone at a lake with no zero', () {
       expect(parseLevel('4861.7', 4751.7, 4898.7, null), 4861.7);
       expect(parseLevel('30.24', 4751.7, 4898.7, null), isNull);
