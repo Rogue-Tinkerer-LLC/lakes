@@ -169,6 +169,54 @@ void main() {
     );
   });
 
+  for (final (size, scale) in [
+    (const Size(360, 740), 1.0),
+    (const Size(320, 740), 2.0),
+  ]) {
+    testWidgets('leaves the caution in view when no browser opens, at a width '
+        'of ${size.width} and a text scale of $scale', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      UrlLauncherPlatform.instance = FakeLauncher(opens: false);
+      await show(tester, 'pueblo', level: true, size: size);
+      final caution = find.text(strings.caution);
+      final message = find.text(strings.noBrowserSeeAbout);
+      for (final tile in [
+        find.byType(LinkTile).first,
+        find.byType(LinkTile).last,
+      ]) {
+        await tester.ensureVisible(tile);
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.descendant(of: tile, matching: find.byIcon(Icons.open_in_new)),
+        );
+        await tester.pumpAndSettle();
+
+        final at = tester.getRect(caution);
+        for (final spot in [
+          at.center,
+          at.topLeft + const Offset(1, 1),
+          at.bottomRight - const Offset(1, 1),
+        ]) {
+          expect(
+            tester.hitTestOnBinding(spot).path.map((entry) => entry.target),
+            contains(tester.renderObject(caution)),
+          );
+        }
+        // All of the message can be read, above the panel's handle.
+        final said = find.descendant(of: tile, matching: message);
+        final text = tester.getRect(said);
+        final panel = tester.getRect(
+          find.ancestor(of: tile, matching: find.byType(Scrollable)).first,
+        );
+        expect(text.top, greaterThanOrEqualTo(panel.top));
+        expect(text.bottom, lessThanOrEqualTo(panel.bottom));
+        expect(panel.bottom, lessThan(at.top));
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final id in ['pueblo', 'navajo']) {
     for (final keyboard in [0.0, 260.0]) {
       testWidgets('the links of $id stay clear of the field and the caution on '
