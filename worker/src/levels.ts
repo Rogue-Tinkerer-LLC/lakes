@@ -55,7 +55,6 @@ interface Origin {
 /** A source that has been asked before. */
 interface Asked extends Origin {
 	failed_at: number | null;
-	warned_at: number | null;
 }
 
 /** What a source did instead of giving a level. */
@@ -139,7 +138,7 @@ export async function levels(env: Env, lakes: Lake[]) {
 		// Only now, since a slow notification server could hold the connections the gauges need.
 		attempts: attempts.then(async () => {
 			await Promise.all([
-				...failures.map((failure) => warn(env, failure).catch(() => {})),
+				...failures.map((failure) => warn(env, failure)),
 				...checked.map(({ lake, row }) => tellOfSilence(env, lake, row).catch(() => {})),
 			]);
 		}),
@@ -178,7 +177,7 @@ async function claim(db: D1Database, lakes: Lake[], now: number) {
 
 async function askedBefore(db: D1Database, lake: Lake) {
 	const { results } = await db
-		.prepare('SELECT source, station, failed_at, warned_at FROM sources WHERE lake = ?')
+		.prepare('SELECT source, station, failed_at FROM sources WHERE lake = ?')
 		.bind(lake.id)
 		.all<Asked>();
 	return results;
@@ -194,28 +193,19 @@ async function noteFailure(db: D1Database, lake: Lake, source: Source, now: numb
 		.run();
 }
 
-/** Forgets the warning when the answer gave a level, so that the next failure has one again. */
-async function noteAnswer(
-	db: D1Database,
-	lake: Lake,
-	source: Source,
-	now: number,
-	gaveLevel: boolean,
-) {
+async function noteAnswer(db: D1Database, lake: Lake, source: Source, now: number) {
 	await db
 		.prepare(
 			`INSERT INTO sources (lake, source, station, answered_at) VALUES (?, ?, ?, ?)
-			ON CONFLICT DO UPDATE SET answered_at = excluded.answered_at, failed_at = NULL,
-				warned_at = iif(?, NULL, warned_at)`,
+			ON CONFLICT DO UPDATE SET answered_at = excluded.answered_at, failed_at = NULL`,
 		)
-		.bind(lake.id, source.kind, gaugeId(source), now, gaveLevel ? 1 : 0)
+		.bind(lake.id, source.kind, gaugeId(source), now)
 		.run();
 }
 
 /**
  * Asks the lake's sources in turn, until one gives a level. One that failed in the last hour is
- * left to rest. Adds a failure for each that gives none, but only the first since it last gave one.
- * Gives whether any was asked in vain.
+ * left to rest. Adds a failure for each that gives none. Gives whether any was asked in vain.
  */
 async function refresh(env: Env, lake: Lake, held: Row, failures: Failure[], lower: Set<string>) {
 	let now = unixNow();
@@ -225,17 +215,13 @@ async function refresh(env: Env, lake: Lake, held: Row, failures: Failure[], low
 	const sources = lake.gauge.sources.filter(
 		(source) => !before.some((row) => isFrom(source, row) && isResting(row)),
 	);
-	const fail = (source: Source, what: string) => {
-		const hasWarning = before.some((row) => isFrom(source, row) && row.warned_at !== null);
-		if (!hasWarning) failures.push({ lake, source, what });
-	};
 	let error: Trouble = 'UPSTREAM_UNAVAILABLE';
 	for (const source of sources) {
 		const readings = await ask(source, now - history, env, upstreamBudgetMs / sources.length);
 		// A reading can come while we wait for it.
 		now = unixNow();
 		if (typeof readings === 'string') {
-			fail(source, readings);
+			failures.push({ lake, source, what: readings });
 			await noteFailure(env.DB, lake, source, now);
 			continue;
 		}
@@ -249,10 +235,11 @@ async function refresh(env: Env, lake: Lake, held: Row, failures: Failure[], low
 		await append(env.DB, lake, source, readings, now);
 		// One past the life of a level is taken, but not served.
 		const isFresh = isCurrent && !isOutside && now <= useUntil(lake, last.time);
-		await noteAnswer(env.DB, lake, source, now, isFresh);
+		await noteAnswer(env.DB, lake, source, now);
 		if (!isFresh) {
 			const old = last ? 'gave only old readings' : 'gave only readings dated in the future';
-			fail(source, isOutside ? "gave readings outside the lake's range" : old);
+			const what = isOutside ? "gave readings outside the lake's range" : old;
+			failures.push({ lake, source, what });
 		}
 		if (isCurrent && !isOutside) {
 			const log = await logged(env.DB, lake, source, now - history, now);
@@ -284,22 +271,14 @@ async function refresh(env: Env, lake: Lake, held: Row, failures: Failure[], low
 	return sources.length > 0;
 }
 
-/** Sends the one warning about a source, and notes it only once it is taken. */
 async function warn(env: Env, { lake, source, what }: Failure) {
 	const { kind, station } = source;
-	const sent = await notify(env, {
+	await notify(env, {
 		title: `Gauge trouble at ${lake.id}`,
 		message: `The ${kind} source (${station}) of ${lake.id} ${what}.`,
 		priority: 3,
 		tags: ['warning'],
 	});
-	if (!sent) return;
-	await env.DB.prepare(
-		`INSERT INTO sources (lake, source, station, warned_at) VALUES (?, ?, ?, ?)
-		ON CONFLICT DO UPDATE SET warned_at = excluded.warned_at`,
-	)
-		.bind(lake.id, kind, gaugeId(source), unixNow())
-		.run();
 }
 
 /**

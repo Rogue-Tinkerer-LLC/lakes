@@ -1521,7 +1521,16 @@ describe('notices', () => {
 			}
 		}
 
-		test('sends one warning, whatever the reason becomes', async () => {
+		test('sends a warning at each attempt, until one gives a level', async () => {
+			await follow(down, down);
+			expect(messages()).toEqual([warning.message, warning.message]);
+
+			await follow(usual);
+			expect(asked).toHaveLength(3);
+			expect(sent).toHaveLength(2);
+		});
+
+		test('says at each attempt what the reason is then', async () => {
 			await follow(
 				down,
 				gives(usgsBody, () => feed([0])),
@@ -1530,53 +1539,29 @@ describe('notices', () => {
 				down,
 			);
 
-			expect(asked).toHaveLength(5);
-			expect(messages()).toEqual([warning.message]);
+			const source = 'The usgs source (USGS-07099350) of test-lake';
+			expect(messages()).toEqual([
+				warning.message,
+				`${source} gave readings outside the lake's range.`,
+				`${source} gave only old readings.`,
+				`${source} answered with nothing that can be read as readings.`,
+				warning.message,
+			]);
 		});
 
-		test('clears it in silence at the next level, and warns again after that', async () => {
-			await follow(usual, down, down, usual);
-			expect(messages()).toEqual([warning.message]);
-
-			await follow(usual, down, down);
-			expect(messages()).toEqual([warning.message, warning.message]);
-		});
-
-		test('stores when the warning was sent, until there is a level', async () => {
-			const warnedAt = () => env.DB.prepare('SELECT warned_at FROM sources').first('warned_at');
-			await follow(down);
-			expect(await warnedAt()).toBe(noon + hour);
-			await follow(down);
-			expect(await warnedAt()).toBe(noon + hour);
-			await follow(usual);
-			expect(await warnedAt()).toBeNull();
-		});
-
-		test.each<[string, typeof ntfy]>([
-			['refuses it', () => new Response('', { status: 500 })],
-			['cannot be reached', () => Promise.reject(new TypeError('offline'))],
-		])('sends it again when the server %s, until it is taken', async (_, answer) => {
-			ntfy = answer;
-			await follow(down, down);
-			expect(sent).toHaveLength(2);
-
-			ntfy = () => new Response('{}');
-			await follow(down, down);
-			expect(sent).toHaveLength(3);
-		});
-
-		test('sends one about the first source while the second serves', async () => {
+		test('warns of the first source each time, while the second serves', async () => {
 			for (let time = noon; time <= noon + 6 * hour; time += quarter) {
 				clock(time);
 				usgs = down;
 				expect(await finish([lake])).toMatchObject({ water: trusted.water, source: 'state' });
 			}
 
-			expect(hosts().filter((host) => host === 'usgs').length).toBeGreaterThan(5);
-			expect(messages()).toEqual([warning.message]);
+			const tries = hosts().filter((host) => host === 'usgs').length;
+			expect(tries).toBeGreaterThan(5);
+			expect(messages()).toEqual(Array(tries).fill(warning.message));
 		});
 
-		test('sends one for 14 days of Pinewood under its range', async () => {
+		test('warns each hour for 14 days of Pinewood under its range', async () => {
 			const pinewoodLake = lakes.find(({ id }) => id === 'pinewood')!;
 			for (let time = noon; time <= noon + 14 * day; time += hour) {
 				vi.setSystemTime(time * 1000);
@@ -1587,9 +1572,25 @@ describe('notices', () => {
 			}
 
 			expect(asked).toHaveLength(14 * 24 + 1);
-			expect(messages()).toEqual([
-				"The state source (PINRESCO) of pinewood gave readings outside the lake's range.",
-			]);
+			expect(messages()).toEqual(
+				Array(14 * 24 + 1).fill(
+					"The state source (PINRESCO) of pinewood gave readings outside the lake's range.",
+				),
+			);
+		});
+
+		test.each<[string, Answer]>([
+			['an HTTP error', down],
+			['readings out of range', gives(usgsBody, () => feed([-999999]))],
+			['old readings', gives(usgsBody, () => feed().slice(0, -96))],
+		])('sends 24 warnings in 24 hours of %s', async (_, answer) => {
+			for (let time = noon; time < noon + day; time += minute) {
+				vi.setSystemTime(time * 1000);
+				usgs = answer;
+				await finish();
+			}
+
+			expect(sent.filter(({ body }) => body.priority === 3)).toHaveLength(24);
 		});
 	});
 
@@ -1821,10 +1822,10 @@ describe('notices', () => {
 		}
 
 		test('sends one every 24 hours, and at once when data came back and stopped again', async () => {
-			// Each of the two outages has its one warning all the while.
+			// Every failure has its warning all the while.
 			expect(await hours(gives(usgsBody, () => feed()))).toEqual({
 				times: [25, 49, 75],
-				warnings: 2,
+				warnings: 79,
 			});
 		});
 
