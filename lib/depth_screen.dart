@@ -64,7 +64,8 @@ class DepthScreen extends StatefulWidget {
   final SavedLevel? savedGaugeLevel;
 
   /// Gives the level to use from now on, which is still the last one after a
-  /// failed lookup. Null when there is none.
+  /// failed lookup. Null when there is none. Called every second in view, so it
+  /// must look up no more often than it should.
   final Future<SavedLevel?> Function() fetchGaugeLevel;
 
   /// For the menu.
@@ -93,6 +94,9 @@ class _DepthScreenState extends State<DepthScreen> {
 
   SavedLevel? _saved;
   late SavedLevel? _gauge = widget.savedGaugeLevel;
+
+  /// Whether a lookup is under way.
+  bool _asking = false;
 
   /// Whether any lookup has ended. A later one that runs takes nothing back.
   bool _lookedUp = false;
@@ -168,7 +172,10 @@ class _DepthScreenState extends State<DepthScreen> {
   }
 
   Future<void> _askGauge() async {
+    if (_asking) return;
+    _asking = true;
     final level = await widget.fetchGaugeLevel();
+    _asking = false;
     if (!mounted) return;
     setState(() {
       _lookedUp = true;
@@ -238,6 +245,7 @@ class _DepthScreenState extends State<DepthScreen> {
       _dropOldLevel();
       _askLevel();
     });
+    unawaited(_askGauge());
   }
 
   void _onLocation(LocationUpdate update) {

@@ -391,12 +391,14 @@ void main() {
 
     testWidgets('nothing is checked until the app is back', (tester) async {
       await show(tester, savedLevel: typed);
+      lookups.last.complete(null);
       await fixAt(tester, 0);
       expect(readout('21 ft'), findsOneWidget);
       await go(tester, away);
       now = noon.add(const Duration(days: 8));
       await tester.pump(const Duration(seconds: 5));
       expect(stored, isEmpty);
+      expect(lookups, hasLength(1));
 
       // At once, with no second gone by.
       await go(tester, back);
@@ -1464,7 +1466,6 @@ void main() {
       now = now.add(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));
       expectAnEmptyRow(tester);
-      expect(lookups, hasLength(1));
     });
 
     testWidgets('gives way to an entered level, with its line', (tester) async {
@@ -1575,13 +1576,19 @@ void main() {
       expectTheGauge(tester, '4861.7', 'USGS gauge, just now');
     });
 
-    testWidgets('is not asked again while the app stays open', (tester) async {
+    testWidgets('is asked each second, but for one answer at a time', (
+      tester,
+    ) async {
       await show(tester);
-      await answer(tester, null);
-      now = noon.add(const Duration(hours: 3));
       await tester.pump(const Duration(seconds: 1));
-
+      await comeBack(tester);
       expect(lookups, hasLength(1));
+
+      await answer(tester, null);
+      await tester.pump(const Duration(seconds: 1));
+      expect(lookups, hasLength(2));
+      await answer(tester, read);
+      expectTheGauge(tester, '4861.7', 'USGS gauge, just now');
     });
 
     testWidgets('keeps the age when a later lookup fails', (tester) async {

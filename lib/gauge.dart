@@ -13,6 +13,10 @@ final gaugeUrl = Uri.https('lakes.roguetinkerer.com', '/v1/levels');
 /// The server can take 8 seconds, and a weak signal adds its own.
 const gaugeTimeout = Duration(seconds: 20);
 
+/// The server's own times are never closer. Without a least wait, a wrong one
+/// would have the app ask every second.
+const shortestWait = Duration(minutes: 1);
+
 /// What the server said of one lake. The level is null when it gave none that
 /// can be used, and the wait before asking again when it gave no time for that.
 typedef GaugeAnswer = ({SavedLevel? level, Duration? wait});
@@ -67,12 +71,25 @@ GaugeAnswers? parseGaugeLevels(
     lakes: {
       for (final lake in lakes)
         if (answers[lake.id] case final Map<String, Object?> answer)
-          lake.id: (
-            level: _level(answer, lake, serverNow),
-            wait: _time(answer['try_again_after'] ?? answer['refresh_after'])
-                ?.difference(serverNow),
-          ),
+          lake.id: _answer(answer, lake, serverNow),
     },
+  );
+}
+
+GaugeAnswer _answer(
+  Map<String, Object?> answer,
+  LakeInfo lake,
+  DateTime serverNow,
+) {
+  final level = _level(answer, lake, serverNow);
+  var next = _time(answer['try_again_after'] ?? answer['refresh_after']);
+  // Once the level has ended, if that is sooner.
+  final end = level?.endsAt(lake.maxLevelAge).add(const Duration(seconds: 1));
+  if (next != null && end != null && end.isBefore(next)) next = end;
+  final wait = next?.difference(serverNow);
+  return (
+    level: level,
+    wait: wait != null && wait < shortestWait ? shortestWait : wait,
   );
 }
 

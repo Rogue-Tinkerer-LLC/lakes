@@ -850,8 +850,8 @@ void main() {
       await glance(tester);
       expect(requests, hasLength(1));
 
-      now = noon.add(const Duration(minutes: 59, seconds: 59));
       await pick(tester, 'Moss Lake');
+      now = noon.add(const Duration(minutes: 59, seconds: 59));
       await glance(tester);
       expect(requests, hasLength(1));
 
@@ -996,8 +996,9 @@ void main() {
       expect(requests, hasLength(2));
       await fail(tester);
 
-      now = noon.add(const Duration(minutes: 20));
       await pick(tester, 'Moss Lake');
+      now = noon.add(const Duration(minutes: 20));
+      await glance(tester);
       expect(requests, hasLength(2));
     });
 
@@ -1028,6 +1029,179 @@ void main() {
       await phoneOn(tester, 1, after: const Duration(hours: 8));
 
       expect(readout('26 ft'), findsNothing);
+    });
+
+    group('with the screen left open', () {
+      const minute = Duration(minutes: 1);
+
+      /// A level read just now, with the next one in 15 minutes.
+      Map<String, Object?> fresh({Duration good = const Duration(hours: 3)}) =>
+          {
+            ...gaugeLevel(4861),
+            'read_at': now.toIso8601String(),
+            'use_until': now.add(good).toIso8601String(),
+            'refresh_after': now.add(minute * 15).toIso8601String(),
+          };
+
+      Future<void> say(WidgetTester tester, Map<String, Object?> lake) async {
+        requests.last.complete(
+          http.Response(
+            jsonEncode({
+              'now': now.toIso8601String(),
+              'lakes': {'reed': lake},
+            }),
+            200,
+          ),
+        );
+        await settle(tester);
+      }
+
+      Future<void> openPanel(WidgetTester tester) async {
+        await tester.tap(find.byIcon(Icons.anchor));
+        await settle(tester);
+      }
+
+      /// Lets the time go by, and answers each request with [respond].
+      Future<void> wait(
+        WidgetTester tester,
+        Duration time,
+        Future<void> Function() respond, {
+        void Function()? check,
+      }) async {
+        final end = now.add(time);
+        while (now.isBefore(end)) {
+          now = now.add(minute);
+          final before = requests.length;
+          await tester.pump(const Duration(seconds: 1));
+          expect(requests.length, lessThanOrEqualTo(before + 1));
+          if (requests.length > before) await respond();
+          check?.call();
+        }
+      }
+
+      testWidgets('have a level for as long as the server does', (
+        tester,
+      ) async {
+        await start(tester, first: 'reed');
+        await say(tester, fresh());
+        await openPanel(tester);
+        await wait(
+          tester,
+          const Duration(hours: 4),
+          () => say(tester, fresh()),
+          check: () => expect(appliedUntil(), findsOneWidget),
+        );
+
+        // The first, and one each 15 minutes, which is what it gave.
+        expect(requests, hasLength(1 + 16));
+        await phoneOn(tester, 2, after: const Duration(hours: 4));
+        expect(readout('21 ft'), findsOneWidget);
+        expect((await loadGaugeLevel('reed'))?.setAt, now);
+      });
+
+      testWidgets('drop a level at the next answer without one', (
+        tester,
+      ) async {
+        await start(tester, first: 'reed');
+        await say(tester, fresh());
+        await openPanel(tester);
+        await wait(tester, minute * 14, () async => fail(tester));
+        expect(requests, hasLength(1));
+        expect(appliedUntil(), findsOneWidget);
+
+        await wait(
+          tester,
+          minute,
+          () => say(tester, {
+            'error': 'READINGS_NOT_TRUSTED',
+            'try_again_after': now.add(minute * 60).toIso8601String(),
+          }),
+        );
+        expect(requests, hasLength(2));
+        expect(appliedUntil(), findsNothing);
+        expect(find.byTooltip(strings.levelNeeded), findsOneWidget);
+        expect(await loadGaugeLevel('reed'), isNull);
+
+        await wait(tester, minute * 59, () async => fail(tester));
+        expect(requests, hasLength(2));
+        await wait(tester, minute, () => say(tester, fresh()));
+        expect(requests, hasLength(3));
+        expect(appliedUntil(), findsOneWidget);
+      });
+
+      testWidgets('are asked every 5 minutes while the server fails', (
+        tester,
+      ) async {
+        await start(tester, first: 'reed');
+        await fail(tester);
+        await wait(tester, minute * 60, () => fail(tester));
+
+        expect(requests, hasLength(1 + 12));
+      });
+
+      testWidgets('are asked as the level ends, if that is sooner', (
+        tester,
+      ) async {
+        await start(tester, first: 'reed');
+        await say(tester, fresh(good: minute * 10));
+        await openPanel(tester);
+        now = now.add(minute * 10);
+        await tester.pump(const Duration(seconds: 1));
+        expect(requests, hasLength(1));
+        expect(appliedUntil(), findsOneWidget);
+
+        now = now.add(const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 1));
+        expect(requests, hasLength(2));
+        await say(tester, fresh());
+        expect(appliedUntil(), findsOneWidget);
+      });
+
+      testWidgets('are asked at most once a minute, whatever the server says', (
+        tester,
+      ) async {
+        await start(tester, first: 'reed');
+        Map<String, Object?> atOnce() => {
+          ...fresh(),
+          'refresh_after': now.toIso8601String(),
+        };
+        await say(tester, atOnce());
+        now = now.add(const Duration(seconds: 59));
+        await tester.pump(const Duration(seconds: 5));
+        expect(requests, hasLength(1));
+        now = now.add(const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 1));
+        expect(requests, hasLength(2));
+        await fail(tester);
+      });
+
+      testWidgets('are not asked in the background, and once on return', (
+        tester,
+      ) async {
+        await start(tester, first: 'reed');
+        await say(tester, fresh());
+        leave(tester);
+        now = now.add(const Duration(hours: 2));
+        await tester.pump(minute);
+        await tester.pump(minute);
+        expect(requests, hasLength(1));
+
+        comeBack(tester);
+        await settle(tester);
+        await tester.pump(const Duration(seconds: 5));
+        expect(requests, hasLength(2));
+        await say(tester, fresh());
+      });
+
+      testWidgets('are not asked after the app closes', (tester) async {
+        await start(tester, first: 'reed');
+        await say(tester, fresh());
+        await tester.pumpWidget(const SizedBox());
+        now = now.add(const Duration(hours: 2));
+        await tester.pump(minute);
+
+        expect(requests, hasLength(1));
+      });
     });
 
     group('by a clock that has gone 40 hours slow', () {
@@ -1104,8 +1278,10 @@ void main() {
           'refresh_after': right.toIso8601String(),
         });
         expect(readout('26 ft'), findsOneWidget);
+        now = now.add(shortestWait);
         await glance(tester);
         expect(requests, hasLength(2));
+        await phoneOn(tester, 1, after: const Duration(hours: 9));
         await fail(tester);
         expect(readout('26 ft'), findsOneWidget);
       });

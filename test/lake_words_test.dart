@@ -47,9 +47,8 @@ void main() {
       await tester.pumpWidget(MaterialApp(home: HelpPage(lake: lake)));
 
       for (final text in [
-        'The app looks up the level when you open it or return to it. It asks '
-            'our server, which gets the gauge readings from $agencies. The '
-            'level is the middle of several recent readings. Tap the anchor to '
+        'The app looks up the level while it is open. It asks our server, '
+            'which gets the gauge readings from $agencies. The level is the middle of several recent readings. Tap the anchor to '
             'see the level. When the field is empty, the fainter text in it is '
             'the level in use. The line under it says where the level came '
             'from and how old it is.',

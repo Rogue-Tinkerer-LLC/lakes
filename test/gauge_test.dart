@@ -282,6 +282,21 @@ void main() {
     }
   });
 
+  test('waits no longer than the level lasts', () async {
+    final answer = await told({
+      ...gaugeLevel(4861.7),
+      'use_until': '2027-06-01T12:10:00Z',
+    });
+    expect(answer!.wait, const Duration(minutes: 10, seconds: 1));
+  });
+
+  test('waits a minute at least', () async {
+    for (final time in ['2027-06-01T11:59:00Z', '2027-06-01T12:00:30Z']) {
+      final answer = await told({...gaugeLevel(4861.7), 'refresh_after': time});
+      expect(answer!.wait, const Duration(minutes: 1));
+    }
+  });
+
   test('leaves out a lake the answer lacks, or has wrong', () async {
     for (final lake in [null, 'text', 4861.7, <Object?>[]]) {
       expect(await told(lake), isNull);

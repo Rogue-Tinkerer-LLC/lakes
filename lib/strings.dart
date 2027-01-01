@@ -242,8 +242,8 @@ const usgs = 'the U.S. Geological Survey';
 const state = 'the State of Colorado';
 const usace = 'the U.S. Army Corps of Engineers';
 String helpGauge(String agency, {String? backup}) =>
-    'The app looks up the level when you open it or return to it. It asks our '
-    'server, which gets the gauge readings from $agency'
+    'The app looks up the level while it is open. It asks our server, which '
+    'gets the gauge readings from $agency'
     '${backup == null ? '' : ', with $backup as backup'}. The level is the '
     'middle of several recent readings. Tap the anchor to see the level. When '
     'the field is empty, the fainter text in it is the level in use. The line '
