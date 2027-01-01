@@ -43,7 +43,7 @@
     }
   },
   "level_ft": {
-    "min": 8333.0,
+    "min": 8333.1,
     "max": 8369.0
   },
   "level_max_age_hours": 168,

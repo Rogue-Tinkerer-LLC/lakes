@@ -30,7 +30,7 @@ void main() {
     });
 
     // The range in the bundled lake.json.
-    const min = 4751.4;
+    const min = 4751.5;
     const max = 4898.7;
 
     setUp(() async {
