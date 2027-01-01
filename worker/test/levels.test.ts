@@ -1163,6 +1163,22 @@ describe('notices', () => {
 		expect(await finish([lake])).not.toHaveProperty('water');
 	});
 
+	test('takes the backup, 15 minutes behind, when the first source gives a junk value', async () => {
+		await finish([lake]);
+		clock(attempt(1));
+		usgs = gives(usgsBody, () => feed([-999999]));
+		state = gives(stateBody, () => feed([], 4860).slice(0, -1));
+
+		// Accepted, as a low risk: if the water has truly left the range, this older reading is served.
+		const answer = await finish([lake]);
+		expect(answer).toMatchObject({
+			water: { level: 4860, unit: 'ft' },
+			source: 'state',
+			read_at: iso(noon),
+		});
+		expect(answer).not.toHaveProperty('error');
+	});
+
 	test('keeps the level of one source when the other read under the range before it', async () => {
 		await finish([lake]);
 		clock(noon + 2 * hour);
