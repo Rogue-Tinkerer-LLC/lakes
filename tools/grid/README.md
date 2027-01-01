@@ -155,6 +155,7 @@ Its tables are `row_runs` = 0, 2, 3, `run_col` = 1, 4, 0, `run_values` = 0, 2, 3
 | `grid.west_ft`, `grid.north_ft` | Easting of the west edge and northing of the north edge of the grid, in the survey's own coordinates |
 | `grid.cell_ft` | Width and height of a cell |
 | `grid.survey_cell_ft` | Width and height of the survey's own cells, where they were merged. Left out where they were not |
+| `grid.longest_edge_ft` | The longest gap between soundings that the floor was made across, where the survey is soundings. Left out where it is a surface. See [A floor from soundings](#a-floor-from-soundings) |
 | `grid.base_ft`, `grid.step_ft` | How to turn a stored value into feet |
 | `grid.highest_floor_ft` | Ground above this elevation is left out |
 | `grid.from_wgs84` | Converts a latitude and longitude to the survey's own coordinates, see below |

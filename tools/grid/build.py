@@ -219,6 +219,11 @@ def make_grid(lake, floor_ft, west_ft, north_ft):
         **(
             {"survey_cell_ft": lake["survey_cell_ft"]} if merged_cells(lake) > 1 else {}
         ),
+        **(
+            {"longest_edge_ft": lake["points"]["longest_edge_ft"]}
+            if "points" in lake
+            else {}
+        ),
         "base_ft": lake["base_ft"],
         "step_ft": STEP_FT,
         "highest_floor_ft": lake["highest_floor_ft"],

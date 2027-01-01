@@ -18,6 +18,7 @@
     "west_ft": 3058000.0,
     "north_ft": 1377025.0,
     "cell_ft": 5.0,
+    "longest_edge_ft": 150.0,
     "base_ft": 6500.0,
     "step_ft": 0.1,
     "highest_floor_ft": 6581.0,

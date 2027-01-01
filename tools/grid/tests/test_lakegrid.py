@@ -314,6 +314,17 @@ def test_asset_tells_of_merged_cells_only():
         build.merged_cells(PUEBLO | {"cell_ft": 10.0, "survey_cell_ft": 4.0})
 
 
+def test_asset_tells_of_soundings_only():
+    floor_ft = np.array([[4800.0]])
+    sounded = PUEBLO | {"points": {"longest_edge_ft": 125.0}}
+
+    header, _ = build.make_asset(sounded, floor_ft, 0.0, 0.0)
+    assert header["grid"]["longest_edge_ft"] == 125.0
+
+    header, _ = build.make_asset(PUEBLO, floor_ft, 0.0, 0.0)
+    assert "longest_edge_ft" not in header["grid"]
+
+
 def test_one_cell_to_a_cell_changes_nothing():
     floor_ft = np.array([[5731.51]])
 
@@ -330,7 +341,8 @@ def test_bundled_header_matches_the_settings(lake, bundled):
     for key in written.keys() - {"grid", "level_ft"}:
         assert header[key] == written[key], key
     assert header["level_ft"]["max"] == written["level_ft"]["max"]
-    assert header["grid"].get("survey_cell_ft") == written["grid"].get("survey_cell_ft")
+    for key in ("survey_cell_ft", "longest_edge_ft"):
+        assert header["grid"].get(key) == written["grid"].get(key), key
     for key in ("file", "cell_ft", "base_ft", "step_ft", "highest_floor_ft"):
         assert header["grid"][key] == written["grid"][key], key
 
